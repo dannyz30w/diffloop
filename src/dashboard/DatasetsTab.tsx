@@ -1,0 +1,383 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Copy,
+  Download,
+  FileCode2,
+  GitBranchPlus,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
+import { exportCSV, exportJSONL, exportSopRulesMarkdown } from '../core/exporters';
+import {
+  bumpDatasetVersion,
+  createDataset,
+  deleteDataset,
+  saveDataset,
+} from '../core/storage';
+import type { CapturedDiff, EvalCase, EvalDataset } from '../core/types';
+import { downloadTextFile } from '../shared/uiUtils';
+
+interface DatasetsTabProps {
+  datasets: EvalDataset[];
+  captures: CapturedDiff[];
+  onRefresh: () => Promise<void>;
+}
+
+export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps) {
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [newName, setNewName] = useState('');
+  const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
+  const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (datasets.length === 0) {
+      setSelectedId('');
+      return;
+    }
+    if (!selectedId || !datasets.some((d) => d.id === selectedId)) {
+      setSelectedId(datasets[0].id);
+    }
+  }, [datasets, selectedId]);
+
+  const activeDataset = useMemo(
+    () => datasets.find((d) => d.id === selectedId) ?? null,
+    [datasets, selectedId],
+  );
+
+  const sopMarkdown = useMemo(() => exportSopRulesMarkdown(captures), [captures]);
+
+  async function handleCreateDataset(): Promise<void> {
+    if (!newName.trim()) return;
+    const created = await createDataset(newName.trim(), 'v1.0');
+    setNewName('');
+    setSelectedId(created.id);
+    await onRefresh();
+  }
+
+  async function handleBumpVersion(): Promise<void> {
+    if (!activeDataset) return;
+    const next = await bumpDatasetVersion(activeDataset.id);
+    setSelectedId(next.id);
+    await onRefresh();
+  }
+
+  async function handleDeleteDataset(): Promise<void> {
+    if (!activeDataset) return;
+    await deleteDataset(activeDataset.id);
+    await onRefresh();
+  }
+
+  async function handleUpdateCaseRubric(
+    caseId: string,
+    patch: Partial<EvalCase['rubric']>,
+  ): Promise<void> {
+    if (!activeDataset) return;
+    const nextCases = activeDataset.cases.map((c) =>
+      c.id === caseId ? { ...c, rubric: { ...c.rubric, ...patch } } : c,
+    );
+    await saveDataset({ ...activeDataset, cases: nextCases });
+    setSavedCaseId(caseId);
+    window.setTimeout(() => setSavedCaseId(null), 1500);
+    await onRefresh();
+  }
+
+  async function handleCopySop(): Promise<void> {
+    await navigator.clipboard.writeText(sopMarkdown);
+    setCopiedMsg('Copied SOP Rules Markdown to clipboard.');
+    window.setTimeout(() => setCopiedMsg(null), 2500);
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top Dataset Selector & Exports Bar */}
+      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={selectedId}
+            onChange={(e) => setSelectedId(e.target.value)}
+            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium min-w-[220px]"
+          >
+            {datasets.length === 0 && <option value="">No datasets yet</option>}
+            {datasets.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} ({d.version}) — {d.cases.length} cases
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={!activeDataset}
+            onClick={() => void handleBumpVersion()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+          >
+            <GitBranchPlus className="w-3.5 h-3.5" />
+            Snapshot Next Version
+          </button>
+
+          {activeDataset && (
+            <button
+              type="button"
+              onClick={() => void handleDeleteDataset()}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+              title="Delete dataset"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="New dataset name..."
+            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs w-44"
+          />
+          <button
+            type="button"
+            onClick={() => void handleCreateDataset()}
+            className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-2 text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Create
+          </button>
+        </div>
+      </div>
+
+      {/* Export Action Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <button
+          type="button"
+          disabled={!activeDataset || activeDataset.cases.length === 0}
+          onClick={() => {
+            if (!activeDataset) return;
+            downloadTextFile(
+              `${activeDataset.name.toLowerCase().replace(/\s+/g, '-')}-${activeDataset.version}.jsonl`,
+              exportJSONL(activeDataset),
+              'application/x-ndjson',
+            );
+          }}
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer disabled:opacity-40"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold">Download JSONL</span>
+            <Download className="w-4 h-4 text-zinc-500" />
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            OpenAI/evals-ready newline JSON with rejected AI draft metadata.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          disabled={!activeDataset || activeDataset.cases.length === 0}
+          onClick={() => {
+            if (!activeDataset) return;
+            downloadTextFile(
+              `${activeDataset.name.toLowerCase().replace(/\s+/g, '-')}-${activeDataset.version}.csv`,
+              exportCSV(activeDataset),
+              'text/csv;charset=utf-8',
+            );
+          }}
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer disabled:opacity-40"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold">Download Safe CSV</span>
+            <Download className="w-4 h-4 text-zinc-500" />
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            RFC-4180 escaped with formula-injection neutralization (=, +, -, @).
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleCopySop()}
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold">Copy SOP Rules Markdown</span>
+            <Copy className="w-4 h-4 text-emerald-500" />
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            {copiedMsg || 'Clustered system-prompt guardrails from all approved corrections.'}
+          </p>
+        </button>
+      </div>
+
+      {/* Cases & Rubric Editor */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            Dataset Cases & Deterministic Rubrics
+          </h3>
+          {!activeDataset || activeDataset.cases.length === 0 ? (
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center text-xs text-zinc-500">
+              No cases in this dataset yet. Approve diffs from the Review Queue to populate cases.
+            </div>
+          ) : (
+            activeDataset.cases.map((evalCase, index) => (
+              <CaseRubricCard
+                key={evalCase.id}
+                evalCase={evalCase}
+                index={index}
+                justSaved={savedCaseId === evalCase.id}
+                onSave={(patch) => void handleUpdateCaseRubric(evalCase.id, patch)}
+              />
+            ))
+          )}
+        </div>
+
+        {/* Live SOP Rules Markdown Preview */}
+        <div className="lg:col-span-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+              <FileCode2 className="w-3.5 h-3.5" />
+              Compiled SOP Prompt Rules
+            </h3>
+            <span className="text-[11px] text-zinc-500">Paste-ready</span>
+          </div>
+          <pre className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4 text-[11px] font-mono whitespace-pre-wrap leading-relaxed max-h-[560px] overflow-y-auto text-zinc-700 dark:text-zinc-300">
+            {sopMarkdown}
+          </pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CaseRubricCard({
+  evalCase,
+  index,
+  justSaved,
+  onSave,
+}: {
+  evalCase: EvalCase;
+  index: number;
+  justSaved: boolean;
+  onSave: (patch: Partial<EvalCase['rubric']>) => void;
+}) {
+  const [mustContain, setMustContain] = useState(evalCase.rubric.mustContain.join(', '));
+  const [mustNotContain, setMustNotContain] = useState(evalCase.rubric.mustNotContain.join(', '));
+  const [regexMustMatch, setRegexMustMatch] = useState(evalCase.rubric.regexMustMatch ?? '');
+  const [maxWords, setMaxWords] = useState(
+    evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '',
+  );
+
+  useEffect(() => {
+    setMustContain(evalCase.rubric.mustContain.join(', '));
+    setMustNotContain(evalCase.rubric.mustNotContain.join(', '));
+    setRegexMustMatch(evalCase.rubric.regexMustMatch ?? '');
+    setMaxWords(evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '');
+  }, [evalCase]);
+
+  const splitCommaList = (raw: string): string[] =>
+    raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  return (
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono font-semibold">Case #{index + 1}</span>
+          {evalCase.tags.map((t) => (
+            <span
+              key={t}
+              className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-mono"
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onSave({
+              mustContain: splitCommaList(mustContain),
+              mustNotContain: splitCommaList(mustNotContain),
+              regexMustMatch: regexMustMatch.trim() || undefined,
+              maxWords: maxWords.trim() ? Number(maxWords) : undefined,
+            })
+          }
+          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+        >
+          <Save className="w-3 h-3" />
+          {justSaved ? 'Saved' : 'Save Rubric'}
+        </button>
+      </div>
+
+      <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2">
+        <strong className="text-zinc-800 dark:text-zinc-200">Context:</strong>{' '}
+        {evalCase.inputContext}
+      </p>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
+        <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-2.5">
+          <div className="font-semibold text-rose-600 dark:text-rose-400 mb-1">
+            Rejected AI Draft
+          </div>
+          <p className="text-zinc-700 dark:text-zinc-300 line-clamp-3">{evalCase.badAiOutput}</p>
+        </div>
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-2.5">
+          <div className="font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
+            Expected Human Final
+          </div>
+          <p className="text-zinc-700 dark:text-zinc-300 line-clamp-3">
+            {evalCase.expectedHumanOutput}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label className="block text-[11px] text-zinc-500 mb-1">
+            mustContain (comma-separated)
+          </label>
+          <input
+            type="text"
+            value={mustContain}
+            onChange={(e) => setMustContain(e.target.value)}
+            className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] text-zinc-500 mb-1">
+            mustNotContain (comma-separated)
+          </label>
+          <input
+            type="text"
+            value={mustNotContain}
+            onChange={(e) => setMustNotContain(e.target.value)}
+            className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] text-zinc-500 mb-1">regexMustMatch (optional)</label>
+          <input
+            type="text"
+            value={regexMustMatch}
+            onChange={(e) => setRegexMustMatch(e.target.value)}
+            placeholder="e.g. 3-5 business days"
+            className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] text-zinc-500 mb-1">maxWords (optional)</label>
+          <input
+            type="number"
+            min={1}
+            value={maxWords}
+            onChange={(e) => setMaxWords(e.target.value)}
+            placeholder="e.g. 120"
+            className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

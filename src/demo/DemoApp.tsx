@@ -1,0 +1,296 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Bot,
+  CheckCircle2,
+  Inbox,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
+import { buildCapturedDiff } from '../core/capturePipeline';
+import { getSettings, saveCapture } from '../core/storage';
+import type { CapturedDiff } from '../core/types';
+import { applyThemeClass } from '../shared/uiUtils';
+import { DEMO_TICKETS } from './tickets';
+
+export function DemoApp() {
+  const [selectedTicketId, setSelectedTicketId] = useState(DEMO_TICKETS[0].id);
+  const [aiDraftSnapshot, setAiDraftSnapshot] = useState('');
+  const [replyText, setReplyText] = useState('');
+  const [lastCaptured, setLastCaptured] = useState<CapturedDiff | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const ticket = DEMO_TICKETS.find((t) => t.id === selectedTicketId) ?? DEMO_TICKETS[0];
+
+  useEffect(() => {
+    void getSettings().then((s) => applyThemeClass(s.theme));
+  }, []);
+
+  function selectTicket(id: string): void {
+    setSelectedTicketId(id);
+    setAiDraftSnapshot('');
+    setReplyText('');
+    setNotice(null);
+  }
+
+  function handleGenerateAiDraft(): void {
+    setAiDraftSnapshot(ticket.flawedAiDraft);
+    setReplyText(ticket.flawedAiDraft);
+    setNotice(null);
+
+    window.dispatchEvent(
+      new CustomEvent('diffloop:ai-draft', {
+        detail: {
+          aiDraft: ticket.flawedAiDraft,
+          customerContext: ticket.customerMessage,
+        },
+      }),
+    );
+  }
+
+  function handleApplySuggestedFix(): void {
+    if (!aiDraftSnapshot) {
+      setAiDraftSnapshot(ticket.flawedAiDraft);
+    }
+    setReplyText(ticket.suggestedSopFix);
+  }
+
+  async function handleSendReply(): Promise<void> {
+    if (!replyText.trim()) return;
+    const baselineDraft = aiDraftSnapshot || ticket.flawedAiDraft;
+    const settings = await getSettings();
+
+    const captured = buildCapturedDiff({
+      customerContext: ticket.customerMessage,
+      aiDraft: baselineDraft,
+      humanFinal: replyText,
+      sourceDomain: window.location.hostname || 'localhost',
+      sourceUrl: window.location.href,
+      settings,
+      forcePin: false,
+    });
+
+    if (!captured) {
+      setNotice(
+        'Reply sent! Edit at least ~5% of the AI draft before sending so DiffLoop captures a meaningful correction.',
+      );
+      return;
+    }
+
+    await saveCapture(captured);
+    setLastCaptured(captured);
+    setAiDraftSnapshot('');
+    setReplyText('');
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100">
+      <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
+              ΔL
+            </div>
+            <div>
+              <span className="text-sm font-bold tracking-tight">
+                DiffLoop Support Desk Simulator
+              </span>
+              <span className="ml-2 text-xs text-zinc-500 hidden sm:inline">
+                Interactive Zero-Instrumentation Demo
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <a
+              href="./landing/index.html"
+              className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              Overview
+            </a>
+            <a
+              href="./dashboard.html"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold"
+            >
+              Open QA Workbench
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Toast Banner when a Diff is Captured */}
+        {lastCaptured && (
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>
+                <strong>Captured locally!</strong> {Math.round(lastCaptured.changeRatio * 100)}%
+                diff saved to IndexedDB with{' '}
+                <strong>{lastCaptured.redactionReport.totalRedacted} PII items scrubbed</strong>{' '}
+                on-device.
+              </span>
+            </div>
+            <a
+              href="./dashboard.html"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold"
+            >
+              Review in QA Workbench
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        )}
+
+        {notice && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+            {notice}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left Ticket Queue */}
+          <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
+            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+              <span className="text-xs font-semibold flex items-center gap-1.5">
+                <Inbox className="w-3.5 h-3.5" />
+                Open Tickets ({DEMO_TICKETS.length})
+              </span>
+              <span className="text-[11px] text-zinc-500">Fake PII included</span>
+            </div>
+
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-900">
+              {DEMO_TICKETS.map((t) => {
+                const active = t.id === ticket.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => selectTicket(t.id)}
+                    className={`w-full text-left p-3.5 transition cursor-pointer ${
+                      active
+                        ? 'bg-zinc-100 dark:bg-zinc-900 border-l-2 border-l-emerald-500'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] mb-1">
+                      <span className="font-mono text-zinc-500">{t.orderId}</span>
+                      <span className="rounded bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px]">
+                        {t.category}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold">{t.title}</div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5">
+                      {t.customerName} • {t.customerEmail}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* Right Helpdesk Composer */}
+          <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+              <div>
+                <h1 className="text-base font-bold">{ticket.title}</h1>
+                <p className="text-xs text-zinc-500">
+                  Customer: {ticket.customerName} ({ticket.customerEmail} • {ticket.customerPhone})
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Local PII Redactor Armed
+              </span>
+            </div>
+
+            {/* Incoming Customer Message */}
+            <div
+              data-diffloop-context="true"
+              className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4 space-y-1.5"
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Customer Message
+              </div>
+              <p className="text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                {ticket.customerMessage}
+              </p>
+            </div>
+
+            {/* AI Copilot Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleGenerateAiDraft}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  <Bot className="w-3.5 h-3.5" />
+                  Generate AI Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApplySuggestedFix}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                >
+                  <Wand2 className="w-3.5 h-3.5 text-emerald-500" />
+                  Apply Suggested SOP Fix
+                </button>
+              </div>
+
+              {aiDraftSnapshot && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  AI Draft Snapshotted — edit below & hit Send
+                </span>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 px-3 py-2 text-[11px] text-zinc-500">
+              <strong>Demo Hint:</strong> {ticket.flawHint}
+            </div>
+
+            {/* Reply Textarea */}
+            <div className="space-y-2">
+              <label
+                htmlFor="demo-reply-box"
+                className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400"
+              >
+                Agent Reply Box (keep fake email/phone/order ID in text to see PII redaction)
+              </label>
+              <textarea
+                id="demo-reply-box"
+                rows={6}
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Click 'Generate AI Draft' above, fix the mistake, and click 'Send Reply'..."
+                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-[11px] text-zinc-500">
+                Zero-Nag UX: Sending is never blocked or interrupted.
+              </span>
+              <button
+                type="button"
+                data-diffloop-send="true"
+                disabled={!replyText.trim()}
+                onClick={() => void handleSendReply()}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+                Send Reply
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
