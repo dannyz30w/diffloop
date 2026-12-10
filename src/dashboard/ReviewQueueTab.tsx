@@ -3,13 +3,23 @@ import {
   Archive,
   Check,
   CheckCircle2,
+  DatabaseZap,
+  Eraser,
   ExternalLink,
   Keyboard,
+  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { approveCaptureToDataset, deleteCapture, saveCapture } from '../core/storage';
+import { seedSampleWorkspace } from '../core/sampleWorkspace';
+import {
+  approveCaptureToDataset,
+  deleteCapture,
+  detectCandidateNamesInCapture,
+  manualScrubCaptureTerm,
+  saveCapture,
+} from '../core/storage';
 import type { CapturedDiff, ErrorTag, EvalDataset } from '../core/types';
 import { DiffViewer } from '../shared/DiffViewer';
 import { ERROR_TAG_META, formatRelativeTime } from '../shared/uiUtils';
@@ -30,19 +40,42 @@ export function ReviewQueueTab({
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'archived' | 'all'>(
     'pending',
   );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [domainFilter, setDomainFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState<'all' | ErrorTag>('all');
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<ErrorTag[]>(['wrong_policy']);
   const [customTag, setCustomTag] = useState('');
   const [qaNote, setQaNote] = useState('');
   const [targetDatasetId, setTargetDatasetId] = useState<string>('');
   const [newDatasetName, setNewDatasetName] = useState('Support QA Suite');
+
+  const [manualScrubInput, setManualScrubInput] = useState('');
+  const [manualScrubKind, setManualScrubKind] = useState<'NAME' | 'ADDRESS' | 'TERM'>('NAME');
+  const [addScrubToBlocklist, setAddScrubToBlocklist] = useState(false);
+
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const availableDomains = useMemo(
+    () => Array.from(new Set(captures.map((c) => c.sourceDomain))).sort(),
+    [captures],
+  );
+
   const filtered = useMemo(() => {
-    if (statusFilter === 'all') return captures;
-    return captures.filter((c) => c.status === statusFilter);
-  }, [captures, statusFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return captures.filter((c) => {
+      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (domainFilter !== 'all' && c.sourceDomain !== domainFilter) return false;
+      if (tagFilter !== 'all' && !c.tags.includes(tagFilter)) return false;
+      if (q) {
+        const hay = `${c.customerContext}\n${c.aiDraft}\n${c.humanFinal}\n${c.qaNote ?? ''}\n${c.sourceDomain}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [captures, statusFilter, domainFilter, tagFilter, searchQuery]);
 
   useEffect(() => {
     if (filtered.length === 0) {
@@ -57,6 +90,11 @@ export function ReviewQueueTab({
   const activeCapture = useMemo(
     () => filtered.find((c) => c.id === selectedId) ?? null,
     [filtered, selectedId],
+  );
+
+  const detectedNames = useMemo(
+    () => (activeCapture ? detectCandidateNamesInCapture(activeCapture) : []),
+    [activeCapture],
   );
 
   useEffect(() => {
@@ -77,6 +115,40 @@ export function ReviewQueueTab({
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
+  }
+
+  async function handleSeedSampleWorkspace(): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const seeded = await seedSampleWorkspace();
+      setFeedback(
+        `Loaded ${seeded.totalCaptures} sample captures (${seeded.pendingCaptures} pending in queue, ${seeded.approvedCases} compiled into Support QA Suite v1.0).`,
+      );
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleManualScrub(termToScrub: string): Promise<void> {
+    if (!activeCapture || !termToScrub.trim() || busy) return;
+    setBusy(true);
+    try {
+      const updated = await manualScrubCaptureTerm(
+        activeCapture.id,
+        termToScrub.trim(),
+        manualScrubKind,
+        addScrubToBlocklist,
+      );
+      setManualScrubInput('');
+      setFeedback(
+        `Scrubbed "${termToScrub.trim()}" → [${manualScrubKind}_*] (${updated.redactionReport.totalRedacted} total items scrubbed).`,
+      );
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleApprove(): Promise<void> {
@@ -122,7 +194,7 @@ export function ReviewQueueTab({
     }
   }
 
-  // Keyboard triage: J/K next/prev, 1-5 toggle tags, Enter approve (outside inputs).
+  // Keyboard triage: J/K next/prev, 1-6 toggle tags, Enter approve (outside inputs).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -180,40 +252,103 @@ export function ReviewQueueTab({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Left Queue Sidebar */}
       <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col overflow-hidden">
-        <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap gap-1.5">
-          {(['pending', 'approved', 'archived', 'all'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setStatusFilter(tab)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
-                statusFilter === tab
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-              }`}
-            >
-              {tab} ({counts[tab]})
-            </button>
-          ))}
+        <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {(['pending', 'approved', 'archived', 'all'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
+                  statusFilter === tab
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                }`}
+              >
+                {tab} ({counts[tab]})
+              </button>
+            ))}
+          </div>
+
+          {captures.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search captures, context, notes..."
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  aria-label="Filter by domain"
+                  value={domainFilter}
+                  onChange={(e) => setDomainFilter(e.target.value)}
+                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
+                >
+                  <option value="all">All Domains</option>
+                  {availableDomains.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by error tag"
+                  value={tagFilter}
+                  onChange={(e) => setTagFilter(e.target.value as 'all' | ErrorTag)}
+                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
+                >
+                  <option value="all">All Tags</option>
+                  {ERROR_TAG_META.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="divide-y divide-zinc-100 dark:divide-zinc-900 max-h-[680px] overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="p-6 text-center space-y-3">
               <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                No {statusFilter === 'all' ? '' : statusFilter} captures yet
+                {captures.length === 0
+                  ? 'Your local workspace is empty'
+                  : 'No captures match current filters'}
               </p>
               <p className="text-xs text-zinc-500">
-                Edit an AI reply in the Support Desk Simulator or on any allowlisted support tab to
-                capture diffs automatically.
+                {captures.length === 0
+                  ? 'Load 5 realistic support captures & an initial eval suite in 1 click, or test live in the Support Desk Simulator.'
+                  : 'Clear your search query or switch status/domain filters above.'}
               </p>
-              <a
-                href="./demo.html"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
-              >
-                Open Demo Simulator
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex flex-col gap-2 pt-1">
+                {captures.length === 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSeedSampleWorkspace()}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                  >
+                    <DatabaseZap className="w-3.5 h-3.5" />
+                    Load 5 Sample Captures &amp; Dataset
+                  </button>
+                )}
+                <a
+                  href="./demo.html"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                >
+                  Open Demo Simulator
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
           ) : (
             filtered.map((item) => {
@@ -258,13 +393,26 @@ export function ReviewQueueTab({
       {/* Right Inspection & Triage Pane */}
       <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
         {!activeCapture ? (
-          <div className="py-20 text-center space-y-2">
+          <div className="py-16 text-center space-y-3">
             <Sparkles className="w-7 h-7 mx-auto text-zinc-400" />
             <h2 className="text-sm font-semibold">Select a captured diff to review</h2>
             <p className="text-xs text-zinc-500 max-w-md mx-auto">
-              Every diff is scrubbed for emails, phones, SSNs, Luhn credit cards, and order IDs
-              strictly in your browser before entering this queue.
+              Structured PII (emails, phones, SSNs, Luhn credit cards, order IDs, custom terms) is
+              scrubbed locally in your browser before entering this queue.
             </p>
+            {captures.length === 0 && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleSeedSampleWorkspace()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                >
+                  <DatabaseZap className="w-4 h-4" />
+                  Load 5 Sample Captures &amp; Dataset
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -288,17 +436,77 @@ export function ReviewQueueTab({
             </div>
 
             {feedback && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between">
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
                 <span>{feedback}</span>
                 <button
                   type="button"
                   onClick={onJumpToDatasets}
-                  className="underline font-medium cursor-pointer"
+                  className="underline font-medium cursor-pointer shrink-0"
                 >
                   View Dataset
                 </button>
               </div>
             )}
+
+            {/* 1-Click Manual Name / Address Scrubbing Bar */}
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 font-medium text-zinc-600 dark:text-zinc-400">
+                  <Eraser className="w-3.5 h-3.5 text-emerald-500" />
+                  Manual PII Scrub:
+                </span>
+                {detectedNames.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleManualScrub(name)}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 font-mono hover:bg-emerald-500/20 cursor-pointer"
+                    title={`Replace all occurrences of "${name}" with [${manualScrubKind}_*]`}
+                  >
+                    Scrub &quot;{name}&quot; → [{manualScrubKind}]
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={manualScrubInput}
+                  onChange={(e) => setManualScrubInput(e.target.value)}
+                  placeholder="Name or street address..."
+                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-1 text-xs w-40 focus:outline-none focus:ring-1 focus:ring-zinc-400"
+                />
+                <select
+                  aria-label="Placeholder type"
+                  value={manualScrubKind}
+                  onChange={(e) =>
+                    setManualScrubKind(e.target.value as 'NAME' | 'ADDRESS' | 'TERM')
+                  }
+                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-1.5 py-1 text-[11px] font-mono"
+                >
+                  <option value="NAME">[NAME]</option>
+                  <option value="ADDRESS">[ADDRESS]</option>
+                  <option value="TERM">[TERM]</option>
+                </select>
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-500 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={addScrubToBlocklist}
+                    onChange={(e) => setAddScrubToBlocklist(e.target.checked)}
+                  />
+                  <span>Blocklist</span>
+                </label>
+                <button
+                  type="button"
+                  disabled={!manualScrubInput.trim() || busy}
+                  onClick={() => void handleManualScrub(manualScrubInput)}
+                  className="rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                >
+                  Scrub
+                </button>
+              </div>
+            </div>
 
             {/* Customer Context */}
             <div className="space-y-1.5">

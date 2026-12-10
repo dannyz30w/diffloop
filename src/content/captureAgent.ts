@@ -1,6 +1,11 @@
 import { buildCapturedDiff } from '../core/capturePipeline';
 import { DEFAULT_ALLOWLISTED_DOMAINS, DEFAULT_PII_TOGGLES } from '../core/defaults';
 import type { CapturedDiff, WorkspaceSettings } from '../core/types';
+import {
+  extractCustomerContextForSite,
+  isAdapterSendTrigger,
+  resolveSiteAdapter,
+} from './siteAdapters';
 
 declare global {
   interface Window {
@@ -123,12 +128,19 @@ function findPrimaryEditable(): HTMLElement | null {
   if (document.activeElement && isEditableElement(document.activeElement)) {
     return document.activeElement;
   }
-  const candidates = Array.from(
-    document.querySelectorAll('textarea, [contenteditable="true"], [role="textbox"]'),
-  );
-  for (const node of candidates) {
-    if (isEditableElement(node) && node.offsetParent !== null) {
-      return node;
+
+  const adapter = resolveSiteAdapter(window.location.hostname);
+  const selectorGroups = [
+    adapter.composerSelectors.join(', '),
+    'textarea, [contenteditable="true"], [role="textbox"]',
+  ];
+
+  for (const selector of selectorGroups) {
+    const candidates = Array.from(document.querySelectorAll(selector));
+    for (const node of candidates) {
+      if (isEditableElement(node) && (node.offsetParent !== null || node === document.activeElement)) {
+        return node;
+      }
     }
   }
   return null;
@@ -136,16 +148,7 @@ function findPrimaryEditable(): HTMLElement | null {
 
 function inferCustomerContext(): string {
   if (lastCustomerContext.trim()) return lastCustomerContext.trim();
-  const contextEl = document.querySelector(
-    '[data-diffloop-context], [data-ticket-body], [data-message-author-role="user"], .ticket-message, article',
-  );
-  if (
-    contextEl instanceof HTMLElement &&
-    (contextEl.innerText || contextEl.textContent || '').trim()
-  ) {
-    return (contextEl.innerText || contextEl.textContent || '').trim().slice(0, 1200);
-  }
-  return `Page: ${document.title || window.location.hostname}`;
+  return extractCustomerContextForSite(document, window.location.hostname, findPrimaryEditable());
 }
 
 export function isDomainAllowed(
@@ -481,21 +484,7 @@ function attachMutationWatcher(el: HTMLElement): void {
 }
 
 function isSendTriggerElement(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  const btn = target.closest('button, [role="button"], input[type="submit"]');
-  if (!btn) return false;
-  if (btn.hasAttribute('data-diffloop-send')) return true;
-  if (btn instanceof HTMLInputElement && btn.type === 'submit') return true;
-  if (btn instanceof HTMLButtonElement && btn.type === 'submit') return true;
-  const label = (
-    btn.textContent ||
-    btn.getAttribute('aria-label') ||
-    btn.getAttribute('data-testid') ||
-    ''
-  )
-    .trim()
-    .toLowerCase();
-  return /^(send|send reply|send message|submit|reply|post reply|send-button)$/.test(label);
+  return isAdapterSendTrigger(target, window.location.hostname);
 }
 
 /**

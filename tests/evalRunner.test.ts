@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { gradeDeterministic, runEvalSuite } from '../src/core/evalRunner';
+import {
+  gradeDeterministic,
+  runEvalSuite,
+  testProviderConnection,
+} from '../src/core/evalRunner';
 import type { EvalDataset } from '../src/core/types';
 
 describe('evalRunner', () => {
@@ -115,5 +119,85 @@ describe('evalRunner', () => {
     expect(result.candidateResults[1].passed).toBe(true);
     expect(result.candidateResults[1].score).toBe(100);
     expect(result.delta).toBe(50);
+  });
+
+  it('supports LLM-as-a-Judge paraphrase grading, per-case progress callbacks, AbortController, and Test Connection', async () => {
+    // Candidate uses valid paraphrase ("within a full month") without exact "30-day" substring
+    const judgeFetch = vi.fn(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      const sys = String(body.messages?.[0]?.content ?? '');
+      if (sys.includes('QA evaluation judge')) {
+        const userText = String(body.messages?.[1]?.content ?? '');
+        const isBadBaseline = userText.includes('CANDIDATE REPLY TO GRADE:\nSorry, 14 days only.');
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: isBadBaseline
+                    ? '{"score": 1, "rationale": "Cites outdated 14-day policy."}'
+                    : '{"score": 5, "rationale": "Honors one-month refund window and polite tone."}',
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      const isBaselineSys = sys.includes('Baseline');
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: isBaselineSys
+                  ? 'Sorry, 14 days only.'
+                  : 'Within our one-month return window, I initiated your refund for [ORDER_1] (3-5 business days).',
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+
+    const progressUpdates: number[] = [];
+    const judgedRun = await runEvalSuite(
+      { ...dataset, cases: [dataset.cases[0]] },
+      {
+        mode: 'openai',
+        useLlmJudge: true,
+        baselineSystemPrompt: 'Baseline prompt',
+        candidateSystemPrompt: 'Candidate SOP prompt',
+        byok: { openaiApiKey: 'sk-test' },
+        fetchImpl: judgeFetch,
+        onProgress: (p) => progressUpdates.push(p.completedCases),
+      },
+    );
+
+    expect(progressUpdates).toEqual([1]);
+    expect(judgedRun.useLlmJudge).toBe(true);
+    expect(judgedRun.baselineResults[0].passed).toBe(false);
+    expect(judgedRun.candidateResults[0].passed).toBe(true);
+    expect(judgedRun.candidateResults[0].llmJudgeScore).toBe(5);
+    expect(judgedRun.candidateResults[0].llmJudgeRationale).toContain('one-month refund');
+
+    // AbortController stops execution immediately
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const abortedRun = await runEvalSuite(dataset, {
+      mode: 'offline_rubric',
+      signal: preAborted.signal,
+    });
+    expect(abortedRun.aborted).toBe(true);
+    expect(abortedRun.candidateResults).toHaveLength(0);
+
+    // Test Connection reports helpful Ollama CORS guidance on network error
+    const corsFailFetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    const pingFail = await testProviderConnection('ollama', {}, corsFailFetch);
+    expect(pingFail.ok).toBe(false);
+    expect(pingFail.message).toContain('OLLAMA_ORIGINS');
   });
 });

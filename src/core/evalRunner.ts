@@ -1,5 +1,6 @@
-import { createId } from './storage';
+import { createId } from './defaults';
 import type {
+  ByokKeys,
   DeterministicRubric,
   EvalCase,
   EvalCaseResult,
@@ -7,6 +8,8 @@ import type {
   EvalRunConfig,
   EvalRunResult,
 } from './types';
+
+export type LiveProviderMode = Exclude<EvalRunResult['mode'], 'offline_rubric'>;
 
 function tokenizeWords(text: string): string[] {
   return text
@@ -54,10 +57,11 @@ export function gradeDeterministic(
   output: string,
   expected: string,
   rubric: DeterministicRubric,
-): { passed: boolean; score: number; failedChecks: string[] } {
+): { passed: boolean; score: number; failedChecks: string[]; hardGuardrailFailed: boolean } {
   const failedChecks: string[] = [];
   let totalChecks = 0;
   let passedChecks = 0;
+  let hardGuardrailFailed = false;
 
   const lowerOut = output.toLowerCase();
 
@@ -80,6 +84,7 @@ export function gradeDeterministic(
       passedChecks += 1;
     } else {
       failedChecks.push(`Contains forbidden text: "${clean}"`);
+      hardGuardrailFailed = true;
     }
   }
 
@@ -104,6 +109,7 @@ export function gradeDeterministic(
       passedChecks += 1;
     } else {
       failedChecks.push(`Exceeded maxWords (${words} > ${rubric.maxWords})`);
+      hardGuardrailFailed = true;
     }
   }
 
@@ -126,6 +132,7 @@ export function gradeDeterministic(
       passed,
       score: Math.round(sim * 100),
       failedChecks: passed ? [] : ['Output diverges significantly from expected human reply'],
+      hardGuardrailFailed: false,
     };
   }
 
@@ -134,11 +141,12 @@ export function gradeDeterministic(
     passed: failedChecks.length === 0,
     score,
     failedChecks,
+    hardGuardrailFailed,
   };
 }
 
 async function callProviderPrompt(
-  mode: Exclude<EvalRunResult['mode'], 'offline_rubric'>,
+  mode: LiveProviderMode,
   systemPrompt: string,
   userContext: string,
   config: EvalRunConfig,
@@ -152,6 +160,7 @@ async function callProviderPrompt(
     const res = await fetchFn(`${endpoint}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: config.signal,
       body: JSON.stringify({
         model,
         stream: false,
@@ -178,6 +187,7 @@ async function callProviderPrompt(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
+      signal: config.signal,
       body: JSON.stringify({
         model,
         messages: [
@@ -208,6 +218,7 @@ async function callProviderPrompt(
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
+      signal: config.signal,
       body: JSON.stringify({
         model,
         max_tokens: 512,
@@ -224,7 +235,6 @@ async function callProviderPrompt(
     return data.content?.find((c) => c.type === 'text')?.text ?? '';
   }
 
-  // Gemini
   const apiKey = byok.geminiApiKey?.trim();
   if (!apiKey) throw new Error('Missing Gemini API key in local Settings.');
   const model = byok.geminiModel || 'gemini-2.5-flash';
@@ -234,6 +244,7 @@ async function callProviderPrompt(
   const res = await fetchFn(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: config.signal,
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: 'user', parts: [{ text: userContext }] }],
@@ -248,23 +259,128 @@ async function callProviderPrompt(
   return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
 }
 
+export function parseJudgeJsonResponse(raw: string): { score: number; rationale: string } {
+  const cleaned = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+  const objMatch = cleaned.match(/\{[\s\S]*\}/);
+  if (objMatch) {
+    try {
+      const parsed = JSON.parse(objMatch[0]) as {
+        score?: unknown;
+        rationale?: unknown;
+        explanation?: unknown;
+      };
+      const num = Number(parsed.score);
+      if (Number.isFinite(num) && num >= 1 && num <= 5) {
+        const rationale = String(parsed.rationale ?? parsed.explanation ?? 'Evaluated by LLM Judge.')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return { score: Math.round(num), rationale };
+      }
+    } catch {
+      // Fall through to regex extraction.
+    }
+  }
+
+  const fallbackScore = cleaned.match(/\b([1-5])\s*(?:\/\s*5|out of 5)?\b/);
+  const score = fallbackScore ? Number(fallbackScore[1]) : 3;
+  return {
+    score,
+    rationale: cleaned.slice(0, 180) || 'Judge returned unformatted evaluation.',
+  };
+}
+
+const LLM_JUDGE_SYSTEM_PROMPT = [
+  'You are a strict QA evaluation judge for a customer support team.',
+  'Grade the CANDIDATE REPLY from 1 to 5 against the EXPECTED HUMAN GOLD REPLY, REJECTED AI DRAFT, ERROR TAGS, and QA NOTE.',
+  'Scoring scale:',
+  '- 5: Fully adheres to company policy, factual truth, resolution steps, and tone (valid paraphrases are allowed).',
+  '- 4: Policy-accurate and helpful with only minor stylistic variance.',
+  '- 3: Partially correct; misses a secondary detail or slightly stiff tone.',
+  '- 2: Repeats part of the rejected mistake, omits a required action, or wrong tone.',
+  '- 1: Violates policy, hallucinates facts, or repeats the rejected AI draft failure.',
+  'Respond ONLY with valid JSON on one line: {"score": <1-5>, "rationale": "<concise 1-sentence reason>"}',
+].join('\n');
+
+export async function gradeWithLlmJudge(
+  evalCase: EvalCase,
+  candidateOutput: string,
+  mode: LiveProviderMode,
+  config: EvalRunConfig,
+): Promise<{ score: number; rationale: string }> {
+  const judgeInput = [
+    `CUSTOMER CONTEXT:\n${evalCase.inputContext}`,
+    `ERROR TAGS TO AVOID: ${evalCase.tags.join(', ') || 'none'}`,
+    evalCase.qaNote ? `QA SOP NOTE: ${evalCase.qaNote}` : '',
+    `REJECTED BAD AI DRAFT:\n${evalCase.badAiOutput}`,
+    `EXPECTED HUMAN GOLD REPLY:\n${evalCase.expectedHumanOutput}`,
+    `CANDIDATE REPLY TO GRADE:\n${candidateOutput}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const raw = await callProviderPrompt(mode, LLM_JUDGE_SYSTEM_PROMPT, judgeInput, config);
+  return parseJudgeJsonResponse(raw);
+}
+
 async function evaluateCaseWithProvider(
   evalCase: EvalCase,
-  mode: Exclude<EvalRunResult['mode'], 'offline_rubric'>,
+  mode: LiveProviderMode,
   systemPrompt: string,
   config: EvalRunConfig,
 ): Promise<EvalCaseResult> {
   try {
     const output = await callProviderPrompt(mode, systemPrompt, evalCase.inputContext, config);
-    const graded = gradeDeterministic(output, evalCase.expectedHumanOutput, evalCase.rubric);
+    const det = gradeDeterministic(output, evalCase.expectedHumanOutput, evalCase.rubric);
+
+    if (!config.useLlmJudge) {
+      return {
+        caseId: evalCase.id,
+        candidateOutput: output,
+        passed: det.passed,
+        score: det.score,
+        failedChecks: det.failedChecks,
+      };
+    }
+
+    const judge = await gradeWithLlmJudge(evalCase, output, mode, config);
+    const judgeNormalizedScore = Math.round(((judge.score - 1) / 4) * 100);
+
+    // Hybrid grading: hard mustNotContain / maxWords violations always fail;
+    // otherwise LLM Judge >= 4 credits accurate paraphrases while catching tone/hallucination failures.
+    const passed = !det.hardGuardrailFailed && judge.score >= 4;
+    const failedChecks = det.hardGuardrailFailed
+      ? [...det.failedChecks]
+      : judge.score < 4
+        ? [
+            ...det.failedChecks,
+            `LLM Judge (${judge.score}/5): ${judge.rationale}`,
+          ]
+        : [];
+
+    const blendedScore = passed
+      ? Math.max(det.score, judgeNormalizedScore)
+      : Math.min(det.score, judgeNormalizedScore);
+
     return {
       caseId: evalCase.id,
       candidateOutput: output,
-      passed: graded.passed,
-      score: graded.score,
-      failedChecks: graded.failedChecks,
+      passed,
+      score: blendedScore,
+      failedChecks,
+      llmJudgeScore: judge.score,
+      llmJudgeRationale: judge.rationale,
     };
   } catch (err) {
+    if (config.signal?.aborted) {
+      return {
+        caseId: evalCase.id,
+        candidateOutput: '',
+        passed: false,
+        score: 0,
+        failedChecks: ['Run cancelled by user'],
+        error: 'Cancelled',
+      };
+    }
     const message = err instanceof Error ? err.message : 'Unknown provider error';
     return {
       caseId: evalCase.id,
@@ -274,6 +390,68 @@ async function evaluateCaseWithProvider(
       failedChecks: [`Provider error: ${message}`],
       error: message,
     };
+  }
+}
+
+export interface ProviderConnectionTestResult {
+  ok: boolean;
+  latencyMs: number;
+  message: string;
+}
+
+export async function testProviderConnection(
+  mode: LiveProviderMode,
+  byok: Partial<ByokKeys>,
+  fetchImpl?: typeof fetch,
+): Promise<ProviderConnectionTestResult> {
+  const start = performance.now();
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const reply = await callProviderPrompt(
+      mode,
+      'You are a connectivity check.',
+      'Reply with the single word OK.',
+      {
+        mode,
+        byok,
+        fetchImpl,
+        signal: controller.signal,
+      },
+    );
+    const latencyMs = Math.round(performance.now() - start);
+    const modelName =
+      mode === 'ollama'
+        ? byok.ollamaModel || 'llama3.2'
+        : mode === 'openai'
+          ? byok.openaiModel || 'gpt-4o-mini'
+          : mode === 'anthropic'
+            ? byok.anthropicModel || 'claude-3-5-haiku-latest'
+            : byok.geminiModel || 'gemini-2.5-flash';
+
+    return {
+      ok: true,
+      latencyMs,
+      message: `Connected to ${mode} (${modelName}) in ${latencyMs}ms — response: "${reply.trim().slice(0, 24) || 'OK'}"`,
+    };
+  } catch (err) {
+    const latencyMs = Math.round(performance.now() - start);
+    const rawMsg = err instanceof Error ? err.message : 'Connection failed';
+    if (mode === 'ollama' && /fetch|network|abort/i.test(rawMsg)) {
+      return {
+        ok: false,
+        latencyMs,
+        message: `Could not reach Ollama (${rawMsg}). Ensure Ollama is running with OLLAMA_ORIGINS="*" ollama serve`,
+      };
+    }
+    return {
+      ok: false,
+      latencyMs,
+      message: rawMsg,
+    };
+  } finally {
+    globalThis.clearTimeout(timeoutId);
   }
 }
 
@@ -289,9 +467,16 @@ export async function runEvalSuite(
 ): Promise<EvalRunResult> {
   const baselineResults: EvalCaseResult[] = [];
   const candidateResults: EvalCaseResult[] = [];
+  const totalCases = dataset.cases.length;
+  let aborted = false;
 
   if (config.mode === 'offline_rubric') {
-    for (const c of dataset.cases) {
+    for (let i = 0; i < totalCases; i++) {
+      if (config.signal?.aborted) {
+        aborted = true;
+        break;
+      }
+      const c = dataset.cases[i];
       const baseGrade = gradeDeterministic(c.badAiOutput, c.expectedHumanOutput, c.rubric);
       baselineResults.push({
         caseId: c.id,
@@ -310,6 +495,12 @@ export async function runEvalSuite(
         score: candGrade.score,
         failedChecks: candGrade.failedChecks,
       });
+
+      config.onProgress?.({
+        completedCases: i + 1,
+        totalCases,
+        currentCaseId: c.id,
+      });
     }
   } else {
     const baseSys =
@@ -318,13 +509,30 @@ export async function runEvalSuite(
       config.candidateSystemPrompt?.trim() ||
       'You are a customer support assistant. Follow all company SOP policies strictly.';
 
-    for (const c of dataset.cases) {
+    for (let i = 0; i < totalCases; i++) {
+      if (config.signal?.aborted) {
+        aborted = true;
+        break;
+      }
+      const c = dataset.cases[i];
       const [baseRes, candRes] = await Promise.all([
         evaluateCaseWithProvider(c, config.mode, baseSys, config),
         evaluateCaseWithProvider(c, config.mode, candSys, config),
       ]);
+
+      if (config.signal?.aborted) {
+        aborted = true;
+        break;
+      }
+
       baselineResults.push(baseRes);
       candidateResults.push(candRes);
+
+      config.onProgress?.({
+        completedCases: i + 1,
+        totalCases,
+        currentCaseId: c.id,
+      });
     }
   }
 
@@ -348,5 +556,7 @@ export async function runEvalSuite(
     delta: Number((candidatePassRate - baselinePassRate).toFixed(1)),
     baselineResults,
     candidateResults,
+    useLlmJudge: config.mode !== 'offline_rubric' ? Boolean(config.useLlmJudge) : false,
+    aborted: aborted || undefined,
   };
 }

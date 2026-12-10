@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { computeDiff } from './diffEngine';
 import {
   createId,
   DEFAULT_ALLOWLISTED_DOMAINS,
@@ -307,6 +308,133 @@ export async function deleteDataset(id: string): Promise<void> {
   const db = await getDb();
   await db.delete('datasets', id);
   broadcastWorkspaceSync('datasets_updated');
+}
+
+export async function removeCaseFromDataset(
+  datasetId: string,
+  caseId: string,
+): Promise<EvalDataset> {
+  const existing = await getDataset(datasetId);
+  if (!existing) {
+    throw new Error(`Dataset not found: ${datasetId}`);
+  }
+  const nextCases = existing.cases.filter((c) => c.id !== caseId);
+  return saveDataset({ ...existing, cases: nextCases });
+}
+
+const NON_NAME_GREETING_WORDS = new Set([
+  'team',
+  'there',
+  'support',
+  'everyone',
+  'all',
+  'folks',
+  'customer',
+  'agent',
+  'friend',
+]);
+
+export function detectCandidateNamesInCapture(capture: CapturedDiff): string[] {
+  const combined = `${capture.customerContext}\n${capture.aiDraft}\n${capture.humanFinal}`;
+  const salutationRe =
+    /(?:^|\b)(?:Hi|Hello|Hey|Dear)\s+([A-Z][a-z]{2,20})(?:\s+([A-Z][a-z]{2,20}))?(?=[,!.\s])/g;
+  const found: string[] = [];
+  const seen = new Set<string>();
+
+  let match: RegExpExecArray | null;
+  while ((match = salutationRe.exec(combined)) !== null) {
+    const first = match[1]?.trim();
+    const last = match[2]?.trim();
+    const candidates = last ? [`${first} ${last}`, first] : [first];
+    for (const c of candidates) {
+      if (!c) continue;
+      const lower = c.toLowerCase();
+      if (NON_NAME_GREETING_WORDS.has(lower) || seen.has(lower)) continue;
+      seen.add(lower);
+      found.push(c);
+    }
+  }
+  return found.slice(0, 4);
+}
+
+export async function manualScrubCaptureTerm(
+  captureId: string,
+  rawTerm: string,
+  placeholderPrefix: 'NAME' | 'ADDRESS' | 'TERM' = 'NAME',
+  addToBlocklist = false,
+): Promise<CapturedDiff> {
+  const existing = await getCapture(captureId);
+  if (!existing) {
+    throw new Error(`Capture not found: ${captureId}`);
+  }
+
+  const cleanTerm = rawTerm.trim();
+  if (cleanTerm.length < 2 || /^\[[A-Z]+_\d+\]$/.test(cleanTerm)) {
+    return existing;
+  }
+
+  const allText = `${existing.customerContext}\n${existing.aiDraft}\n${existing.humanFinal}`;
+  const existingIdxMatches = Array.from(
+    allText.matchAll(new RegExp(`\\[${placeholderPrefix}_(\\d+)\\]`, 'g')),
+  );
+  const maxIdx = existingIdxMatches.reduce((max, m) => Math.max(max, Number(m[1]) || 0), 0);
+  const placeholder = `[${placeholderPrefix}_${maxIdx + 1}]`;
+
+  const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const startsWord = /^\w/.test(cleanTerm);
+  const endsWord = /\w$/.test(cleanTerm);
+  const re = new RegExp(
+    `${startsWord ? '(?<![A-Za-z0-9_])' : ''}${escaped}${endsWord ? '(?![A-Za-z0-9_])' : ''}`,
+    'gi',
+  );
+
+  let scrubCount = 0;
+  const scrubString = (input: string): string =>
+    input.replace(re, () => {
+      scrubCount += 1;
+      return placeholder;
+    });
+
+  const nextContext = scrubString(existing.customerContext);
+  const nextAi = scrubString(existing.aiDraft);
+  const nextHuman = scrubString(existing.humanFinal);
+
+  if (scrubCount === 0) {
+    return existing;
+  }
+
+  const { diffHunks, changeRatio } = computeDiff(nextAi, nextHuman);
+  const updated: CapturedDiff = {
+    ...existing,
+    customerContext: nextContext,
+    aiDraft: nextAi,
+    humanFinal: nextHuman,
+    diffHunks,
+    changeRatio,
+    redactionReport: {
+      totalRedacted: existing.redactionReport.totalRedacted + scrubCount,
+      counts: {
+        ...existing.redactionReport.counts,
+        customTerm: existing.redactionReport.counts.customTerm + scrubCount,
+      },
+    },
+  };
+
+  await saveCapture(updated);
+
+  if (addToBlocklist) {
+    const settings = await getSettings();
+    const exists = settings.customRedactionTerms.some(
+      (t) => t.toLowerCase() === cleanTerm.toLowerCase(),
+    );
+    if (!exists) {
+      await saveSettings({
+        customRedactionTerms: [...settings.customRedactionTerms, cleanTerm],
+      });
+    }
+  }
+
+  return updated;
 }
 
 // --- High-Signal Policy Rubric Auto-Derivation & Capture Approval ---

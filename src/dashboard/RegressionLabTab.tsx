@@ -1,21 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  DatabaseZap,
+  GitCompareArrows,
   History,
   Info,
   Play,
+  Scale,
   Sparkles,
+  Square,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { runEvalSuite } from '../core/evalRunner';
 import { exportSopRulesMarkdown } from '../core/exporters';
+import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import { deleteEvalRun, saveEvalRun } from '../core/storage';
 import type {
   CapturedDiff,
   EvalDataset,
+  EvalProgressUpdate,
   EvalRunResult,
   WorkspaceSettings,
 } from '../core/types';
@@ -38,6 +44,7 @@ export function RegressionLabTab({
 }: RegressionLabTabProps) {
   const [datasetId, setDatasetId] = useState<string>('');
   const [mode, setMode] = useState<EvalRunResult['mode']>('offline_rubric');
+  const [useLlmJudge, setUseLlmJudge] = useState(true);
   const [baselinePrompt, setBaselinePrompt] = useState(
     'You are a polite customer support assistant. Answer concisely based on standard policies.',
   );
@@ -47,8 +54,13 @@ export function RegressionLabTab({
   const [customDraftsOpen, setCustomDraftsOpen] = useState(false);
   const [offlineCandidateDrafts, setOfflineCandidateDrafts] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<EvalProgressUpdate | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [compareRunId, setCompareRunId] = useState<string>('none');
   const [expandedCaseId, setExpandedCaseId] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (datasets.length > 0 && (!datasetId || !datasets.some((d) => d.id === datasetId))) {
@@ -76,14 +88,65 @@ export function RegressionLabTab({
     [evalRuns, selectedRunId],
   );
 
+  const comparedRun = useMemo(
+    () =>
+      compareRunId !== 'none' && compareRunId !== activeRun?.id
+        ? evalRuns.find((r) => r.id === compareRunId) ?? null
+        : null,
+    [evalRuns, compareRunId, activeRun?.id],
+  );
+
+  const comparisonStats = useMemo(() => {
+    if (!activeRun || !comparedRun) return null;
+    const prevByCase = new Map(comparedRun.candidateResults.map((r) => [r.caseId, r]));
+    let fixedCount = 0;
+    let regressedCount = 0;
+    const transitions = new Map<string, 'fixed' | 'regressed' | 'unchanged'>();
+
+    for (const curr of activeRun.candidateResults) {
+      const prev = prevByCase.get(curr.caseId);
+      if (!prev) continue;
+      if (!prev.passed && curr.passed) {
+        fixedCount += 1;
+        transitions.set(curr.caseId, 'fixed');
+      } else if (prev.passed && !curr.passed) {
+        regressedCount += 1;
+        transitions.set(curr.caseId, 'regressed');
+      } else {
+        transitions.set(curr.caseId, 'unchanged');
+      }
+    }
+    return { fixedCount, regressedCount, transitions };
+  }, [activeRun, comparedRun]);
+
   const hasCustomOfflineDrafts = useMemo(
     () => Object.values(offlineCandidateDrafts).some((v) => v.trim().length > 0),
     [offlineCandidateDrafts],
   );
 
+  async function handleSeedSample(): Promise<void> {
+    if (seeding) return;
+    setSeeding(true);
+    try {
+      const seeded = await seedSampleWorkspace();
+      setDatasetId(seeded.datasetId);
+      await onRefresh();
+    } finally {
+      setSeeding(false);
+    }
+  }
+
   async function handleRunEval(): Promise<void> {
     if (!activeDataset || activeDataset.cases.length === 0 || running) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setRunning(true);
+    setProgress({
+      completedCases: 0,
+      totalCases: activeDataset.cases.length,
+      currentCaseId: activeDataset.cases[0].id,
+    });
+
     try {
       const cleanOverrides: Record<string, string> = {};
       if (mode === 'offline_rubric') {
@@ -94,6 +157,9 @@ export function RegressionLabTab({
 
       const result = await runEvalSuite(activeDataset, {
         mode,
+        useLlmJudge: mode !== 'offline_rubric' ? useLlmJudge : false,
+        signal: controller.signal,
+        onProgress: (p) => setProgress(p),
         baselineLabel:
           mode === 'offline_rubric' ? 'Rejected AI Drafts (Baseline)' : 'Baseline System Prompt',
         candidateLabel:
@@ -108,21 +174,31 @@ export function RegressionLabTab({
           Object.keys(cleanOverrides).length > 0 ? cleanOverrides : undefined,
         byok: settings.byokKeys,
       });
-      await saveEvalRun(result);
-      await onRefresh();
-      setSelectedRunId(result.id);
+
+      if (result.candidateResults.length > 0) {
+        await saveEvalRun(result);
+        await onRefresh();
+        setSelectedRunId(result.id);
+      }
     } finally {
       setRunning(false);
+      setProgress(null);
+      abortRef.current = null;
     }
+  }
+
+  function handleCancelRun(): void {
+    abortRef.current?.abort();
   }
 
   async function handleDeleteRun(runId: string): Promise<void> {
     await deleteEvalRun(runId);
+    if (compareRunId === runId) setCompareRunId('none');
     await onRefresh();
   }
 
   function handleInjectSopRules(): void {
-    const sop = exportSopRulesMarkdown(captures);
+    const sop = exportSopRulesMarkdown(captures, { dataset: activeDataset });
     setCandidatePrompt(sop);
   }
 
@@ -160,7 +236,7 @@ export function RegressionLabTab({
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
               >
                 <option value="offline_rubric">
-                  Offline Rubric Sanity Check & Draft Tester ($0 / Zero Network)
+                  Offline Rubric Sanity Check &amp; Draft Tester ($0 / Zero Network)
                 </option>
                 <option value="ollama">Local Ollama Live Model ($0 / localhost:11434)</option>
                 <option value="openai">BYOK OpenAI Live Model</option>
@@ -168,18 +244,72 @@ export function RegressionLabTab({
                 <option value="gemini">BYOK Gemini Live Model</option>
               </select>
             </div>
+
+            {mode !== 'offline_rubric' && (
+              <label className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium cursor-pointer self-end">
+                <input
+                  type="checkbox"
+                  checked={useLlmJudge}
+                  onChange={(e) => setUseLlmJudge(e.target.checked)}
+                />
+                <Scale className="w-3.5 h-3.5 text-emerald-500" />
+                <span>LLM-as-a-Judge (1–5)</span>
+              </label>
+            )}
           </div>
 
-          <button
-            type="button"
-            disabled={!activeDataset || activeDataset.cases.length === 0 || running}
-            onClick={() => void handleRunEval()}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
-          >
-            <Play className="w-3.5 h-3.5" />
-            {running ? 'Running Eval...' : mode === 'offline_rubric' ? 'Verify Rubric' : 'Run Live Eval'}
-          </button>
+          <div className="flex items-center gap-2">
+            {running && (
+              <button
+                type="button"
+                onClick={handleCancelRun}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 px-3 py-2.5 text-xs font-semibold hover:bg-rose-500/20 cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5" />
+                Cancel
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={!activeDataset || activeDataset.cases.length === 0 || running}
+              onClick={() => void handleRunEval()}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+            >
+              <Play className="w-3.5 h-3.5" />
+              {running
+                ? `Evaluating (${progress?.completedCases ?? 0}/${progress?.totalCases ?? 0})...`
+                : mode === 'offline_rubric'
+                  ? 'Verify Rubric'
+                  : 'Run Live Eval'}
+            </button>
+          </div>
         </div>
+
+        {/* Live Progress Bar */}
+        {running && progress && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+              <span>
+                Running {mode} {mode !== 'offline_rubric' && useLlmJudge ? '+ LLM Judge ' : ''}—{' '}
+                {progress.completedCases} / {progress.totalCases} cases completed
+              </span>
+              <span>
+                {Math.round((progress.completedCases / Math.max(progress.totalCases, 1)) * 100)}%
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 transition-all duration-200"
+                style={{
+                  width: `${Math.round(
+                    (progress.completedCases / Math.max(progress.totalCases, 1)) * 100,
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Honest Mode-Specific Configuration */}
         {mode === 'offline_rubric' ? (
@@ -271,7 +401,7 @@ export function RegressionLabTab({
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
-                    Insert Compiled SOP Rules
+                    Insert Dataset SOP Rules
                   </button>
                 </div>
                 <textarea
@@ -286,15 +416,39 @@ export function RegressionLabTab({
         )}
       </div>
 
-      {/* Eval Run History Switcher */}
+      {/* Eval Run History Switcher + Run-to-Run Diff Selector */}
       {evalRuns.length > 0 && (
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
               <History className="w-3.5 h-3.5" />
               Saved Eval Run History ({evalRuns.length})
             </h3>
-            <span className="text-[11px] text-zinc-500">Click any run to inspect scorecard</span>
+
+            {evalRuns.length >= 2 && (
+              <div className="flex items-center gap-2 text-xs">
+                <GitCompareArrows className="w-3.5 h-3.5 text-zinc-400" />
+                <span className="text-[11px] text-zinc-500">Compare active run vs:</span>
+                <select
+                  aria-label="Compare against previous run"
+                  value={compareRunId}
+                  onChange={(e) => setCompareRunId(e.target.value)}
+                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
+                >
+                  <option value="none">None</option>
+                  {evalRuns
+                    .filter((r) => r.id !== activeRun?.id)
+                    .map((r) => {
+                      const runNumber = evalRuns.length - evalRuns.findIndex((x) => x.id === r.id);
+                      return (
+                        <option key={r.id} value={r.id}>
+                          Run #{runNumber} ({r.mode} • {r.candidatePassRate}% pass)
+                        </option>
+                      );
+                    })}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1">
@@ -334,8 +488,9 @@ export function RegressionLabTab({
                       </span>
                     </div>
                     <div className="text-[10px] text-zinc-500 font-mono">
-                      {run.mode} • {run.baselinePassRate}% → {run.candidatePassRate}% •{' '}
-                      {formatRelativeTime(run.createdAt)}
+                      {run.mode}
+                      {run.useLlmJudge ? '+judge' : ''} • {run.baselinePassRate}% →{' '}
+                      {run.candidatePassRate}% • {formatRelativeTime(run.createdAt)}
                     </div>
                   </button>
                   <button
@@ -350,15 +505,42 @@ export function RegressionLabTab({
               );
             })}
           </div>
+
+          {comparisonStats && comparedRun && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-900 text-xs">
+              <span className="text-zinc-500">Run Comparison Delta:</span>
+              <span className="rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 font-mono font-medium">
+                +{comparisonStats.fixedCount} Fixed (FAIL → PASS)
+              </span>
+              <span className="rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 px-2 py-0.5 font-mono font-medium">
+                {comparisonStats.regressedCount} Regressions (PASS → FAIL)
+              </span>
+            </div>
+          )}
         </div>
       )}
 
       {/* Scorecard Results */}
       {!activeRun ? (
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-10 text-center text-xs text-zinc-500">
-          Select an approved dataset and click{' '}
-          <strong>{mode === 'offline_rubric' ? 'Verify Rubric' : 'Run Live Eval'}</strong> to
-          compare Baseline vs. Candidate pass rates.
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-10 text-center space-y-3">
+          <p className="text-xs text-zinc-500">
+            {datasets.length === 0
+              ? 'No eval datasets yet. Load the 5-ticket sample suite below to explore Regression Lab immediately.'
+              : `Select an approved dataset and click ${
+                  mode === 'offline_rubric' ? 'Verify Rubric' : 'Run Live Eval'
+                } to compare Baseline vs. Candidate pass rates.`}
+          </p>
+          {datasets.length === 0 && (
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={() => void handleSeedSample()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <DatabaseZap className="w-4 h-4" />
+              Load 5 Sample Captures &amp; Dataset
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -401,8 +583,9 @@ export function RegressionLabTab({
                 {activeRun.delta >= 0 ? `+${activeRun.delta}%` : `${activeRun.delta}%`}
               </div>
               <div className="text-[11px] text-zinc-500">
-                Mode: <span className="font-mono">{activeRun.mode}</span> •{' '}
-                {activeRun.datasetVersion}
+                Mode: <span className="font-mono">{activeRun.mode}</span>
+                {activeRun.useLlmJudge ? ' + LLM Judge' : ''} • {activeRun.datasetVersion}
+                {activeRun.aborted ? ' (Cancelled)' : ''}
               </div>
             </div>
           </div>
@@ -412,6 +595,8 @@ export function RegressionLabTab({
             {activeRun.candidateResults.map((candRes, idx) => {
               const baseRes = activeRun.baselineResults[idx];
               const isOpen = expandedCaseId === candRes.caseId;
+              const transition = comparisonStats?.transitions.get(candRes.caseId);
+
               return (
                 <div key={candRes.caseId} className="p-4">
                   <button
@@ -445,6 +630,23 @@ export function RegressionLabTab({
                       >
                         Candidate: {candRes.passed ? 'PASS' : 'FAIL'} ({candRes.score}%)
                       </span>
+
+                      {typeof candRes.llmJudgeScore === 'number' && (
+                        <span className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-[11px] font-mono">
+                          Judge: {candRes.llmJudgeScore}/5
+                        </span>
+                      )}
+
+                      {transition === 'fixed' && (
+                        <span className="rounded bg-emerald-600 text-white px-2 py-0.5 text-[10px] font-semibold">
+                          FAIL → PASS Fixed
+                        </span>
+                      )}
+                      {transition === 'regressed' && (
+                        <span className="rounded bg-rose-600 text-white px-2 py-0.5 text-[10px] font-semibold">
+                          PASS → FAIL Regression!
+                        </span>
+                      )}
                     </div>
 
                     {candRes.error && (
@@ -458,12 +660,24 @@ export function RegressionLabTab({
                   {isOpen && (
                     <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-900 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 space-y-2">
-                        <div className="font-semibold text-rose-600 dark:text-rose-400">
-                          Baseline Output
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-rose-600 dark:text-rose-400">
+                            Baseline Output
+                          </span>
+                          {typeof baseRes?.llmJudgeScore === 'number' && (
+                            <span className="font-mono text-[11px] text-zinc-500">
+                              LLM Judge: {baseRes.llmJudgeScore}/5
+                            </span>
+                          )}
                         </div>
                         <p className="text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
                           {baseRes?.candidateOutput || '(No output)'}
                         </p>
+                        {baseRes?.llmJudgeRationale && (
+                          <p className="text-[11px] italic text-zinc-600 dark:text-zinc-400">
+                            Judge: {baseRes.llmJudgeRationale}
+                          </p>
+                        )}
                         {baseRes && baseRes.failedChecks.length > 0 && (
                           <ul className="list-disc pl-4 text-[11px] text-rose-600 dark:text-rose-400 space-y-0.5">
                             {baseRes.failedChecks.map((fc, i) => (
@@ -474,12 +688,24 @@ export function RegressionLabTab({
                       </div>
 
                       <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 space-y-2">
-                        <div className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          Candidate Output
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                            Candidate Output
+                          </span>
+                          {typeof candRes.llmJudgeScore === 'number' && (
+                            <span className="font-mono text-[11px] text-zinc-500">
+                              LLM Judge: {candRes.llmJudgeScore}/5
+                            </span>
+                          )}
                         </div>
                         <p className="text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
                           {candRes.candidateOutput || '(No output)'}
                         </p>
+                        {candRes.llmJudgeRationale && (
+                          <p className="text-[11px] italic text-zinc-600 dark:text-zinc-400">
+                            Judge: {candRes.llmJudgeRationale}
+                          </p>
+                        )}
                         {candRes.failedChecks.length > 0 && (
                           <ul className="list-disc pl-4 text-[11px] text-rose-600 dark:text-rose-400 space-y-0.5">
                             {candRes.failedChecks.map((fc, i) => (

@@ -20,6 +20,73 @@ export function exportJSONL(dataset: EvalDataset): string {
   return lines.join('\n');
 }
 
+export function exportDpoJSONL(dataset: EvalDataset): string {
+  const lines = dataset.cases.map((evalCase) =>
+    JSON.stringify({
+      prompt: evalCase.inputContext,
+      chosen: evalCase.expectedHumanOutput,
+      rejected: evalCase.badAiOutput,
+      metadata: {
+        dataset: dataset.name,
+        version: dataset.version,
+        case_id: evalCase.id,
+        tags: evalCase.tags,
+        ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
+      },
+    }),
+  );
+  return lines.join('\n');
+}
+
+export function exportPromptfooYAML(dataset: EvalDataset): string {
+  const q = (val: string): string => JSON.stringify(val);
+
+  const lines: string[] = [
+    '# Generated locally by DiffLoop — run with: npx promptfoo@latest eval -c promptfooconfig.yaml',
+    `description: ${q(`${dataset.name} (${dataset.version}) — DiffLoop Regression Suite`)}`,
+    'prompts:',
+    `  - ${q('You are a customer support specialist. Reply accurately following company SOPs:\n\n{{customer_context}}')}`,
+    'providers:',
+    `  - ${q('ollama:chat:llama3.2')}`,
+    'tests:',
+  ];
+
+  dataset.cases.forEach((evalCase, idx) => {
+    const tagSummary = evalCase.tags.join(', ') || 'general';
+    lines.push(`  - description: ${q(`Case #${idx + 1} (${tagSummary})`)}`);
+    lines.push('    vars:');
+    lines.push(`      customer_context: ${q(evalCase.inputContext)}`);
+    lines.push(`      expected_human_output: ${q(evalCase.expectedHumanOutput)}`);
+
+    const assertions: Array<{ type: string; value: string }> = [];
+    for (const term of evalCase.rubric.mustContain) {
+      if (term.trim()) assertions.push({ type: 'icontains', value: term.trim() });
+    }
+    for (const banned of evalCase.rubric.mustNotContain) {
+      if (banned.trim()) assertions.push({ type: 'not-icontains', value: banned.trim() });
+    }
+    if (evalCase.rubric.regexMustMatch?.trim()) {
+      assertions.push({ type: 'regex', value: evalCase.rubric.regexMustMatch.trim() });
+    }
+    if (typeof evalCase.rubric.maxWords === 'number' && evalCase.rubric.maxWords > 0) {
+      assertions.push({
+        type: 'javascript',
+        value: `output.trim().split(/\\s+/).length <= ${evalCase.rubric.maxWords}`,
+      });
+    }
+
+    if (assertions.length > 0) {
+      lines.push('    assert:');
+      for (const a of assertions) {
+        lines.push(`      - type: ${a.type}`);
+        lines.push(`        value: ${q(a.value)}`);
+      }
+    }
+  });
+
+  return lines.join('\n');
+}
+
 const FORMULA_PREFIX_RE = /^[=+\-@]/;
 
 export function escapeCsvCell(value: string): string {
@@ -78,44 +145,89 @@ function compactSnippet(text: string, maxLen = 240): string {
   return `${normalized.slice(0, maxLen - 3)}...`;
 }
 
-export function exportSopRulesMarkdown(captures: CapturedDiff[]): string {
-  const approved = captures.filter((c) => c.status === 'approved');
-  if (approved.length === 0) {
+interface SopRuleItem {
+  tags: ErrorTag[];
+  qaNote?: string;
+  sourceLabel: string;
+  avoidText: string;
+  preferText: string;
+}
+
+export interface ExportSopOptions {
+  /** When provided, scopes compiled SOP rules strictly to this dataset's cases. */
+  dataset?: EvalDataset | null;
+}
+
+export function exportSopRulesMarkdown(
+  captures: CapturedDiff[],
+  options?: ExportSopOptions,
+): string {
+  const scopedDataset = options?.dataset ?? null;
+
+  const items: SopRuleItem[] = scopedDataset
+    ? scopedDataset.cases.map((c) => ({
+        tags: c.tags,
+        qaNote: c.qaNote,
+        sourceLabel: `${scopedDataset.name} ${scopedDataset.version}`,
+        avoidText: c.badAiOutput,
+        preferText: c.expectedHumanOutput,
+      }))
+    : captures
+        .filter((c) => c.status === 'approved')
+        .map((c) => ({
+          tags: c.tags,
+          qaNote: c.qaNote || c.customTag,
+          sourceLabel: c.sourceDomain,
+          avoidText: c.aiDraft,
+          preferText: c.humanFinal,
+        }));
+
+  if (items.length === 0) {
     return [
       '# DiffLoop SOP Rules & Prompt Guardrails',
       '',
-      '_No approved human corrections yet. Approve diffs in the Review Queue to compile your team SOP rules._',
+      scopedDataset
+        ? `_Dataset **${scopedDataset.name} (${scopedDataset.version})** has no cases yet. Approve diffs in the Review Queue to compile dataset SOP rules._`
+        : '_No approved human corrections yet. Approve diffs in the Review Queue to compile your team SOP rules._',
     ].join('\n');
   }
 
-  const buckets = new Map<ErrorTag, CapturedDiff[]>();
-  for (const cap of approved) {
-    const tags: ErrorTag[] = cap.tags.length > 0 ? cap.tags : ['custom'];
+  const buckets = new Map<ErrorTag, SopRuleItem[]>();
+  for (const item of items) {
+    const tags: ErrorTag[] = item.tags.length > 0 ? item.tags : ['custom'];
     for (const tag of tags) {
       const list = buckets.get(tag) ?? [];
-      list.push(cap);
+      list.push(item);
       buckets.set(tag, list);
     }
   }
 
   const sortedClusters = Array.from(buckets.entries()).sort((a, b) => b[1].length - a[1].length);
 
+  const scopeHeader = scopedDataset
+    ? `Compiled locally from **${items.length}** case(s) in dataset **${scopedDataset.name} (${scopedDataset.version})**. Paste directly into your LLM system prompt:`
+    : `Compiled locally from **${items.length}** approved frontline correction(s). Paste directly into your LLM system prompt:`;
+
   const lines: string[] = [
     '# DiffLoop SOP Rules & System Prompt Guardrails',
     '',
-    `Compiled locally from **${approved.length}** approved frontline correction(s). Paste directly into your LLM system prompt:`,
+    scopeHeader,
     '',
   ];
 
-  sortedClusters.forEach(([tag, items], idx) => {
+  sortedClusters.forEach(([tag, clusterItems], idx) => {
     const title = TAG_TITLES[tag] ?? tag;
-    lines.push(`## ${idx + 1}. ${title} (\`${tag}\` — ${items.length} correction${items.length === 1 ? '' : 's'})`);
+    lines.push(
+      `## ${idx + 1}. ${title} (\`${tag}\` — ${clusterItems.length} correction${
+        clusterItems.length === 1 ? '' : 's'
+      })`,
+    );
     lines.push('');
 
     const notes = Array.from(
       new Set(
-        items
-          .map((item) => (item.qaNote || item.customTag || '').trim())
+        clusterItems
+          .map((item) => (item.qaNote || '').trim())
           .filter((n) => n.length > 0),
       ),
     );
@@ -127,11 +239,11 @@ export function exportSopRulesMarkdown(captures: CapturedDiff[]): string {
       lines.push('');
     }
 
-    const examples = items.slice(0, 3);
+    const examples = clusterItems.slice(0, 3);
     examples.forEach((ex, exIdx) => {
-      lines.push(`- **Example ${exIdx + 1}** (${ex.sourceDomain})`);
-      lines.push(`  - **Avoid:** "${compactSnippet(ex.aiDraft)}"`);
-      lines.push(`  - **Prefer:** "${compactSnippet(ex.humanFinal)}"`);
+      lines.push(`- **Example ${exIdx + 1}** (${ex.sourceLabel})`);
+      lines.push(`  - **Avoid:** "${compactSnippet(ex.avoidText)}"`);
+      lines.push(`  - **Prefer:** "${compactSnippet(ex.preferText)}"`);
     });
     lines.push('');
   });

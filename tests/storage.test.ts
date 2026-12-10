@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCapturedDiff } from '../src/core/capturePipeline';
+import { seedSampleWorkspace } from '../src/core/sampleWorkspace';
 import {
   approveCaptureToDataset,
   bumpDatasetVersion,
@@ -7,6 +8,7 @@ import {
   closeStorageConnection,
   createDefaultSettings,
   deriveRubricFromCapture,
+  detectCandidateNamesInCapture,
   exportWorkspaceJson,
   getCapture,
   getSettings,
@@ -14,6 +16,8 @@ import {
   listCaptures,
   listDatasets,
   listEvalRuns,
+  manualScrubCaptureTerm,
+  removeCaseFromDataset,
   saveCapture,
   saveEvalRun,
   saveSettings,
@@ -174,5 +178,28 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(postMergeSettings.customRedactionTerms).toEqual(
       expect.arrayContaining(['LeadSecretTerm', 'RepCustomTerm']),
     );
+  });
+
+  it('supports manual unstructured PII scrubbing, single-case dataset removal, and 1-click sample seeding', async () => {
+    const seeded = await seedSampleWorkspace();
+    expect(seeded.totalCaptures).toBe(5);
+    expect(seeded.pendingCaptures).toBe(2);
+    expect(seeded.approvedCases).toBe(3);
+
+    const pending = await listCaptures('pending');
+    const priyaCap = pending.find((c) => c.aiDraft.includes('Priya'))!;
+    expect(priyaCap).toBeDefined();
+    expect(detectCandidateNamesInCapture(priyaCap)).toContain('Priya');
+
+    const scrubbed = await manualScrubCaptureTerm(priyaCap.id, 'Priya', 'NAME', true);
+    expect(scrubbed.aiDraft).toContain('[NAME_1]');
+    expect(scrubbed.humanFinal).toContain('[NAME_1]');
+    expect(scrubbed.aiDraft).not.toContain('Priya');
+    expect((await getSettings()).customRedactionTerms).toContain('Priya');
+
+    const datasets = await listDatasets();
+    expect(datasets[0].cases).toHaveLength(3);
+    const updatedDs = await removeCaseFromDataset(datasets[0].id, datasets[0].cases[0].id);
+    expect(updatedDs.cases).toHaveLength(2);
   });
 });

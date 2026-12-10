@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   Download,
   GitMerge,
@@ -9,6 +10,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import {
+  testProviderConnection,
+  type LiveProviderMode,
+  type ProviderConnectionTestResult,
+} from '../core/evalRunner';
 import { redactPii } from '../core/piiRedactor';
 import {
   clearAllWorkspaceData,
@@ -38,11 +44,14 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
   );
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [testingProvider, setTestingProvider] = useState<LiveProviderMode | null>(null);
+  const [pingResults, setPingResults] = useState<
+    Partial<Record<LiveProviderMode, ProviderConnectionTestResult>>
+  >({});
 
   const mergeInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync local form state whenever stored settings change (e.g. after Import or Clear Local DB)
   useEffect(() => {
     setCaptureEnabled(settings.captureEnabled);
     setMinChangeRatio(String(settings.minChangeRatio));
@@ -60,6 +69,17 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       .filter(Boolean),
     piiToggles,
   );
+
+  async function handleTestProvider(provider: LiveProviderMode): Promise<void> {
+    if (testingProvider) return;
+    setTestingProvider(provider);
+    try {
+      const res = await testProviderConnection(provider, byok);
+      setPingResults((prev) => ({ ...prev, [provider]: res }));
+    } finally {
+      setTestingProvider(null);
+    }
+  }
 
   async function handleSave(): Promise<void> {
     const trimmedRatio = minChangeRatio.trim();
@@ -134,7 +154,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Domain Allowlist & Capture Rules */}
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
-          <h3 className="text-sm font-semibold">Capture & Domain Allowlist</h3>
+          <h3 className="text-sm font-semibold">Capture &amp; Domain Allowlist</h3>
           <label className="flex items-center gap-2.5 text-xs cursor-pointer">
             <input
               type="checkbox"
@@ -181,8 +201,8 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               <h3 className="text-sm font-semibold">On-Device Structured PII Shield</h3>
             </div>
             <p className="text-[11px] text-zinc-500 mt-1">
-              Scrubs structured identifiers below before storage. Add client or staff names to Custom
-              Terms when needed.
+              Scrubs structured identifiers below before storage. Use Manual PII Scrub in Review
+              Queue or Custom Terms below for personal names.
             </p>
           </div>
 
@@ -240,12 +260,12 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         </div>
       </div>
 
-      {/* BYOK Local Key Vault */}
+      {/* BYOK Local Key Vault + 1-Click Test Connection */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
-            <h3 className="text-sm font-semibold">Local BYOK Key Vault & Ollama Config</h3>
+            <h3 className="text-sm font-semibold">Local BYOK Key Vault &amp; Ollama Config</h3>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
             <AlertCircle className="w-3.5 h-3.5" />
@@ -254,8 +274,20 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="block text-[11px] text-zinc-500 mb-1">Ollama Endpoint ($0)</label>
+          {/* Ollama */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] text-zinc-500">Ollama Endpoint ($0)</label>
+              <button
+                type="button"
+                disabled={testingProvider !== null}
+                onClick={() => void handleTestProvider('ollama')}
+                className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              >
+                <Activity className="w-2.5 h-2.5 text-emerald-500" />
+                {testingProvider === 'ollama' ? 'Pinging...' : 'Test Connection'}
+              </button>
+            </div>
             <input
               type="text"
               value={byok.ollamaEndpoint}
@@ -267,18 +299,41 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               value={byok.ollamaModel}
               onChange={(e) => setByok({ ...byok, ollamaModel: e.target.value })}
               placeholder="Model (e.g. llama3.2)"
-              className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
             />
-            <p className="mt-1.5 text-[10px] text-zinc-500 leading-snug">
+            <p className="text-[10px] text-zinc-500 leading-snug">
               CORS tip: start with{' '}
               <code className="font-mono text-zinc-700 dark:text-zinc-300">
                 OLLAMA_ORIGINS=&quot;*&quot; ollama serve
               </code>
             </p>
+            {pingResults.ollama && (
+              <p
+                className={`text-[10px] leading-snug font-mono ${
+                  pingResults.ollama.ok
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {pingResults.ollama.message}
+              </p>
+            )}
           </div>
 
-          <div>
-            <label className="block text-[11px] text-zinc-500 mb-1">OpenAI API Key (BYOK)</label>
+          {/* OpenAI */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] text-zinc-500">OpenAI API Key (BYOK)</label>
+              <button
+                type="button"
+                disabled={testingProvider !== null}
+                onClick={() => void handleTestProvider('openai')}
+                className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              >
+                <Activity className="w-2.5 h-2.5 text-emerald-500" />
+                {testingProvider === 'openai' ? 'Pinging...' : 'Test Connection'}
+              </button>
+            </div>
             <input
               type="password"
               value={byok.openaiApiKey}
@@ -290,12 +345,35 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               type="text"
               value={byok.openaiModel}
               onChange={(e) => setByok({ ...byok, openaiModel: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
             />
+            {pingResults.openai && (
+              <p
+                className={`text-[10px] leading-snug font-mono ${
+                  pingResults.openai.ok
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {pingResults.openai.message}
+              </p>
+            )}
           </div>
 
-          <div>
-            <label className="block text-[11px] text-zinc-500 mb-1">Anthropic API Key (BYOK)</label>
+          {/* Anthropic */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] text-zinc-500">Anthropic API Key (BYOK)</label>
+              <button
+                type="button"
+                disabled={testingProvider !== null}
+                onClick={() => void handleTestProvider('anthropic')}
+                className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              >
+                <Activity className="w-2.5 h-2.5 text-emerald-500" />
+                {testingProvider === 'anthropic' ? 'Pinging...' : 'Test Connection'}
+              </button>
+            </div>
             <input
               type="password"
               value={byok.anthropicApiKey}
@@ -307,12 +385,35 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               type="text"
               value={byok.anthropicModel}
               onChange={(e) => setByok({ ...byok, anthropicModel: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
             />
+            {pingResults.anthropic && (
+              <p
+                className={`text-[10px] leading-snug font-mono ${
+                  pingResults.anthropic.ok
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {pingResults.anthropic.message}
+              </p>
+            )}
           </div>
 
-          <div>
-            <label className="block text-[11px] text-zinc-500 mb-1">Gemini API Key (BYOK)</label>
+          {/* Gemini */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] text-zinc-500">Gemini API Key (BYOK)</label>
+              <button
+                type="button"
+                disabled={testingProvider !== null}
+                onClick={() => void handleTestProvider('gemini')}
+                className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              >
+                <Activity className="w-2.5 h-2.5 text-emerald-500" />
+                {testingProvider === 'gemini' ? 'Pinging...' : 'Test Connection'}
+              </button>
+            </div>
             <input
               type="password"
               value={byok.geminiApiKey}
@@ -324,8 +425,19 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               type="text"
               value={byok.geminiModel}
               onChange={(e) => setByok({ ...byok, geminiModel: e.target.value })}
-              className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
             />
+            {pingResults.gemini && (
+              <p
+                className={`text-[10px] leading-snug font-mono ${
+                  pingResults.gemini.ok
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {pingResults.gemini.message}
+              </p>
+            )}
           </div>
         </div>
 

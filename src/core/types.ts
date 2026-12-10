@@ -77,6 +77,8 @@ export interface EvalCaseResult {
   score: number; // 0 to 100
   failedChecks: string[];
   error?: string;
+  llmJudgeScore?: number; // 1 to 5
+  llmJudgeRationale?: string;
 }
 
 export interface EvalRunResult {
@@ -92,6 +94,8 @@ export interface EvalRunResult {
   delta: number; // candidatePassRate - baselinePassRate
   baselineResults: EvalCaseResult[];
   candidateResults: EvalCaseResult[];
+  useLlmJudge?: boolean;
+  aborted?: boolean;
 }
 
 export interface PiiToggles {
@@ -134,6 +138,12 @@ export interface WorkspaceExportPayload {
   settings: WorkspaceSettings;
 }
 
+export interface EvalProgressUpdate {
+  completedCases: number;
+  totalCases: number;
+  currentCaseId: string;
+}
+
 export interface EvalRunConfig {
   mode: EvalRunResult['mode'];
   baselineLabel?: string;
@@ -143,4 +153,7 @@ export interface EvalRunConfig {
   offlineCandidateOutputs?: Record<string, string>;
   byok?: Partial<ByokKeys>;
   fetchImpl?: typeof fetch;
+  useLlmJudge?: boolean;
+  signal?: AbortSignal;
+  onProgress?: (progress: EvalProgressUpdate) => void;
 }

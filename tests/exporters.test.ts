@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { escapeCsvCell, exportCSV, exportJSONL, exportSopRulesMarkdown } from '../src/core/exporters';
+import {
+  escapeCsvCell,
+  exportCSV,
+  exportDpoJSONL,
+  exportJSONL,
+  exportPromptfooYAML,
+  exportSopRulesMarkdown,
+} from '../src/core/exporters';
 import type { CapturedDiff, EvalDataset } from '../src/core/types';
 
 describe('exporters', () => {
@@ -118,5 +125,34 @@ describe('exporters', () => {
     expect(md).not.toContain('hallucinated_fact');
     expect(md).toContain('**Avoid:** "Bad AI draft"');
     expect(md).toContain('**Prefer:** "Good Human reply"');
+
+    // Dataset-scoped SOP compilation includes ONLY cases in the passed dataset
+    const scopedMd = exportSopRulesMarkdown(captures, {
+      dataset: {
+        ...sampleDataset,
+        cases: [sampleDataset.cases[0]],
+      },
+    });
+    expect(scopedMd).toContain('dataset **support-refunds (v1.0)**');
+    expect(scopedMd).toContain('`wrong_policy` — 1 correction');
+    expect(scopedMd).not.toContain('`wrong_tone`');
+  });
+
+  it('exports valid DPO preference pairs JSONL and Promptfoo YAML configs', () => {
+    const dpo = exportDpoJSONL(sampleDataset);
+    const dpoLines = dpo.split('\n').map((l) => JSON.parse(l));
+    expect(dpoLines).toHaveLength(2);
+    expect(dpoLines[0]).toMatchObject({
+      prompt: 'Customer asked for a refund on order [ORDER_1] delivered 22 days ago.',
+      chosen: 'Per our 30-day return policy, I have initiated a full refund for [ORDER_1].',
+      rejected: 'Sorry, all sales are final after 14 days.',
+    });
+
+    const yaml = exportPromptfooYAML(sampleDataset);
+    expect(yaml).toContain('description: "support-refunds (v1.0) — DiffLoop Regression Suite"');
+    expect(yaml).toContain('type: icontains');
+    expect(yaml).toContain('value: "30-day"');
+    expect(yaml).toContain('type: not-icontains');
+    expect(yaml).toContain('value: "14 days"');
   });
 });
