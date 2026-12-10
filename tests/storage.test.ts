@@ -19,6 +19,7 @@ import {
   manualScrubCaptureTerm,
   removeCaseFromDataset,
   saveCapture,
+  saveDataset,
   saveEvalRun,
   saveSettings,
 } from '../src/core/storage';
@@ -209,13 +210,30 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(refundCase.rubric.mustNotContain).not.toContain('after');
 
     // Manual scrub on an ALREADY-APPROVED capture must propagate into existing dataset cases
+    // and collapse internal whitespace when stripping a mid-phrase name from rubric keywords
     expect(refundCase.expectedHumanOutput).toContain('Sarah');
+    await saveDataset({
+      ...datasets[0],
+      cases: datasets[0].cases.map((c) =>
+        c.id === refundCase.id
+          ? {
+              ...c,
+              rubric: {
+                ...c.rubric,
+                mustContain: [...c.rubric.mustContain, 'ask Sarah directly'],
+              },
+            }
+          : c,
+      ),
+    });
     await manualScrubCaptureTerm(refundCase.sourceCaptureId, 'Sarah', 'NAME', false);
     const refreshedDatasets = await listDatasets();
     const refreshedRefundCase = refreshedDatasets[0].cases.find((c) => c.id === refundCase.id)!;
     expect(refreshedRefundCase.expectedHumanOutput).toContain('[NAME_1]');
     expect(refreshedRefundCase.expectedHumanOutput).not.toContain('Sarah');
     expect(refreshedRefundCase.badAiOutput).not.toContain('Sarah');
+    expect(refreshedRefundCase.rubric.mustContain).toContain('ask directly');
+    expect(refreshedRefundCase.rubric.mustContain).not.toContain('ask  directly');
 
     const updatedDs = await removeCaseFromDataset(datasets[0].id, datasets[0].cases[0].id);
     expect(updatedDs.cases).toHaveLength(2);

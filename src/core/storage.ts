@@ -434,10 +434,10 @@ export async function manualScrubCaptureTerm(
       const scrubbedExpected = c.expectedHumanOutput.replace(re, placeholder);
       const scrubbedNote = c.qaNote ? c.qaNote.replace(re, placeholder) : c.qaNote;
       const scrubbedMustContain = c.rubric.mustContain
-        .map((item) => item.replace(re, '').trim())
+        .map((item) => item.replace(re, '').replace(/\s{2,}/g, ' ').trim())
         .filter(Boolean);
       const scrubbedMustNotContain = c.rubric.mustNotContain
-        .map((item) => item.replace(re, '').trim())
+        .map((item) => item.replace(re, '').replace(/\s{2,}/g, ' ').trim())
         .filter(Boolean);
 
       if (

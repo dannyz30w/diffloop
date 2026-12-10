@@ -1,4 +1,4 @@
-# DiffLoop — 60-Second YC Demo Script (v1.1)
+# DiffLoop — 60-Second YC Demo Script (v1.2)
 
 **Hook (0:00–0:10)**
 "Every support team uses AI drafts in Zendesk or Gmail—and every day, frontline reps fix bad AI replies and hit send. That company expertise disappears into the ether. We built DiffLoop to passively turn those everyday edits into a private regression eval suite with zero backend infrastructure."
