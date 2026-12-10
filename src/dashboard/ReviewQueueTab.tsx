@@ -320,7 +320,11 @@ export function ReviewQueueTab({
                   Change Ratio: {(activeCapture.changeRatio * 100).toFixed(1)}%
                 </span>
               </div>
-              <DiffViewer hunks={activeCapture.diffHunks} />
+              <DiffViewer
+                hunks={activeCapture.diffHunks}
+                changeRatio={activeCapture.changeRatio}
+                captureId={activeCapture.id}
+              />
             </div>
 
             {/* 1-Click Error Taxonomy Pills */}

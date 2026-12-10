@@ -314,7 +314,7 @@ export function RegressionLabTab({
                   <button
                     type="button"
                     onClick={() => setSelectedRunId(run.id)}
-                    className="text-left cursor-pointer"
+                    className="text-left cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
                   >
                     <div className="font-semibold flex items-center gap-1.5">
                       <span className="font-mono text-[11px] text-zinc-500">
@@ -342,7 +342,7 @@ export function RegressionLabTab({
                     type="button"
                     title="Delete run"
                     onClick={() => void handleDeleteRun(run.id)}
-                    className="text-zinc-400 hover:text-rose-500 p-1 cursor-pointer"
+                    className="text-zinc-400 hover:text-rose-500 p-1 rounded cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-rose-500"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>

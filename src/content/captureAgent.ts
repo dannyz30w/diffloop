@@ -33,10 +33,12 @@ let lastAiDraftMode: 'manual' | 'passive' | null = null;
 let lastCustomerContext = '';
 let activeField: HTMLElement | null = null;
 let pillEl: HTMLDivElement | null = null;
+let pillLabelEl: HTMLSpanElement | null = null;
 let toastTimer: number | null = null;
 let lastSingleCharKeyAt = 0;
 let fieldObserver: MutationObserver | null = null;
 let observedTextByField = new WeakMap<HTMLElement, string>();
+let dismissedFields = new WeakSet<HTMLElement>();
 
 export function isExtensionContext(): boolean {
   return typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
@@ -214,12 +216,26 @@ function showFloatingToast(message: string): void {
   }, 3200);
 }
 
+export function dismissAiDraft(): void {
+  const target = findPrimaryEditable();
+  if (target) {
+    const currentText = readElementText(target);
+    observedTextByField.set(target, currentText);
+    if (currentText.trim()) {
+      dismissedFields.add(target);
+    }
+  }
+  lastAiDraft = '';
+  lastAiDraftMode = null;
+  updateFloatingPill();
+}
+
 function updateFloatingPill(): void {
   if (!lastAiDraft.trim() || !activeConfig.captureEnabled || isSelfManagedDemoPage()) {
     if (pillEl) pillEl.style.display = 'none';
     return;
   }
-  if (!pillEl) {
+  if (!pillEl || !document.contains(pillEl)) {
     pillEl = document.createElement('div');
     pillEl.id = 'diffloop-draft-pill';
     Object.assign(pillEl.style, {
@@ -231,26 +247,59 @@ function updateFloatingPill(): void {
       color: '#e4e4e7',
       border: '1px solid #3f3f46',
       borderRadius: '9999px',
-      padding: '6px 12px',
+      padding: '5px 8px 5px 12px',
       fontSize: '11px',
       fontFamily: 'system-ui, -apple-system, sans-serif',
       display: 'flex',
       alignItems: 'center',
       gap: '8px',
-      cursor: 'pointer',
       boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
     });
-    pillEl.title =
+
+    pillLabelEl = document.createElement('span');
+    pillLabelEl.style.cursor = 'pointer';
+    pillLabelEl.title =
       'DiffLoop is tracking this AI draft. Edit & Send as normal, or click to capture now.';
-    pillEl.addEventListener('click', () => {
+    pillLabelEl.addEventListener('click', () => {
       void captureCurrentEdit(true);
     });
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.setAttribute('data-diffloop-dismiss', 'true');
+    dismissBtn.setAttribute('aria-label', 'Dismiss AI draft tracking');
+    dismissBtn.title = 'Not an AI draft? Dismiss without capturing';
+    dismissBtn.textContent = '×';
+    Object.assign(dismissBtn.style, {
+      background: '#27272a',
+      color: '#a1a1aa',
+      border: 'none',
+      borderRadius: '9999px',
+      width: '18px',
+      height: '18px',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontSize: '13px',
+      lineHeight: '1',
+      cursor: 'pointer',
+      padding: '0',
+    });
+    dismissBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      dismissAiDraft();
+    });
+
+    pillEl.appendChild(pillLabelEl);
+    pillEl.appendChild(dismissBtn);
     document.body.appendChild(pillEl);
   }
-  pillEl.textContent =
-    lastAiDraftMode === 'passive'
-      ? 'DiffLoop: AI draft detected passively — edit & send'
-      : 'DiffLoop: AI draft armed (Alt+Shift+S to capture)';
+  if (pillLabelEl) {
+    pillLabelEl.textContent =
+      lastAiDraftMode === 'passive'
+        ? 'DiffLoop: AI draft detected passively — edit & send'
+        : 'DiffLoop: AI draft armed (Alt+Shift+S to capture)';
+  }
   pillEl.style.display = 'flex';
 }
 
@@ -313,6 +362,9 @@ export async function snapshotAiDraft(
   lastAiDraftMode = mode;
   if (target) {
     observedTextByField.set(target, text);
+    if (mode === 'manual') {
+      dismissedFields.delete(target);
+    }
   }
   if (explicitContext !== undefined) {
     lastCustomerContext = explicitContext;
@@ -376,7 +428,18 @@ export function checkElementForPassiveAiInsertion(
   const nextText = readElementText(el);
   observedTextByField.set(el, nextText);
 
-  if (!nextText.trim()) return false;
+  if (!nextText.trim()) {
+    dismissedFields.delete(el);
+    return false;
+  }
+
+  // Respect user's one-click dismiss on a pre-filled human draft unless a fresh paste occurs
+  if (dismissedFields.has(el) && !isPasteOrProgrammatic) {
+    return false;
+  }
+  if (isPasteOrProgrammatic) {
+    dismissedFields.delete(el);
+  }
 
   const timeSinceKey = Date.now() - lastSingleCharKeyAt;
   if (
@@ -597,8 +660,11 @@ export function resetCaptureAgentForTests(): void {
   lastAiDraftMode = null;
   lastCustomerContext = '';
   activeField = null;
+  pillEl = null;
+  pillLabelEl = null;
   lastSingleCharKeyAt = 0;
   observedTextByField = new WeakMap<HTMLElement, string>();
+  dismissedFields = new WeakSet<HTMLElement>();
   if (fieldObserver) {
     fieldObserver.disconnect();
     fieldObserver = null;

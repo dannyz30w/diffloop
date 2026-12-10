@@ -93,6 +93,23 @@ describe('captureAgent passive heuristics & security guards', () => {
     await new Promise((r) => setTimeout(r, 10));
 
     expect(getArmedStateForTests().lastAiDraft).toBe(silentCopilotDraft);
+
+    // Clicking the one-click × dismiss button clears lastAiDraft, hides pill, and prevents re-arming
+    const pill = document.getElementById('diffloop-draft-pill');
+    expect(pill).not.toBeNull();
+    expect(pill?.style.display).toBe('flex');
+
+    const dismissBtn = pill?.querySelector('[data-diffloop-dismiss="true"]') as HTMLButtonElement;
+    expect(dismissBtn).not.toBeNull();
+    dismissBtn.click();
+
+    expect(getArmedStateForTests().lastAiDraft).toBe('');
+    expect(pill?.style.display).toBe('none');
+
+    // Re-focusing the same pre-filled human draft must NOT re-arm the pill
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(getArmedStateForTests().lastAiDraft).toBe('');
   });
 
   it('strictly ignores password, hidden, credit-card autocomplete, and ignored inputs', () => {

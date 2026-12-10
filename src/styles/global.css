@@ -1,3 +1,9 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  button:focus:not(:focus-visible) {
+    outline: none;
+  }
+}
