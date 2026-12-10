@@ -88,7 +88,7 @@ export function DashboardApp() {
           </div>
 
           {/* 4 Tabs */}
-          <nav className="flex items-center gap-1 overflow-x-auto">
+          <nav className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(
               [
                 { id: 'review', label: `Review Queue (${pendingCount})`, icon: Inbox },

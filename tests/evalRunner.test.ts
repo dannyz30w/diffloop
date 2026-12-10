@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   gradeDeterministic,
+  parseJudgeJsonResponse,
   runEvalSuite,
   testProviderConnection,
 } from '../src/core/evalRunner';
@@ -199,5 +200,13 @@ describe('evalRunner', () => {
     const pingFail = await testProviderConnection('ollama', {}, corsFailFetch);
     expect(pingFail.ok).toBe(false);
     expect(pingFail.message).toContain('OLLAMA_ORIGINS');
+
+    // Prose judge fallback must extract "Score: 2/5" rather than earlier digits ("Case 1", "3-5")
+    expect(
+      parseJudgeJsonResponse('Case 1 missed the 3-5 business days window. Score: 2/5').score,
+    ).toBe(2);
+    expect(
+      parseJudgeJsonResponse('Case 1 addressed the 14-day issue well — 4 out of 5.').score,
+    ).toBe(4);
   });
 });

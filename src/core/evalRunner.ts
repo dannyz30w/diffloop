@@ -281,8 +281,29 @@ export function parseJudgeJsonResponse(raw: string): { score: number; rationale:
     }
   }
 
-  const fallbackScore = cleaned.match(/\b([1-5])\s*(?:\/\s*5|out of 5)?\b/);
-  const score = fallbackScore ? Number(fallbackScore[1]) : 3;
+  // 1. Explicit labeled score (e.g. "Score: 2/5", "Rating = 4", "Grade: **5**")
+  const labeledMatch = cleaned.match(
+    /\b(?:score|rating|grade)\s*[:=-]\s*\*?\*?\s*([1-5])(?:\s*(?:\/\s*5|out of 5))?\b/i,
+  );
+  if (labeledMatch) {
+    return {
+      score: Number(labeledMatch[1]),
+      rationale: cleaned.slice(0, 180) || 'Evaluated by LLM Judge.',
+    };
+  }
+
+  // 2. Explicit X/5 or "X out of 5" fraction (avoids grabbing "Case 1" or "3-5 business days")
+  const fractionMatch = cleaned.match(/(?<![\d-])\b([1-5])\s*(?:\/\s*5|out of 5)\b/i);
+  if (fractionMatch) {
+    return {
+      score: Number(fractionMatch[1]),
+      rationale: cleaned.slice(0, 180) || 'Evaluated by LLM Judge.',
+    };
+  }
+
+  // 3. Standalone single digit response
+  const standaloneDigit = cleaned.match(/^\s*([1-5])\s*$/);
+  const score = standaloneDigit ? Number(standaloneDigit[1]) : 3;
   return {
     score,
     rationale: cleaned.slice(0, 180) || 'Judge returned unformatted evaluation.',

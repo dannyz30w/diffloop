@@ -40,12 +40,21 @@ export function exportDpoJSONL(dataset: EvalDataset): string {
 
 export function exportPromptfooYAML(dataset: EvalDataset): string {
   const q = (val: string): string => JSON.stringify(val);
+  const compiledSop = exportSopRulesMarkdown([], { dataset });
+  const fullPrompt = [
+    'You are a customer support specialist. Follow the compiled team SOP guardrails below strictly:',
+    '',
+    compiledSop,
+    '',
+    'Customer message:',
+    '{{customer_context}}',
+  ].join('\n');
 
   const lines: string[] = [
     '# Generated locally by DiffLoop — run with: npx promptfoo@latest eval -c promptfooconfig.yaml',
     `description: ${q(`${dataset.name} (${dataset.version}) — DiffLoop Regression Suite`)}`,
     'prompts:',
-    `  - ${q('You are a customer support specialist. Reply accurately following company SOPs:\n\n{{customer_context}}')}`,
+    `  - ${q(fullPrompt)}`,
     'providers:',
     `  - ${q('ollama:chat:llama3.2')}`,
     'tests:',
@@ -72,6 +81,12 @@ export function exportPromptfooYAML(dataset: EvalDataset): string {
       assertions.push({
         type: 'javascript',
         value: `output.trim().split(/\\s+/).length <= ${evalCase.rubric.maxWords}`,
+      });
+    }
+    if (evalCase.qaNote?.trim()) {
+      assertions.push({
+        type: 'llm-rubric',
+        value: evalCase.qaNote.trim(),
       });
     }
 

@@ -131,19 +131,23 @@ export function ReviewQueueTab({
     }
   }
 
-  async function handleManualScrub(termToScrub: string): Promise<void> {
+  async function handleManualScrub(
+    termToScrub: string,
+    explicitKind?: 'NAME' | 'ADDRESS' | 'TERM',
+  ): Promise<void> {
     if (!activeCapture || !termToScrub.trim() || busy) return;
+    const kindToUse = explicitKind ?? manualScrubKind;
     setBusy(true);
     try {
       const updated = await manualScrubCaptureTerm(
         activeCapture.id,
         termToScrub.trim(),
-        manualScrubKind,
+        kindToUse,
         addScrubToBlocklist,
       );
       setManualScrubInput('');
       setFeedback(
-        `Scrubbed "${termToScrub.trim()}" → [${manualScrubKind}_*] (${updated.redactionReport.totalRedacted} total items scrubbed).`,
+        `Scrubbed "${termToScrub.trim()}" → [${kindToUse}_*] (${updated.redactionReport.totalRedacted} total items scrubbed).`,
       );
       await onRefresh();
     } finally {
@@ -460,11 +464,11 @@ export function ReviewQueueTab({
                     key={name}
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleManualScrub(name)}
+                    onClick={() => void handleManualScrub(name, 'NAME')}
                     className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 font-mono hover:bg-emerald-500/20 cursor-pointer"
-                    title={`Replace all occurrences of "${name}" with [${manualScrubKind}_*]`}
+                    title={`Replace all occurrences of "${name}" with [NAME_*]`}
                   >
-                    Scrub &quot;{name}&quot; → [{manualScrubKind}]
+                    Scrub &quot;{name}&quot; → [NAME]
                   </button>
                 ))}
               </div>

@@ -177,9 +177,8 @@ export function isAdapterSendTrigger(target: EventTarget | null, hostname: strin
   if (btn.hasAttribute('data-diffloop-dismiss')) return false;
 
   const adapter = resolveSiteAdapter(hostname);
-  if (adapter.isSendButton(btn)) return true;
-  if (adapter.id !== 'generic' && GENERIC_ADAPTER.isSendButton(btn)) return true;
-  return false;
+  // Once a known host matches a dedicated adapter, its button exclusions/rules are authoritative.
+  return adapter.isSendButton(btn);
 }
 
 function readNodeCleanText(el: Element): string {

@@ -27,6 +27,19 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, ChatGPT/Claude, Generic)', () 
     expect(isAdapterSendTrigger(sendBtn, 'mail.google.com')).toBe(true);
     expect(isAdapterSendTrigger(scheduleBtn, 'mail.google.com')).toBe(false);
 
+    // Even a <button type="submit"> with excluded Gmail text must NOT leak through generic fallback
+    const submitFeedbackBtn = document.createElement('button');
+    submitFeedbackBtn.type = 'submit';
+    submitFeedbackBtn.textContent = 'Send feedback';
+    document.body.appendChild(submitFeedbackBtn);
+    expect(isAdapterSendTrigger(submitFeedbackBtn, 'mail.google.com')).toBe(false);
+
+    const submitScheduleBtn = document.createElement('button');
+    submitScheduleBtn.type = 'submit';
+    submitScheduleBtn.textContent = 'Schedule send';
+    document.body.appendChild(submitScheduleBtn);
+    expect(isAdapterSendTrigger(submitScheduleBtn, 'mail.google.com')).toBe(false);
+
     // Multi-message Gmail thread: must pick the LAST customer email above the reply composer
     document.body.innerHTML = `
       <article>Sidebar navigation noise</article>

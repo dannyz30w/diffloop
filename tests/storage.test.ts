@@ -199,6 +199,24 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
 
     const datasets = await listDatasets();
     expect(datasets[0].cases).toHaveLength(3);
+
+    // Verify no filler words ("updated", "Unfortunately", "after") leaked into Case #1 rubric
+    const refundCase = datasets[0].cases[0];
+    expect(refundCase.rubric.mustContain).toContain('30-day');
+    expect(refundCase.rubric.mustContain).toContain('full refund');
+    expect(refundCase.rubric.mustContain).not.toContain('updated');
+    expect(refundCase.rubric.mustNotContain).not.toContain('Unfortunately');
+    expect(refundCase.rubric.mustNotContain).not.toContain('after');
+
+    // Manual scrub on an ALREADY-APPROVED capture must propagate into existing dataset cases
+    expect(refundCase.expectedHumanOutput).toContain('Sarah');
+    await manualScrubCaptureTerm(refundCase.sourceCaptureId, 'Sarah', 'NAME', false);
+    const refreshedDatasets = await listDatasets();
+    const refreshedRefundCase = refreshedDatasets[0].cases.find((c) => c.id === refundCase.id)!;
+    expect(refreshedRefundCase.expectedHumanOutput).toContain('[NAME_1]');
+    expect(refreshedRefundCase.expectedHumanOutput).not.toContain('Sarah');
+    expect(refreshedRefundCase.badAiOutput).not.toContain('Sarah');
+
     const updatedDs = await removeCaseFromDataset(datasets[0].id, datasets[0].cases[0].id);
     expect(updatedDs.cases).toHaveLength(2);
   });

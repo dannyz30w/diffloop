@@ -422,6 +422,54 @@ export async function manualScrubCaptureTerm(
 
   await saveCapture(updated);
 
+  // Propagate manual scrub into any already-approved EvalCase entries across datasets
+  const db = await getDb();
+  const allDatasets = await db.getAll('datasets');
+  for (const ds of allDatasets) {
+    let dsModified = false;
+    const nextCases = ds.cases.map((c) => {
+      if (c.sourceCaptureId !== captureId) return c;
+      const scrubbedCtx = c.inputContext.replace(re, placeholder);
+      const scrubbedBad = c.badAiOutput.replace(re, placeholder);
+      const scrubbedExpected = c.expectedHumanOutput.replace(re, placeholder);
+      const scrubbedNote = c.qaNote ? c.qaNote.replace(re, placeholder) : c.qaNote;
+      const scrubbedMustContain = c.rubric.mustContain
+        .map((item) => item.replace(re, '').trim())
+        .filter(Boolean);
+      const scrubbedMustNotContain = c.rubric.mustNotContain
+        .map((item) => item.replace(re, '').trim())
+        .filter(Boolean);
+
+      if (
+        scrubbedCtx !== c.inputContext ||
+        scrubbedBad !== c.badAiOutput ||
+        scrubbedExpected !== c.expectedHumanOutput ||
+        scrubbedNote !== c.qaNote ||
+        scrubbedMustContain.join('|') !== c.rubric.mustContain.join('|') ||
+        scrubbedMustNotContain.join('|') !== c.rubric.mustNotContain.join('|')
+      ) {
+        dsModified = true;
+        return {
+          ...c,
+          inputContext: scrubbedCtx,
+          badAiOutput: scrubbedBad,
+          expectedHumanOutput: scrubbedExpected,
+          qaNote: scrubbedNote,
+          rubric: {
+            ...c.rubric,
+            mustContain: scrubbedMustContain,
+            mustNotContain: scrubbedMustNotContain,
+          },
+        };
+      }
+      return c;
+    });
+
+    if (dsModified) {
+      await saveDataset({ ...ds, cases: nextCases });
+    }
+  }
+
   if (addToBlocklist) {
     const settings = await getSettings();
     const exists = settings.customRedactionTerms.some(
@@ -478,6 +526,42 @@ const STOP_WORDS = new Set([
   'just',
   'here',
   'there',
+  'their',
+  'these',
+  'those',
+  'unfortunately',
+  'after',
+  'before',
+  'under',
+  'about',
+  'since',
+  'because',
+  'however',
+  'still',
+  'already',
+  'currently',
+  'usually',
+  'updated',
+  'original',
+  'payment',
+  'method',
+  'questions',
+  'details',
+  'account',
+  'today',
+  'yesterday',
+  'tomorrow',
+  'would',
+  'could',
+  'should',
+  'cannot',
+  'which',
+  'where',
+  'while',
+  'within',
+  'without',
+  'through',
+  'between',
 ]);
 
 const GREETING_NOISE_RE =
@@ -495,6 +579,7 @@ const HIGH_SIGNAL_POLICY_PATTERNS: RegExp[] = [
 function extractHighSignalPhrases(
   hunks: DiffHunk[],
   kind: 'added' | 'removed',
+  fullSideText: string,
   otherText: string,
   limit = 3,
 ): string[] {
@@ -510,11 +595,10 @@ function extractHighSignalPhrases(
     if (stripped) relevantChunks.push(stripped);
   }
 
-  const joinedSideText = relevantChunks.join(' ');
-
-  // 1. First extract explicit policy windows, percentages, amounts, and concrete SOP actions
+  // 1. Scan fullSideText for explicit policy windows, percentages, amounts, and concrete SOP actions
+  // that do NOT appear on the opposite side (catching "14 days" vs "3-5 business days" even when "days" is shared)
   for (const pattern of HIGH_SIGNAL_POLICY_PATTERNS) {
-    const matches = joinedSideText.match(pattern) ?? [];
+    const matches = fullSideText.match(pattern) ?? [];
     for (const rawMatch of matches) {
       const cleaned = rawMatch.trim();
       if (cleaned.length >= 2 && !lowerOther.includes(cleaned.toLowerCase())) {
@@ -539,7 +623,9 @@ function extractHighSignalPhrases(
     }
   }
 
-  const combined = [...highPriority, ...fallbackTokens];
+  // Only fall back to individual content tokens when no high-signal policy/numeric phrase matched,
+  // preventing filler words ("updated", "Unfortunately", "after") from leaking into rubrics.
+  const combined = highPriority.length > 0 ? highPriority : fallbackTokens;
   const deduped: string[] = [];
   const seen = new Set<string>();
   for (const candidate of combined) {
@@ -557,10 +643,17 @@ function extractHighSignalPhrases(
 }
 
 export function deriveRubricFromCapture(capture: CapturedDiff): DeterministicRubric {
-  const mustContain = extractHighSignalPhrases(capture.diffHunks, 'added', capture.aiDraft, 3);
+  const mustContain = extractHighSignalPhrases(
+    capture.diffHunks,
+    'added',
+    capture.humanFinal,
+    capture.aiDraft,
+    3,
+  );
   const mustNotContain = extractHighSignalPhrases(
     capture.diffHunks,
     'removed',
+    capture.aiDraft,
     capture.humanFinal,
     3,
   );

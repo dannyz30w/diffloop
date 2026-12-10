@@ -150,9 +150,12 @@ describe('exporters', () => {
 
     const yaml = exportPromptfooYAML(sampleDataset);
     expect(yaml).toContain('description: "support-refunds (v1.0) — DiffLoop Regression Suite"');
+    expect(yaml).toContain('DiffLoop SOP Rules & System Prompt Guardrails');
     expect(yaml).toContain('type: icontains');
     expect(yaml).toContain('value: "30-day"');
     expect(yaml).toContain('type: not-icontains');
     expect(yaml).toContain('value: "14 days"');
+    expect(yaml).toContain('type: llm-rubric');
+    expect(yaml).toContain('value: "Policy was updated to 30 days."');
   });
 });
