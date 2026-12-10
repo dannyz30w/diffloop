@@ -3,6 +3,8 @@ import {
   Camera,
   CheckCircle2,
   ExternalLink,
+  Globe,
+  LockOpen,
   Moon,
   Power,
   ShieldCheck,
@@ -17,17 +19,106 @@ import {
 import type { CapturedDiff, WorkspaceSettings } from '../core/types';
 import { applyThemeClass, formatRelativeTime } from '../shared/uiUtils';
 
+interface ActiveTabStatus {
+  tabId: number | null;
+  hostname: string;
+  originPattern: string | null;
+  isSystemPage: boolean;
+  hasPermission: boolean;
+  isAllowlisted: boolean;
+  agentInjected: boolean;
+}
+
+function isDomainInAllowlist(hostname: string, allowlist: string[]): boolean {
+  const host = hostname.toLowerCase();
+  return allowlist.some((entry) => {
+    const clean = entry.trim().toLowerCase();
+    if (!clean) return false;
+    return host === clean || host.endsWith(`.${clean}`);
+  });
+}
+
 export function SidepanelApp() {
   const [settings, setSettings] = useState<WorkspaceSettings | null>(null);
   const [recentCaptures, setRecentCaptures] = useState<CapturedDiff[]>([]);
+  const [tabStatus, setTabStatus] = useState<ActiveTabStatus | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  const inspectActiveTab = useCallback(async (cfg: WorkspaceSettings) => {
+    if (typeof chrome === 'undefined' || !chrome.tabs?.query) {
+      setTabStatus(null);
+      return;
+    }
+
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id || !tab.url) {
+        setTabStatus(null);
+        return;
+      }
+
+      const parsed = new URL(tab.url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        setTabStatus({
+          tabId: tab.id,
+          hostname: parsed.protocol.replace(':', ''),
+          originPattern: null,
+          isSystemPage: true,
+          hasPermission: false,
+          isAllowlisted: false,
+          agentInjected: false,
+        });
+        return;
+      }
+
+      const originPattern = `${parsed.origin}/*`;
+      const hasPermission = chrome.permissions?.contains
+        ? await chrome.permissions.contains({ origins: [originPattern] })
+        : false;
+      const isAllowlisted =
+        parsed.pathname.endsWith('demo.html') ||
+        isDomainInAllowlist(parsed.hostname, cfg.allowlistedDomains);
+
+      let agentInjected = false;
+      if (hasPermission && isAllowlisted) {
+        try {
+          const ping = await chrome.tabs.sendMessage(tab.id, { type: 'DIFFLOOP_PING' });
+          agentInjected = Boolean(ping?.ok);
+        } catch {
+          agentInjected = false;
+        }
+
+        // Auto-inject onto already-open tab if permission was granted earlier
+        if (!agentInjected && chrome.runtime?.sendMessage) {
+          const injected = await chrome.runtime.sendMessage({
+            type: 'DIFFLOOP_INJECT_ACTIVE_TAB',
+            tabId: tab.id,
+          });
+          agentInjected = Boolean(injected?.ok);
+        }
+      }
+
+      setTabStatus({
+        tabId: tab.id,
+        hostname: parsed.hostname,
+        originPattern,
+        isSystemPage: false,
+        hasPermission,
+        isAllowlisted,
+        agentInjected,
+      });
+    } catch {
+      setTabStatus(null);
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     const [cfg, caps] = await Promise.all([getSettings(), listCaptures()]);
     setSettings(cfg);
     setRecentCaptures(caps.slice(0, 5));
     applyThemeClass(cfg.theme);
-  }, []);
+    await inspectActiveTab(cfg);
+  }, [inspectActiveTab]);
 
   useEffect(() => {
     void loadData();
@@ -35,6 +126,50 @@ export function SidepanelApp() {
       void loadData();
     });
   }, [loadData]);
+
+  async function handleGrantAndActivate(): Promise<void> {
+    if (!settings || !tabStatus?.originPattern || !tabStatus.tabId) return;
+
+    try {
+      let granted = tabStatus.hasPermission;
+      if (!granted && chrome.permissions?.request) {
+        granted = await chrome.permissions.request({
+          origins: [tabStatus.originPattern],
+        });
+      }
+
+      if (!granted) {
+        setActionMsg('Host permission request was declined.');
+        return;
+      }
+
+      let updatedSettings = settings;
+      if (!tabStatus.isAllowlisted) {
+        updatedSettings = await saveSettings({
+          allowlistedDomains: Array.from(
+            new Set([...settings.allowlistedDomains, tabStatus.hostname]),
+          ),
+        });
+        setSettings(updatedSettings);
+      }
+
+      if (chrome.runtime?.sendMessage) {
+        const res = await chrome.runtime.sendMessage({
+          type: 'DIFFLOOP_INJECT_ACTIVE_TAB',
+          tabId: tabStatus.tabId,
+        });
+        if (res?.ok) {
+          setActionMsg(`Activated passive capture on ${tabStatus.hostname}.`);
+        } else {
+          setActionMsg(res?.error || 'Permission granted — reload the tab to activate.');
+        }
+      }
+
+      await inspectActiveTab(updatedSettings);
+    } catch (err) {
+      setActionMsg(err instanceof Error ? err.message : 'Failed to activate on this site.');
+    }
+  }
 
   async function toggleCapture(): Promise<void> {
     if (!settings) return;
@@ -72,10 +207,14 @@ export function SidepanelApp() {
         );
         await loadData();
       } else {
-        setActionMsg('No editable AI draft found on active tab (check allowlist).');
+        setActionMsg(
+          type === 'DIFFLOOP_TRIGGER_SNAPSHOT'
+            ? 'Focus a non-empty reply box first to snapshot an AI draft.'
+            : 'Edit the snapshotted AI draft first so there is a diff to capture.',
+        );
       }
     } catch {
-      setActionMsg('Content agent not injected on this tab. Grant host permission first.');
+      setActionMsg('Enable DiffLoop on this site above to activate the capture agent.');
     }
   }
 
@@ -110,6 +249,47 @@ export function SidepanelApp() {
         </button>
       </header>
 
+      {/* Active Tab Host Permission & Connection Card */}
+      {tabStatus && (
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 space-y-2.5">
+          {tabStatus.isSystemPage ? (
+            <div className="text-[11px] text-zinc-500 flex items-center gap-2">
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span>Open a support desk or AI chat tab (Gmail, Zendesk, ChatGPT, Claude) to capture.</span>
+            </div>
+          ) : tabStatus.hasPermission && tabStatus.isAllowlisted && tabStatus.agentInjected ? (
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                Armed on <span className="font-mono">{tabStatus.hostname}</span>
+              </span>
+              <span className="text-[10px] text-zinc-500">Passive mode</span>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="text-xs font-medium flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>
+                  {!tabStatus.hasPermission
+                    ? `Host access needed for ${tabStatus.hostname}`
+                    : `${tabStatus.hostname} is not allowlisted yet`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleGrantAndActivate()}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold cursor-pointer"
+              >
+                <LockOpen className="w-3.5 h-3.5" />
+                {!tabStatus.hasPermission
+                  ? `Enable DiffLoop on ${tabStatus.hostname}`
+                  : `Allowlist & Activate ${tabStatus.hostname}`}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Capture Toggle & PII Shield Status */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 space-y-3">
         <div className="flex items-center justify-between">
@@ -130,11 +310,11 @@ export function SidepanelApp() {
 
         <div className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span>On-Device PII Redaction Shield Active</span>
+          <span>Structured PII Shield Active (Email, Phone, SSN, Card, Order)</span>
         </div>
       </div>
 
-      {/* Quick Triggers */}
+      {/* Manual Override Triggers */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -176,7 +356,8 @@ export function SidepanelApp() {
         </h2>
         {recentCaptures.length === 0 ? (
           <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-4 text-center text-[11px] text-zinc-500">
-            No captures yet. Use Alt+Shift+D on an AI draft, edit it, and hit Send.
+            No captures yet. AI drafts inserted or pasted into allowlisted composers are tracked
+            automatically when you edit and hit Send.
           </div>
         ) : (
           <div className="space-y-2">

@@ -71,6 +71,22 @@ describe('piiRedactor', () => {
     expect(reply.redactedText).toBe('Hi [EMAIL_1], refund for [ORDER_1] is ready.');
   });
 
+  it('avoids false positives on technical standards (ISO-9001, UTF-8) while redacting contextual bare 10-digit phones', () => {
+    const input =
+      'Compliant with ISO-9001 and RFC-4180 (timestamp 1700000000). Callback phone: 5550192834 for ticket ZEND-12345.';
+    const { redactedText, report } = redactPii(input);
+
+    expect(redactedText).toContain('ISO-9001');
+    expect(redactedText).toContain('RFC-4180');
+    expect(redactedText).toContain('1700000000');
+    expect(redactedText).toContain('[PHONE_1]');
+    expect(redactedText).toContain('[ORDER_1]');
+    expect(redactedText).not.toContain('5550192834');
+    expect(redactedText).not.toContain('ZEND-12345');
+    expect(report.counts.phone).toBe(1);
+    expect(report.counts.orderId).toBe(1);
+  });
+
   it('processes 50KB input quickly (< 150ms)', () => {
     const chunk =
       'Customer sarah.chen@example.com asked about ORD-88421 and called 555-019-2834. ';

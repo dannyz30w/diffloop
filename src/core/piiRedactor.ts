@@ -22,12 +22,15 @@ const DEFAULT_TOGGLES: PiiToggles = {
 
 const EXISTING_PLACEHOLDER_RE = /\[(EMAIL|PHONE|SSN|CARD|ORDER|TERM)_(\d+)\]/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
-const ORDER_RE = /(?<![A-Za-z0-9])#?(?:ORD-\d+|[A-Z]{2,5}-\d{4,10})\b/g;
+const ORDER_RE =
+  /(?<![A-Za-z0-9])#?(?!ISO-|RFC-|UTF-|SHA-|AES-|CVE-|TLS-)(?:ORD-\d+|[A-Z]{2,5}-\d{4,10})\b/g;
 const CARD_CANDIDATE_RE = /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g;
 const SSN_RE = /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g;
 const INTL_PHONE_RE = /(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,4}(?![\d-])/g;
 const US_PHONE_RE =
   /(?<!\d[ .-])(?<![\d+-])(?:1[ .-]?)?(?:\(\d{3}\)[ .-]?|\d{3}[ .-])\d{3}[ .-]\d{4}(?![\d-])(?![ .-]\d)/g;
+const CONTEXTUAL_BARE_PHONE_RE =
+  /(?<=\b(?:phone|tel|call|mobile|cell|sms|callback|fax)(?:\s*(?:number|no|#))?[:\s#-]{1,6})\d{10}\b/gi;
 
 function createEmptyReport(): PiiRedactionReport {
   return {
@@ -188,6 +191,11 @@ export function createPiiRedactorSession(
         working = working.replace(US_PHONE_RE, (match) => {
           const digits = match.replace(/\D/g, '');
           if (digits.length < 10 || digits.length > 11) return match;
+          return emitToken('phone', digits);
+        });
+        working = working.replace(CONTEXTUAL_BARE_PHONE_RE, (match) => {
+          const digits = match.replace(/\D/g, '');
+          if (digits.length !== 10) return match;
           return emitToken('phone', digits);
         });
       }

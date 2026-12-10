@@ -1,6 +1,6 @@
 import { computeDiff, shouldCapture } from './diffEngine';
+import { createId } from './defaults';
 import { createPiiRedactorSession, mergeRedactionReports } from './piiRedactor';
-import { createId } from './storage';
 import type { CapturedDiff, WorkspaceSettings } from './types';
 
 export interface BuildCaptureInput {

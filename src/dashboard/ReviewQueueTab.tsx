@@ -147,7 +147,7 @@ export function ReviewQueueTab({
         return;
       }
 
-      if (['1', '2', '3', '4', '5'].includes(e.key)) {
+      if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
         const meta = ERROR_TAG_META[Number(e.key) - 1];
         if (meta) {
           e.preventDefault();
@@ -283,7 +283,7 @@ export function ReviewQueueTab({
 
               <div className="flex items-center gap-2 text-[11px] text-zinc-500">
                 <Keyboard className="w-3.5 h-3.5" />
-                <span>J/K nav • 1-5 tags • Enter approve</span>
+                <span>J/K nav • 1-6 tags • Enter approve</span>
               </div>
             </div>
 

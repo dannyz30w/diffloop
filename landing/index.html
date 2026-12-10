@@ -228,10 +228,10 @@
 
       <section class="diff-preview">
         <div style="color: var(--muted); font-size: 12px; margin-bottom: 10px">
-          Captured locally from support desk • 2 PII items scrubbed ([EMAIL_1], [ORDER_1])
+          Captured locally from support desk • Structured PII scrubbed ([EMAIL_1], [ORDER_1])
         </div>
         <div>
-          Hi [EMAIL_1], regarding [ORDER_1]:
+          Hi Sarah ([EMAIL_1]), regarding [ORDER_1]:
           <span class="del">Sorry, all sales are final after 14 days.</span>
           <span class="ins">Per our updated 30-day return policy, I have initiated a full refund (3-5 business days).</span>
         </div>
@@ -248,10 +248,10 @@
         </div>
         <div class="card">
           <div class="step-num">02 / ON-DEVICE PII SHIELD</div>
-          <h3>Local Redaction Before Save</h3>
+          <h3>Structured Redaction Before Save</h3>
           <p>
-            Deterministic, idempotent scrubbing of emails, phones, SSNs, Luhn-valid cards, order IDs,
-            and custom company terms before writing to IndexedDB.
+            Deterministic, idempotent scrubbing of emails, phone numbers, US SSNs, Luhn-validated
+            credit cards, order/ticket IDs, and custom org blocklist terms before storage.
           </p>
         </div>
         <div class="card">

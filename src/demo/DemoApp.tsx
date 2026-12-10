@@ -80,13 +80,21 @@ export function DemoApp() {
     }
 
     await saveCapture(captured);
+    window.dispatchEvent(
+      new CustomEvent('diffloop:demo-captured', {
+        detail: captured,
+      }),
+    );
     setLastCaptured(captured);
     setAiDraftSnapshot('');
     setReplyText('');
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100">
+    <div
+      data-diffloop-self-managed="true"
+      className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100"
+    >
       <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -105,7 +113,7 @@ export function DemoApp() {
 
           <div className="flex items-center gap-2">
             <a
-              href="./landing/index.html"
+              href="./index.html"
               className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
             >
               Overview

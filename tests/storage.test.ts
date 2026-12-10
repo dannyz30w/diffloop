@@ -6,6 +6,7 @@ import {
   clearAllWorkspaceData,
   closeStorageConnection,
   createDefaultSettings,
+  deriveRubricFromCapture,
   exportWorkspaceJson,
   getCapture,
   getSettings,
@@ -38,9 +39,9 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
 
     const captured = buildCapturedDiff({
       customerContext: 'Order ORD-88421 from sarah.chen@example.com (AcmeInternal).',
-      aiDraft: 'Sorry, all sales are final after 14 days for ORD-88421.',
+      aiDraft: 'Hi Sarah, sorry, all sales are final after 14 days for ORD-88421.',
       humanFinal:
-        'Hi sarah.chen@example.com, per our 30-day return policy, I initiated a full refund for ORD-88421.',
+        'Hi Sarah, thanks for reaching out! Per our 30-day return policy, I initiated a full refund for ORD-88421 in 3-5 business days.',
       sourceDomain: 'localhost',
       sourceUrl: 'http://localhost:4173/demo.html',
       settings: createDefaultSettings(),
@@ -49,9 +50,15 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(captured).not.toBeNull();
     await saveCapture(captured!);
 
+    // Verify smart rubric derivation extracts policy terms and skips greeting noise ("Hi Sarah")
+    const derived = deriveRubricFromCapture(captured!);
+    expect(derived.mustContain.some((p) => p.toLowerCase().includes('30-day'))).toBe(true);
+    expect(derived.mustContain.some((p) => p.toLowerCase().includes('hi sarah'))).toBe(false);
+    expect(derived.mustNotContain.some((p) => p.toLowerCase().includes('14 days'))).toBe(true);
+    expect(derived.minNgramSimilarity).toBeUndefined();
+
     const fetched = await getCapture(captured!.id);
     expect(fetched?.aiDraft).not.toContain('ORD-88421');
-    expect(fetched?.humanFinal).not.toContain('sarah.chen@example.com');
 
     const { dataset } = await approveCaptureToDataset(captured!.id, {
       newDatasetName: 'Support Refunds',
@@ -61,7 +68,6 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
 
     expect(dataset.version).toBe('v1.0');
     expect(dataset.cases).toHaveLength(1);
-    expect(dataset.cases[0].rubric.mustContain.length).toBeGreaterThan(0);
 
     const v11 = await bumpDatasetVersion(dataset.id);
     expect(v11.version).toBe('v1.1');
@@ -72,13 +78,11 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
 
     const exportedJson = await exportWorkspaceJson();
 
-    // Wipe database completely
     await clearAllWorkspaceData();
     expect(await listCaptures()).toHaveLength(0);
     expect(await listDatasets()).toHaveLength(0);
     expect(await listEvalRuns()).toHaveLength(0);
 
-    // Import and verify full round-trip
     await importWorkspaceJson(exportedJson);
 
     const restoredCaptures = await listCaptures();
@@ -91,5 +95,84 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(restoredDatasets).toHaveLength(2);
     expect(restoredRuns).toHaveLength(1);
     expect(restoredSettings.customRedactionTerms).toEqual(['AcmeInternal']);
+  });
+
+  it('strips BYOK API keys from exports by default and supports non-destructive team merge imports', async () => {
+    await saveSettings({
+      minChangeRatio: 0,
+      customRedactionTerms: ['LeadSecretTerm'],
+      byokKeys: {
+        ...createDefaultSettings().byokKeys,
+        openaiApiKey: 'sk-live-super-secret-key',
+        anthropicApiKey: 'sk-ant-secret',
+        geminiApiKey: 'AIza-secret',
+      },
+    });
+
+    // Save 1 local QA lead capture
+    const leadCapture = buildCapturedDiff({
+      customerContext: 'Ticket ORD-10001',
+      aiDraft: 'All sales are final after 14 days.',
+      humanFinal: 'Per our 30-day policy, your full refund is processed.',
+      sourceDomain: 'zendesk.com',
+      sourceUrl: 'https://acme.zendesk.com/agent/tickets/1',
+      settings: await getSettings(),
+    })!;
+    await saveCapture(leadCapture);
+    await approveCaptureToDataset(leadCapture.id, {
+      newDatasetName: 'Core QA Suite',
+      tags: ['wrong_policy'],
+    });
+
+    // Verify default export strips all 3 secret API keys
+    const safeExport = await exportWorkspaceJson();
+    expect(safeExport).not.toContain('sk-live-super-secret-key');
+    expect(safeExport).not.toContain('sk-ant-secret');
+    expect(safeExport).not.toContain('AIza-secret');
+    const parsedExport = JSON.parse(safeExport);
+    expect(parsedExport.settings.minChangeRatio).toBe(0);
+    expect(parsedExport.settings.byokKeys.openaiApiKey).toBe('');
+
+    // Simulate a teammate's exported JSON containing 1 new capture + 1 overlapping pending capture
+    const teammateCapture = buildCapturedDiff({
+      customerContext: 'Duplicate billing on INV-90214',
+      aiDraft: 'Contact your bank directly to dispute.',
+      humanFinal: 'I issued an immediate reversal of $149 (2-4 business days).',
+      sourceDomain: 'mail.google.com',
+      sourceUrl: 'https://mail.google.com/mail/u/0',
+      settings: createDefaultSettings(),
+    })!;
+
+    const teammatePayload = JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      captures: [
+        teammateCapture,
+        { ...leadCapture, status: 'pending' }, // must NOT downgrade already-approved leadCapture
+      ],
+      datasets: [],
+      evalRuns: [],
+      settings: {
+        ...createDefaultSettings(),
+        customRedactionTerms: ['RepCustomTerm'],
+      },
+    });
+
+    const mergeRes = await importWorkspaceJson(teammatePayload, { mode: 'merge' });
+    expect(mergeRes.summary.mode).toBe('merge');
+    expect(mergeRes.summary.addedCaptures).toBe(1);
+    expect(mergeRes.summary.totalCaptures).toBe(2);
+
+    // Local approved capture, dataset, and secret BYOK keys must remain intact!
+    const allCaptures = await listCaptures();
+    expect(allCaptures).toHaveLength(2);
+    expect(allCaptures.find((c) => c.id === leadCapture.id)?.status).toBe('approved');
+    expect(await listDatasets()).toHaveLength(1);
+
+    const postMergeSettings = await getSettings();
+    expect(postMergeSettings.byokKeys.openaiApiKey).toBe('sk-live-super-secret-key');
+    expect(postMergeSettings.customRedactionTerms).toEqual(
+      expect.arrayContaining(['LeadSecretTerm', 'RepCustomTerm']),
+    );
   });
 });

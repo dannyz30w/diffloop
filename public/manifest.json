@@ -1,8 +1,14 @@
 {
   "manifest_version": 3,
   "name": "DiffLoop — Local-First AI Correction-to-Eval Workbench",
-  "version": "1.0.0",
-  "description": "Passively capture AI draft vs. human final reply diffs, scrub PII on-device, compile eval datasets, and run regression scorecards locally.",
+  "version": "1.1.0",
+  "description": "Passively capture AI draft vs. human final reply diffs, scrub structured PII on-device, compile eval datasets, and run regression scorecards locally.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": [
     "storage",
     "activeTab",
@@ -18,7 +24,13 @@
     "default_path": "sidepanel.html"
   },
   "action": {
-    "default_title": "Open DiffLoop"
+    "default_title": "Open DiffLoop",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   },
   "background": {
     "service_worker": "background.js"

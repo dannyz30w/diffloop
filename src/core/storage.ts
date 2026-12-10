@@ -1,4 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import {
+  createId,
+  DEFAULT_ALLOWLISTED_DOMAINS,
+  DEFAULT_PII_TOGGLES,
+} from './defaults';
 import type {
   CapturedDiff,
   DeterministicRubric,
@@ -10,6 +15,8 @@ import type {
   WorkspaceExportPayload,
   WorkspaceSettings,
 } from './types';
+
+export { createId, DEFAULT_ALLOWLISTED_DOMAINS, DEFAULT_PII_TOGGLES };
 
 interface DiffLoopDB extends DBSchema {
   captures: {
@@ -37,16 +44,7 @@ const DB_NAME = 'diffloop_db';
 const DB_VERSION = 1;
 const SETTINGS_KEY = 'workspace_settings';
 const SYNC_CHANNEL_NAME = 'diffloop_sync';
-
-export const DEFAULT_ALLOWLISTED_DOMAINS = [
-  'localhost',
-  '127.0.0.1',
-  'mail.google.com',
-  'app.intercom.com',
-  'zendesk.com',
-  'chatgpt.com',
-  'claude.ai',
-];
+const PENDING_QUEUE_KEY = 'diffloop_pending_captures_queue';
 
 export function createDefaultSettings(): WorkspaceSettings {
   return {
@@ -54,14 +52,7 @@ export function createDefaultSettings(): WorkspaceSettings {
     captureEnabled: true,
     allowlistedDomains: [...DEFAULT_ALLOWLISTED_DOMAINS],
     minChangeRatio: 0.05,
-    piiToggles: {
-      email: true,
-      phone: true,
-      ssn: true,
-      creditCard: true,
-      orderId: true,
-      customTerm: true,
-    },
+    piiToggles: { ...DEFAULT_PII_TOGGLES },
     customRedactionTerms: [],
     theme: 'dark',
     byokKeys: {
@@ -125,6 +116,16 @@ export function broadcastWorkspaceSync(eventType: string): void {
   }
 }
 
+export function notifyExtensionBadgeSync(): void {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.id && chrome.runtime?.sendMessage) {
+      void chrome.runtime.sendMessage({ type: 'DIFFLOOP_SYNC_BADGE' }).catch(() => {});
+    }
+  } catch {
+    // Ignore outside extension runtime.
+  }
+}
+
 export function subscribeWorkspaceSync(onSync: () => void): () => void {
   if (typeof BroadcastChannel === 'undefined') {
     return () => {};
@@ -155,13 +156,6 @@ async function mirrorSettingsToChromeStorage(settings: WorkspaceSettings): Promi
   } catch {
     // Running outside extension context (e.g., localhost preview or unit tests).
   }
-}
-
-export function createId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 // --- Settings ---
@@ -220,6 +214,7 @@ export async function saveCapture(capture: CapturedDiff): Promise<CapturedDiff> 
   const db = await getDb();
   await db.put('captures', capture);
   broadcastWorkspaceSync('captures_updated');
+  notifyExtensionBadgeSync();
   return capture;
 }
 
@@ -227,6 +222,7 @@ export async function deleteCapture(id: string): Promise<void> {
   const db = await getDb();
   await db.delete('captures', id);
   broadcastWorkspaceSync('captures_updated');
+  notifyExtensionBadgeSync();
 }
 
 // --- Datasets ---
@@ -309,7 +305,7 @@ export async function deleteDataset(id: string): Promise<void> {
   broadcastWorkspaceSync('datasets_updated');
 }
 
-// --- Rubric Auto-Derivation & Capture Approval ---
+// --- High-Signal Policy Rubric Auto-Derivation & Capture Approval ---
 
 const STOP_WORDS = new Set([
   'the',
@@ -334,66 +330,122 @@ const STOP_WORDS = new Set([
   'thanks',
   'hello',
   'sorry',
+  'dear',
+  'hey',
+  'hi',
+  'team',
+  'reaching',
+  'contacting',
+  'support',
+  'regarding',
+  'order',
+  'initiated',
+  'sent',
+  'also',
+  'very',
+  'just',
+  'here',
+  'there',
 ]);
 
-function extractDistinctPhrases(
+const GREETING_NOISE_RE =
+  /^(?:(?:hi|hello|hey|dear)\s+[a-z0-9_-]+[,!:]?\s*)?(?:(?:thanks|thank you)\s+for\s+(?:reaching out|contacting(?:\s+support)?)[,!.]?\s*)?/i;
+
+const PLACEHOLDER_TOKEN_RE = /^\[(?:EMAIL|PHONE|SSN|CARD|ORDER|TERM)_\d+\]$/i;
+
+const HIGH_SIGNAL_POLICY_PATTERNS: RegExp[] = [
+  /\b\d+(?:\s*-\s*\d+)?\s*(?:-\s*)?(?:business\s+)?(?:day|days|hour|hours|hr|hrs|week|weeks|month|months)\b/gi,
+  /\$\d+(?:,\d{3})*(?:\.\d{2})?\b/g,
+  /\b\d+(?:\.\d+)?%/g,
+  /\b(?:full refund|partial refund|store credit|immediate reversal|overnight replacement|free replacement|final sale|all sales are final|cannot issue a refund|contact your bank|at your own shipping expense|do not need to ship|discard)\b/gi,
+];
+
+function extractHighSignalPhrases(
   hunks: DiffHunk[],
   kind: 'added' | 'removed',
   otherText: string,
   limit = 3,
 ): string[] {
   const lowerOther = otherText.toLowerCase();
-  const candidates: string[] = [];
+  const highPriority: string[] = [];
+  const fallbackTokens: string[] = [];
 
+  const relevantChunks: string[] = [];
   for (const hunk of hunks) {
     const matchesKind = kind === 'added' ? Boolean(hunk.added) : Boolean(hunk.removed);
     if (!matchesKind) continue;
+    const stripped = hunk.value.replace(GREETING_NOISE_RE, '').trim();
+    if (stripped) relevantChunks.push(stripped);
+  }
 
-    const cleaned = hunk.value.trim().replace(/^[.,!?;:]+|[.,!?;:]+$/g, '');
-    if (!cleaned || cleaned.length < 3) continue;
+  const joinedSideText = relevantChunks.join(' ');
 
-    // Prefer short multi-word chunks if concise, else meaningful individual tokens.
-    if (cleaned.length <= 36 && cleaned.split(/\s+/).length <= 4) {
-      if (!lowerOther.includes(cleaned.toLowerCase())) {
-        candidates.push(cleaned);
+  // 1. First extract explicit policy windows, percentages, amounts, and concrete SOP actions
+  for (const pattern of HIGH_SIGNAL_POLICY_PATTERNS) {
+    const matches = joinedSideText.match(pattern) ?? [];
+    for (const rawMatch of matches) {
+      const cleaned = rawMatch.trim();
+      if (cleaned.length >= 2 && !lowerOther.includes(cleaned.toLowerCase())) {
+        highPriority.push(cleaned);
       }
-      continue;
     }
+  }
 
-    const words = cleaned.split(/\s+/);
+  // 2. Fall back to substantive domain words (skipping salutations, PII placeholders, and filler)
+  for (const chunk of relevantChunks) {
+    const words = chunk.split(/\s+/);
     for (const raw of words) {
       const token = raw.replace(/^[.,!?;:"'()]+|[.,!?;:"'()]+$/g, '');
       if (
-        token.length >= 3 &&
+        token.length >= 4 &&
+        !PLACEHOLDER_TOKEN_RE.test(token) &&
         !STOP_WORDS.has(token.toLowerCase()) &&
         !lowerOther.includes(token.toLowerCase())
       ) {
-        candidates.push(token);
+        fallbackTokens.push(token);
       }
     }
   }
 
+  const combined = [...highPriority, ...fallbackTokens];
   const deduped: string[] = [];
   const seen = new Set<string>();
-  for (const c of candidates) {
-    const key = c.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      deduped.push(c);
+  for (const candidate of combined) {
+    const lower = candidate.toLowerCase();
+    // Skip single tokens already covered by a multi-word policy phrase (e.g. "30-day" covers "days")
+    if (seen.has(lower) || deduped.some((existing) => existing.toLowerCase().includes(lower))) {
+      continue;
     }
+    seen.add(lower);
+    deduped.push(candidate);
     if (deduped.length >= limit) break;
   }
+
   return deduped;
 }
 
 export function deriveRubricFromCapture(capture: CapturedDiff): DeterministicRubric {
-  const mustContain = extractDistinctPhrases(capture.diffHunks, 'added', capture.aiDraft, 3);
-  const mustNotContain = extractDistinctPhrases(capture.diffHunks, 'removed', capture.humanFinal, 3);
+  const mustContain = extractHighSignalPhrases(capture.diffHunks, 'added', capture.aiDraft, 3);
+  const mustNotContain = extractHighSignalPhrases(
+    capture.diffHunks,
+    'removed',
+    capture.humanFinal,
+    3,
+  );
+
+  // Only enforce n-gram lexical similarity when no concrete phrase rules could be derived,
+  // avoiding brittle false negatives when real LLMs paraphrase valid policy-compliant replies.
+  if (mustContain.length === 0 && mustNotContain.length === 0) {
+    return {
+      mustContain: [],
+      mustNotContain: [],
+      minNgramSimilarity: 0.15,
+    };
+  }
 
   return {
     mustContain,
     mustNotContain,
-    minNgramSimilarity: 0.25,
   };
 }
 
@@ -481,7 +533,13 @@ export async function saveEvalRun(run: EvalRunResult): Promise<EvalRunResult> {
   return run;
 }
 
-// --- Workspace Backup & Restore ---
+export async function deleteEvalRun(id: string): Promise<void> {
+  const db = await getDb();
+  await db.delete('evalRuns', id);
+  broadcastWorkspaceSync('eval_runs_updated');
+}
+
+// --- Workspace Backup, Safe Key Stripping & Team Merge Import ---
 
 export async function clearAllWorkspaceData(): Promise<void> {
   const db = await getDb();
@@ -493,10 +551,27 @@ export async function clearAllWorkspaceData(): Promise<void> {
     tx.objectStore('settings').clear(),
     tx.done,
   ]);
+
+  const defaults = createDefaultSettings();
+  await mirrorSettingsToChromeStorage(defaults);
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      await chrome.storage.local.remove(PENDING_QUEUE_KEY);
+    }
+  } catch {
+    // Ignore outside extension context.
+  }
+
   broadcastWorkspaceSync('workspace_cleared');
+  notifyExtensionBadgeSync();
 }
 
-export async function exportWorkspaceJson(): Promise<string> {
+export interface ExportWorkspaceOptions {
+  /** Defaults to false so sharing workspace JSON never leaks secret BYOK API keys. */
+  includeByokKeys?: boolean;
+}
+
+export async function exportWorkspaceJson(options?: ExportWorkspaceOptions): Promise<string> {
   const db = await getDb();
   const [captures, datasets, evalRuns, settings] = await Promise.all([
     db.getAll('captures'),
@@ -505,13 +580,26 @@ export async function exportWorkspaceJson(): Promise<string> {
     getSettings(),
   ]);
 
+  const includeKeys = Boolean(options?.includeByokKeys);
+  const safeSettings: WorkspaceSettings = includeKeys
+    ? settings
+    : {
+        ...settings,
+        byokKeys: {
+          ...settings.byokKeys,
+          openaiApiKey: '',
+          anthropicApiKey: '',
+          geminiApiKey: '',
+        },
+      };
+
   const payload: WorkspaceExportPayload = {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     captures,
     datasets,
     evalRuns,
-    settings,
+    settings: safeSettings,
   };
 
   return JSON.stringify(payload, null, 2);
@@ -521,7 +609,29 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export async function importWorkspaceJson(rawJson: string): Promise<WorkspaceExportPayload> {
+export interface ImportWorkspaceOptions {
+  /**
+   * 'replace' (default): full backup restore (wipes existing stores, preserving local BYOK keys if incoming keys are blank).
+   * 'merge': non-destructive team handoff (merges new captures, datasets/cases, and evalRuns without wiping local data).
+   */
+  mode?: 'replace' | 'merge';
+}
+
+export interface ImportWorkspaceResult extends WorkspaceExportPayload {
+  summary: {
+    mode: 'replace' | 'merge';
+    addedCaptures: number;
+    totalCaptures: number;
+    totalDatasets: number;
+  };
+}
+
+export async function importWorkspaceJson(
+  rawJson: string,
+  options?: ImportWorkspaceOptions,
+): Promise<ImportWorkspaceResult> {
+  const mode = options?.mode ?? 'replace';
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
@@ -564,26 +674,124 @@ export async function importWorkspaceJson(rawJson: string): Promise<WorkspaceExp
     }
   }
 
-  const defaults = createDefaultSettings();
+  const incomingCaptures = parsed.captures as CapturedDiff[];
+  const incomingDatasets = parsed.datasets as EvalDataset[];
+  const incomingRuns = parsed.evalRuns as EvalRunResult[];
   const rawSettings = parsed.settings as Partial<WorkspaceSettings>;
+
+  const defaults = createDefaultSettings();
+  const currentLocalSettings = await getSettings();
+  const db = await getDb();
+
+  if (mode === 'merge') {
+    const [existingCaptures, existingDatasets, existingRuns] = await Promise.all([
+      db.getAll('captures'),
+      db.getAll('datasets'),
+      db.getAll('evalRuns'),
+    ]);
+
+    const captureMap = new Map<string, CapturedDiff>(existingCaptures.map((c) => [c.id, c]));
+    let addedCaptures = 0;
+    for (const incoming of incomingCaptures) {
+      const existing = captureMap.get(incoming.id);
+      if (!existing) {
+        captureMap.set(incoming.id, incoming);
+        addedCaptures += 1;
+      } else if (existing.status === 'pending' && incoming.status !== 'pending') {
+        captureMap.set(incoming.id, incoming);
+      }
+    }
+
+    const datasetMap = new Map<string, EvalDataset>(existingDatasets.map((d) => [d.id, d]));
+    for (const incomingDs of incomingDatasets) {
+      const existingDs = datasetMap.get(incomingDs.id);
+      if (!existingDs) {
+        datasetMap.set(incomingDs.id, incomingDs);
+      } else {
+        const mergedCases = [...existingDs.cases];
+        for (const c of incomingDs.cases) {
+          const dup = mergedCases.some(
+            (ec) => ec.id === c.id || ec.sourceCaptureId === c.sourceCaptureId,
+          );
+          if (!dup) mergedCases.push(c);
+        }
+        datasetMap.set(incomingDs.id, {
+          ...existingDs,
+          cases: mergedCases,
+          updatedAt:
+            incomingDs.updatedAt > existingDs.updatedAt
+              ? incomingDs.updatedAt
+              : existingDs.updatedAt,
+        });
+      }
+    }
+
+    const runMap = new Map<string, EvalRunResult>(existingRuns.map((r) => [r.id, r]));
+    for (const r of incomingRuns) {
+      if (!runMap.has(r.id)) runMap.set(r.id, r);
+    }
+
+    const mergedTerms = Array.from(
+      new Set([
+        ...currentLocalSettings.customRedactionTerms,
+        ...(rawSettings.customRedactionTerms ?? []),
+      ]),
+    );
+    const mergedSettings: WorkspaceSettings = {
+      ...currentLocalSettings,
+      customRedactionTerms: mergedTerms,
+    };
+
+    const tx = db.transaction(['captures', 'datasets', 'evalRuns', 'settings'], 'readwrite');
+    for (const c of captureMap.values()) {
+      await tx.objectStore('captures').put(c);
+    }
+    for (const d of datasetMap.values()) {
+      await tx.objectStore('datasets').put(d);
+    }
+    for (const r of runMap.values()) {
+      await tx.objectStore('evalRuns').put(r);
+    }
+    await tx.objectStore('settings').put(mergedSettings);
+    await tx.done;
+
+    await mirrorSettingsToChromeStorage(mergedSettings);
+    broadcastWorkspaceSync('workspace_imported');
+    notifyExtensionBadgeSync();
+
+    return {
+      schemaVersion: 1,
+      exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+      captures: Array.from(captureMap.values()),
+      datasets: Array.from(datasetMap.values()),
+      evalRuns: Array.from(runMap.values()),
+      settings: mergedSettings,
+      summary: {
+        mode: 'merge',
+        addedCaptures,
+        totalCaptures: captureMap.size,
+        totalDatasets: datasetMap.size,
+      },
+    };
+  }
+
+  // 'replace' mode: restore full backup while preserving any local BYOK keys if incoming keys were stripped
+  const incomingByok = rawSettings.byokKeys ?? ({} as Partial<WorkspaceSettings['byokKeys']>);
   const mergedSettings: WorkspaceSettings = {
     ...defaults,
     ...rawSettings,
     id: SETTINGS_KEY,
     piiToggles: { ...defaults.piiToggles, ...(rawSettings.piiToggles ?? {}) },
-    byokKeys: { ...defaults.byokKeys, ...(rawSettings.byokKeys ?? {}) },
+    byokKeys: {
+      ...defaults.byokKeys,
+      ...incomingByok,
+      openaiApiKey: incomingByok.openaiApiKey || currentLocalSettings.byokKeys.openaiApiKey,
+      anthropicApiKey:
+        incomingByok.anthropicApiKey || currentLocalSettings.byokKeys.anthropicApiKey,
+      geminiApiKey: incomingByok.geminiApiKey || currentLocalSettings.byokKeys.geminiApiKey,
+    },
   };
 
-  const payload: WorkspaceExportPayload = {
-    schemaVersion: 1,
-    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
-    captures: parsed.captures as CapturedDiff[],
-    datasets: parsed.datasets as EvalDataset[],
-    evalRuns: parsed.evalRuns as EvalRunResult[],
-    settings: mergedSettings,
-  };
-
-  const db = await getDb();
   const tx = db.transaction(['captures', 'datasets', 'evalRuns', 'settings'], 'readwrite');
   await Promise.all([
     tx.objectStore('captures').clear(),
@@ -592,20 +800,34 @@ export async function importWorkspaceJson(rawJson: string): Promise<WorkspaceExp
     tx.objectStore('settings').clear(),
   ]);
 
-  for (const capture of payload.captures) {
+  for (const capture of incomingCaptures) {
     await tx.objectStore('captures').put(capture);
   }
-  for (const dataset of payload.datasets) {
+  for (const dataset of incomingDatasets) {
     await tx.objectStore('datasets').put(dataset);
   }
-  for (const run of payload.evalRuns) {
+  for (const run of incomingRuns) {
     await tx.objectStore('evalRuns').put(run);
   }
-  await tx.objectStore('settings').put(payload.settings);
+  await tx.objectStore('settings').put(mergedSettings);
   await tx.done;
 
-  await mirrorSettingsToChromeStorage(payload.settings);
+  await mirrorSettingsToChromeStorage(mergedSettings);
   broadcastWorkspaceSync('workspace_imported');
+  notifyExtensionBadgeSync();
 
-  return payload;
+  return {
+    schemaVersion: 1,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+    captures: incomingCaptures,
+    datasets: incomingDatasets,
+    evalRuns: incomingRuns,
+    settings: mergedSettings,
+    summary: {
+      mode: 'replace',
+      addedCaptures: incomingCaptures.length,
+      totalCaptures: incomingCaptures.length,
+      totalDatasets: incomingDatasets.length,
+    },
+  };
 }

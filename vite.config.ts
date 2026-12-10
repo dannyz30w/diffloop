@@ -12,6 +12,7 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       input: {
+        index: resolve(__dirname, 'index.html'),
         dashboard: resolve(__dirname, 'dashboard.html'),
         sidepanel: resolve(__dirname, 'sidepanel.html'),
         demo: resolve(__dirname, 'demo.html'),

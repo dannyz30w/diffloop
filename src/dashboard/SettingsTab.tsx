@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Download,
+  GitMerge,
   KeyRound,
   Save,
   Shield,
@@ -36,7 +37,20 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     'Hi sarah.chen@example.com, refund for ORD-88421 (phone 555-019-2834) is ready.',
   );
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [confirmWipe, setConfirmWipe] = useState(false);
+
+  const mergeInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Sync local form state whenever stored settings change (e.g. after Import or Clear Local DB)
+  useEffect(() => {
+    setCaptureEnabled(settings.captureEnabled);
+    setMinChangeRatio(String(settings.minChangeRatio));
+    setDomainsText(settings.allowlistedDomains.join('\n'));
+    setCustomTermsText(settings.customRedactionTerms.join(', '));
+    setPiiToggles(settings.piiToggles);
+    setByok(settings.byokKeys);
+  }, [settings]);
 
   const previewResult = redactPii(
     piiSample,
@@ -48,7 +62,13 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
   );
 
   async function handleSave(): Promise<void> {
-    const parsedRatio = Math.min(1, Math.max(0, Number(minChangeRatio) || 0.05));
+    const trimmedRatio = minChangeRatio.trim();
+    const numericRatio = Number(trimmedRatio);
+    const parsedRatio =
+      trimmedRatio !== '' && Number.isFinite(numericRatio)
+        ? Math.min(1, Math.max(0, numericRatio))
+        : 0.05;
+
     await saveSettings({
       captureEnabled,
       minChangeRatio: parsedRatio,
@@ -68,28 +88,38 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
   }
 
   async function handleExportWorkspace(): Promise<void> {
-    const json = await exportWorkspaceJson();
+    const json = await exportWorkspaceJson({ includeByokKeys: false });
     downloadTextFile(
-      `diffloop-workspace-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `diffloop-workspace-${new Date().toISOString().slice(0, 10)}.json`,
       json,
       'application/json',
     );
+    setStatusMsg('Exported workspace JSON (BYOK API keys automatically stripped for safe team sharing).');
   }
 
-  async function handleImportFile(file: File): Promise<void> {
+  async function handleImportFile(file: File, mode: 'merge' | 'replace'): Promise<void> {
     try {
       const text = await file.text();
-      await importWorkspaceJson(text);
-      setStatusMsg('Workspace restored from JSON backup.');
+      const result = await importWorkspaceJson(text, { mode });
+      if (mode === 'merge') {
+        setStatusMsg(
+          `Merged ${result.summary.addedCaptures} new capture(s) (${result.summary.totalCaptures} total captures, ${result.summary.totalDatasets} dataset(s)). Existing data & keys preserved.`,
+        );
+      } else {
+        setStatusMsg(
+          `Restored full backup (${result.summary.totalCaptures} capture(s), ${result.summary.totalDatasets} dataset(s)).`,
+        );
+      }
       await onRefresh();
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Failed to import JSON.');
     }
   }
 
-  async function handleWipeAll(): Promise<void> {
+  async function handleConfirmedWipe(): Promise<void> {
     await clearAllWorkspaceData();
-    setStatusMsg('All local workspace data cleared.');
+    setConfirmWipe(false);
+    setStatusMsg('All local workspace data and extension badge state reset to defaults.');
     await onRefresh();
   }
 
@@ -117,7 +147,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
 
           <div>
             <label className="block text-xs text-zinc-500 mb-1">
-              Minimum Diff Change Ratio (0.00 – 1.00, default 0.05)
+              Minimum Diff Change Ratio (0.00 – 1.00, default 0.05; set 0 to capture every edit)
             </label>
             <input
               type="number"
@@ -145,9 +175,15 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
 
         {/* On-Device PII Shield */}
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-500" />
-            <h3 className="text-sm font-semibold">On-Device PII Redaction Shield</h3>
+          <div>
+            <div className="flex items-center gap-2">
+              <Shield className="w-4 h-4 text-emerald-500" />
+              <h3 className="text-sm font-semibold">On-Device Structured PII Shield</h3>
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-1">
+              Scrubs structured identifiers below before storage. Add client or staff names to Custom
+              Terms when needed.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
@@ -182,7 +218,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               type="text"
               value={customTermsText}
               onChange={(e) => setCustomTermsText(e.target.value)}
-              placeholder="e.g., ProjectApollo, InternalCodename"
+              placeholder="e.g., ProjectApollo, InternalCodename, VIPClientName"
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs"
             />
           </div>
@@ -213,7 +249,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
             <AlertCircle className="w-3.5 h-3.5" />
-            Stored strictly in browser IndexedDB — never sent to any DiffLoop server.
+            Stored strictly in browser IndexedDB — automatically stripped from JSON exports.
           </span>
         </div>
 
@@ -233,6 +269,12 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               placeholder="Model (e.g. llama3.2)"
               className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
             />
+            <p className="mt-1.5 text-[10px] text-zinc-500 leading-snug">
+              CORS tip: start with{' '}
+              <code className="font-mono text-zinc-700 dark:text-zinc-300">
+                OLLAMA_ORIGINS=&quot;*&quot; ollama serve
+              </code>
+            </p>
           </div>
 
           <div>
@@ -295,36 +337,77 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Workspace JSON
+              Export Team / Backup JSON (Keys Stripped)
             </button>
 
             <input
-              ref={fileInputRef}
+              ref={mergeInputRef}
               type="file"
               accept="application/json"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) void handleImportFile(file);
+                if (file) void handleImportFile(file, 'merge');
+                e.target.value = '';
               }}
             />
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => mergeInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-2 text-xs font-semibold hover:bg-emerald-500/20 cursor-pointer"
+            >
+              <GitMerge className="w-3.5 h-3.5" />
+              Merge Team Captures JSON
+            </button>
+
+            <input
+              ref={replaceInputRef}
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleImportFile(file, 'replace');
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => replaceInputRef.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              Import Workspace JSON
+              Restore Backup (Replace)
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleWipeAll()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Clear Local DB
-            </button>
+            {!confirmWipe ? (
+              <button
+                type="button"
+                onClick={() => setConfirmWipe(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear Local DB
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
+                <span className="text-rose-700 dark:text-rose-300 font-medium">Wipe all local data?</span>
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmedWipe()}
+                  className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmWipe(false)}
+                  className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
 
           <button
