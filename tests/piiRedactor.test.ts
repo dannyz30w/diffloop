@@ -51,14 +51,22 @@ describe('piiRedactor', () => {
 
   it('is strictly idempotent on repeated invocations and handles colliding custom terms', () => {
     const raw =
-      'Email sarah.chen@example.com for ORD-88421. Also note EMAIL and ORDER internal words.';
-    const pass1 = redactPii(raw, ['EMAIL', 'ORDER', 'ProjectApollo']);
-    const pass2 = redactPii(pass1.redactedText, ['EMAIL', 'ORDER', 'ProjectApollo']);
+      'Email sarah.chen@example.com for ORD-88421. Manual tokens [NAME_1] at [ADDRESS_1]. Also note EMAIL and ORDER internal words.';
+    const pass1 = redactPii(raw, ['EMAIL', 'ORDER', 'NAME', 'ADDRESS', 'ProjectApollo']);
+    const pass2 = redactPii(pass1.redactedText, [
+      'EMAIL',
+      'ORDER',
+      'NAME',
+      'ADDRESS',
+      'ProjectApollo',
+    ]);
 
     expect(pass2.redactedText).toBe(pass1.redactedText);
     expect(pass2.report.totalRedacted).toBe(0);
     expect(pass1.redactedText).toContain('[EMAIL_1]');
     expect(pass1.redactedText).toContain('[ORDER_1]');
+    expect(pass1.redactedText).toContain('[NAME_1]');
+    expect(pass1.redactedText).toContain('[ADDRESS_1]');
     expect(pass1.redactedText).toContain('[TERM_1]');
   });
 

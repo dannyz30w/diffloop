@@ -2,6 +2,9 @@
 
 **Turn Everyday AI Edits Into Your Own Private Eval Suite.**
 
+> ### 🚀 [**Try the 30-Second Live Demo →**](https://dannyz30w.github.io/diffloop/demo.html) &nbsp;|&nbsp; [**Open Live QA Workbench →**](https://dannyz30w.github.io/diffloop/dashboard.html) &nbsp;|&nbsp; [**Landing Overview →**](https://dannyz30w.github.io/diffloop/)
+> *100% client-side in your browser — zero signup, zero servers, zero telemetry.*
+
 DiffLoop is a zero-instrumentation Chrome Extension (Manifest V3) and local-first QA Workbench built for 5–20 person boutique customer support and operations teams. Whenever a frontline agent fixes an AI-generated draft in **Gmail**, **Zendesk**, **Intercom**, **ChatGPT**, or **Claude** and hits send, DiffLoop passively detects the AI draft insertion, captures the final edited diff, scrubs structured PII on-device, lets QA leads classify recurring mistakes in 1 click, compiles versioned eval datasets + paste-ready SOP prompt rules, and runs before-vs-after regression scorecards.
 
 ![DiffLoop Review Queue — Search/Domain Filters, 1-Click Manual Name Scrub & Side-by-Side Diff](./docs/screenshots/review-queue.png)

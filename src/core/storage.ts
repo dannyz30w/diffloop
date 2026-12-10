@@ -567,7 +567,7 @@ const STOP_WORDS = new Set([
 const GREETING_NOISE_RE =
   /^(?:(?:hi|hello|hey|dear)\s+[a-z0-9_-]+[,!:]?\s*)?(?:(?:thanks|thank you)\s+for\s+(?:reaching out|contacting(?:\s+support)?)[,!.]?\s*)?/i;
 
-const PLACEHOLDER_TOKEN_RE = /^\[(?:EMAIL|PHONE|SSN|CARD|ORDER|TERM)_\d+\]$/i;
+const PLACEHOLDER_TOKEN_RE = /^\[(?:EMAIL|PHONE|SSN|CARD|ORDER|TERM|NAME|ADDRESS)_\d+\]$/i;
 
 const HIGH_SIGNAL_POLICY_PATTERNS: RegExp[] = [
   /\b\d+(?:\s*-\s*\d+)?\s*(?:-\s*)?(?:business\s+)?(?:day|days|hour|hours|hr|hrs|week|weeks|month|months)\b/gi,

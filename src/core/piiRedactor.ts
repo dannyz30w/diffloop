@@ -20,7 +20,7 @@ const DEFAULT_TOGGLES: PiiToggles = {
   customTerm: true,
 };
 
-const EXISTING_PLACEHOLDER_RE = /\[(EMAIL|PHONE|SSN|CARD|ORDER|TERM)_(\d+)\]/g;
+const EXISTING_PLACEHOLDER_RE = /\[(EMAIL|PHONE|SSN|CARD|ORDER|TERM|NAME|ADDRESS)_(\d+)\]/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const ORDER_RE =
   /(?<![A-Za-z0-9])#?(?!ISO-|RFC-|UTF-|SHA-|AES-|CVE-|TLS-)(?:ORD-\d+|[A-Z]{2,5}-\d{4,10})\b/g;
