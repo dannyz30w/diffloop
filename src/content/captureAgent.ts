@@ -4,7 +4,8 @@ import type { CapturedDiff, WorkspaceSettings } from '../core/types';
 
 declare global {
   interface Window {
-    __DIFFLOOP_AGENT_ACTIVE__?: boolean;
+    __DIFFLOOP_RUNTIME_READY__?: boolean;
+    __DIFFLOOP_DOM_ARMED__?: boolean;
   }
 }
 
@@ -30,13 +31,12 @@ let activeConfig: CaptureConfigSnapshot = DEFAULT_CONFIG;
 let lastAiDraft = '';
 let lastAiDraftMode: 'manual' | 'passive' | null = null;
 let lastCustomerContext = '';
-let recentCopiedAssistantText = '';
 let activeField: HTMLElement | null = null;
 let pillEl: HTMLDivElement | null = null;
 let toastTimer: number | null = null;
 let lastSingleCharKeyAt = 0;
 let fieldObserver: MutationObserver | null = null;
-const observedTextByField = new WeakMap<HTMLElement, string>();
+let observedTextByField = new WeakMap<HTMLElement, string>();
 
 export function isExtensionContext(): boolean {
   return typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
@@ -137,7 +137,10 @@ function inferCustomerContext(): string {
   const contextEl = document.querySelector(
     '[data-diffloop-context], [data-ticket-body], [data-message-author-role="user"], .ticket-message, article',
   );
-  if (contextEl instanceof HTMLElement && (contextEl.innerText || contextEl.textContent || '').trim()) {
+  if (
+    contextEl instanceof HTMLElement &&
+    (contextEl.innerText || contextEl.textContent || '').trim()
+  ) {
     return (contextEl.innerText || contextEl.textContent || '').trim().slice(0, 1200);
   }
   return `Page: ${document.title || window.location.hostname}`;
@@ -237,7 +240,8 @@ function updateFloatingPill(): void {
       cursor: 'pointer',
       boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
     });
-    pillEl.title = 'DiffLoop is tracking this AI draft. Edit & Send as normal, or click to capture now.';
+    pillEl.title =
+      'DiffLoop is tracking this AI draft. Edit & Send as normal, or click to capture now.';
     pillEl.addEventListener('click', () => {
       void captureCurrentEdit(true);
     });
@@ -270,7 +274,6 @@ async function persistCapture(capture: CapturedDiff): Promise<boolean> {
       }
     }
 
-    // Durable extension-scoped fallback queue in chrome.storage.local (shared with background worker)
     if (chrome.storage?.local) {
       try {
         const existing = await chrome.storage.local.get(PENDING_QUEUE_KEY);
@@ -300,6 +303,8 @@ export async function snapshotAiDraft(
   if (!activeConfig.captureEnabled) return false;
   if (!isDomainAllowed(window.location.hostname, activeConfig.allowlistedDomains)) return false;
 
+  ensureDomListenersAttached();
+
   const target = findPrimaryEditable();
   const text = explicitDraft !== undefined ? explicitDraft : readElementText(target);
   if (!text.trim()) return false;
@@ -328,12 +333,11 @@ export async function captureCurrentEdit(
 
   const target = findPrimaryEditable();
   const humanFinal = explicitFinal !== undefined ? explicitFinal : readElementText(target);
-  const baselineDraft = lastAiDraft || recentCopiedAssistantText;
-  if (!humanFinal.trim() || !baselineDraft.trim()) return null;
+  if (!humanFinal.trim() || !lastAiDraft.trim()) return null;
 
   const capture = buildCapturedDiff({
     customerContext: inferCustomerContext(),
-    aiDraft: baselineDraft,
+    aiDraft: lastAiDraft,
     humanFinal,
     sourceDomain: window.location.hostname || 'localhost',
     sourceUrl: window.location.href,
@@ -348,7 +352,6 @@ export async function captureCurrentEdit(
 
   lastAiDraft = '';
   lastAiDraftMode = null;
-  recentCopiedAssistantText = '';
   if (target) {
     observedTextByField.delete(target);
   }
@@ -362,18 +365,18 @@ export async function captureCurrentEdit(
   return capture;
 }
 
-function checkElementForPassiveAiInsertion(
+export function checkElementForPassiveAiInsertion(
   el: HTMLElement,
   isPasteOrProgrammatic = false,
-): void {
-  if (!activeConfig.captureEnabled || lastAiDraft.trim()) return;
-  if (!isEditableElement(el)) return;
+): boolean {
+  if (!activeConfig.captureEnabled || lastAiDraft.trim()) return false;
+  if (!isEditableElement(el)) return false;
 
   const prevText = observedTextByField.get(el) ?? '';
   const nextText = readElementText(el);
   observedTextByField.set(el, nextText);
 
-  if (!nextText.trim()) return;
+  if (!nextText.trim()) return false;
 
   const timeSinceKey = Date.now() - lastSingleCharKeyAt;
   if (
@@ -386,7 +389,9 @@ function checkElementForPassiveAiInsertion(
     })
   ) {
     void snapshotAiDraft(nextText, undefined, 'passive');
+    return true;
   }
+  return false;
 }
 
 function attachMutationWatcher(el: HTMLElement): void {
@@ -394,9 +399,12 @@ function attachMutationWatcher(el: HTMLElement): void {
     fieldObserver.disconnect();
     fieldObserver = null;
   }
+  // Check immediately on focus in case an AI copilot assigned textarea.value silently
   if (!observedTextByField.has(el)) {
-    observedTextByField.set(el, readElementText(el));
+    observedTextByField.set(el, '');
   }
+  checkElementForPassiveAiInsertion(el, false);
+
   if (el.isContentEditable || el.getAttribute('role') === 'textbox') {
     fieldObserver = new MutationObserver(() => {
       checkElementForPassiveAiInsertion(el, false);
@@ -427,69 +435,20 @@ function isSendTriggerElement(target: EventTarget | null): boolean {
   return /^(send|send reply|send message|submit|reply|post reply|send-button)$/.test(label);
 }
 
-export function resetCaptureAgentForTests(): void {
-  lastAiDraft = '';
-  lastAiDraftMode = null;
-  lastCustomerContext = '';
-  recentCopiedAssistantText = '';
-  activeField = null;
-  lastSingleCharKeyAt = 0;
-  if (fieldObserver) {
-    fieldObserver.disconnect();
-    fieldObserver = null;
-  }
-  if (typeof window !== 'undefined') {
-    window.__DIFFLOOP_AGENT_ACTIVE__ = false;
-  }
-}
-
-export async function initCaptureAgent(): Promise<void> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (window.__DIFFLOOP_AGENT_ACTIVE__) return;
-  window.__DIFFLOOP_AGENT_ACTIVE__ = true;
-
-  const cfg = await refreshConfig();
-
-  if (isExtensionContext() && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes.diffloop_capture_config?.newValue) {
-        activeConfig = { ...DEFAULT_CONFIG, ...changes.diffloop_capture_config.newValue };
-        updateFloatingPill();
-      }
-    });
+/**
+ * Attaches passive DOM capture listeners ONLY when the current hostname is allowlisted.
+ * Safe to call repeatedly (e.g. when a domain is dynamically added to the allowlist via Side Panel).
+ */
+export function ensureDomListenersAttached(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (window.__DIFFLOOP_DOM_ARMED__) return true;
+  if (!isDomainAllowed(window.location.hostname, activeConfig.allowlistedDomains)) {
+    return false;
   }
 
-  // Always register extension runtime message handler so Side Panel can ping/trigger on demand.
-  if (isExtensionContext() && chrome.runtime?.onMessage) {
-    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-      if (msg?.type === 'DIFFLOOP_PING') {
-        sendResponse({
-          ok: true,
-          active: true,
-          hasDraft: Boolean(lastAiDraft.trim()),
-        });
-        return false;
-      }
-      if (msg?.type === 'DIFFLOOP_TRIGGER_SNAPSHOT') {
-        void snapshotAiDraft().then((ok) => sendResponse({ ok }));
-        return true;
-      }
-      if (msg?.type === 'DIFFLOOP_TRIGGER_CAPTURE') {
-        void captureCurrentEdit(true).then((cap) =>
-          sendResponse({ ok: Boolean(cap), capture: cap }),
-        );
-        return true;
-      }
-      return false;
-    });
-  }
-
-  if (!isDomainAllowed(window.location.hostname, cfg.allowlistedDomains)) {
-    return;
-  }
+  window.__DIFFLOOP_DOM_ARMED__ = true;
 
   // On demo.html (marked data-diffloop-self-managed="true"), DemoApp runs the local pipeline directly.
-  // If the Chrome Extension is also installed, forward DemoApp's single capture event to the extension once.
   if (isSelfManagedDemoPage()) {
     window.addEventListener('diffloop:demo-captured', (event: Event) => {
       if (!isExtensionContext()) return;
@@ -498,7 +457,7 @@ export async function initCaptureAgent(): Promise<void> {
         void persistCapture(custom.detail);
       }
     });
-    return;
+    return true;
   }
 
   document.addEventListener(
@@ -513,8 +472,24 @@ export async function initCaptureAgent(): Promise<void> {
   );
 
   document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (isEditableElement(event.target as Element)) {
+        checkElementForPassiveAiInsertion(event.target as HTMLElement, false);
+      }
+    },
+    true,
+  );
+
+  document.addEventListener(
     'keydown',
     (event) => {
+      // Check BEFORE updating lastSingleCharKeyAt so silent programmatic textarea.value = aiDraft
+      // insertions are snapshotted right before the rep's first edit keystroke mutates the field.
+      if (isEditableElement(event.target as Element)) {
+        checkElementForPassiveAiInsertion(event.target as HTMLElement, false);
+      }
+
       if (
         event.key.length === 1 &&
         !event.ctrlKey &&
@@ -545,7 +520,6 @@ export async function initCaptureAgent(): Promise<void> {
     true,
   );
 
-  // Passive input listener for AI draft insertions & clipboard pastes
   document.addEventListener(
     'input',
     (event) => {
@@ -558,25 +532,6 @@ export async function initCaptureAgent(): Promise<void> {
         inputType === 'insertFromDrop' ||
         inputType === 'insertReplacementText';
       checkElementForPassiveAiInsertion(target, isBulkInputType);
-    },
-    true,
-  );
-
-  // Track copies from ChatGPT / Claude assistant responses so pasting & editing in Gmail/Zendesk works seamlessly
-  document.addEventListener(
-    'copy',
-    () => {
-      const sel = window.getSelection()?.toString().trim() || '';
-      if (sel.length >= 60) {
-        const anchor = window.getSelection()?.anchorNode?.parentElement;
-        if (
-          anchor?.closest(
-            '[data-message-author-role="assistant"], .font-claude-message, [data-testid*="assistant"], .prose, .markdown',
-          )
-        ) {
-          recentCopiedAssistantText = sel;
-        }
-      }
     },
     true,
   );
@@ -594,7 +549,7 @@ export async function initCaptureAgent(): Promise<void> {
   document.addEventListener(
     'submit',
     () => {
-      if (lastAiDraft.trim() || recentCopiedAssistantText.trim()) {
+      if (lastAiDraft.trim()) {
         void captureCurrentEdit(false);
       }
     },
@@ -604,12 +559,103 @@ export async function initCaptureAgent(): Promise<void> {
   document.addEventListener(
     'click',
     (event) => {
-      if ((lastAiDraft.trim() || recentCopiedAssistantText.trim()) && isSendTriggerElement(event.target)) {
+      if (lastAiDraft.trim() && isSendTriggerElement(event.target)) {
         void captureCurrentEdit(false);
       }
     },
     true,
   );
+
+  return true;
+}
+
+export function getArmedStateForTests(): {
+  runtimeReady: boolean;
+  domArmed: boolean;
+  lastAiDraft: string;
+} {
+  return {
+    runtimeReady: Boolean(typeof window !== 'undefined' && window.__DIFFLOOP_RUNTIME_READY__),
+    domArmed: Boolean(typeof window !== 'undefined' && window.__DIFFLOOP_DOM_ARMED__),
+    lastAiDraft,
+  };
+}
+
+export function setActiveConfigForTests(patch: Partial<CaptureConfigSnapshot>): void {
+  activeConfig = { ...activeConfig, ...patch };
+}
+
+export function resetCaptureAgentForTests(): void {
+  activeConfig = {
+    captureEnabled: true,
+    allowlistedDomains: [...DEFAULT_ALLOWLISTED_DOMAINS],
+    minChangeRatio: 0.05,
+    piiToggles: { ...DEFAULT_PII_TOGGLES },
+    customRedactionTerms: [],
+  };
+  lastAiDraft = '';
+  lastAiDraftMode = null;
+  lastCustomerContext = '';
+  activeField = null;
+  lastSingleCharKeyAt = 0;
+  observedTextByField = new WeakMap<HTMLElement, string>();
+  if (fieldObserver) {
+    fieldObserver.disconnect();
+    fieldObserver = null;
+  }
+  if (typeof window !== 'undefined') {
+    window.__DIFFLOOP_RUNTIME_READY__ = false;
+    window.__DIFFLOOP_DOM_ARMED__ = false;
+  }
+}
+
+export async function initCaptureAgent(): Promise<void> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  await refreshConfig();
+
+  if (!window.__DIFFLOOP_RUNTIME_READY__) {
+    window.__DIFFLOOP_RUNTIME_READY__ = true;
+
+    if (isExtensionContext() && chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.diffloop_capture_config?.newValue) {
+          activeConfig = { ...DEFAULT_CONFIG, ...changes.diffloop_capture_config.newValue };
+          ensureDomListenersAttached();
+          updateFloatingPill();
+        }
+      });
+    }
+
+    if (isExtensionContext() && chrome.runtime?.onMessage) {
+      chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+        if (msg?.type === 'DIFFLOOP_PING') {
+          const armed = ensureDomListenersAttached();
+          sendResponse({
+            ok: true,
+            active: armed && activeConfig.captureEnabled,
+            listenersAttached: armed,
+            hasDraft: Boolean(lastAiDraft.trim()),
+          });
+          return false;
+        }
+        if (msg?.type === 'DIFFLOOP_TRIGGER_SNAPSHOT') {
+          void snapshotAiDraft().then((ok) => sendResponse({ ok }));
+          return true;
+        }
+        if (msg?.type === 'DIFFLOOP_TRIGGER_CAPTURE') {
+          void captureCurrentEdit(true).then((cap) =>
+            sendResponse({ ok: Boolean(cap), capture: cap }),
+          );
+          return true;
+        }
+        return false;
+      });
+    }
+  }
+
+  // Always attempt to attach DOM listeners (covers re-injection after domain is allowlisted)
+  ensureDomListenersAttached();
 }
 
 const disableAutoInit = Boolean(

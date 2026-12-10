@@ -6,24 +6,52 @@ const CONTEXT_MENU_ID = 'diffloop-log-selection';
 const DYNAMIC_CONTENT_SCRIPT_ID = 'diffloop-passive-agent';
 const PENDING_QUEUE_KEY = 'diffloop_pending_captures_queue';
 
-async function drainPendingCaptureQueue(): Promise<void> {
-  try {
-    if (!chrome.storage?.local) return;
-    const stored = await chrome.storage.local.get(PENDING_QUEUE_KEY);
-    const queued: CapturedDiff[] = Array.isArray(stored[PENDING_QUEUE_KEY])
-      ? stored[PENDING_QUEUE_KEY]
-      : [];
-    if (queued.length === 0) return;
+let activeQueueDrain: Promise<void> | null = null;
 
-    await chrome.storage.local.remove(PENDING_QUEUE_KEY);
-    for (const item of queued) {
-      if (item && typeof item.id === 'string') {
-        await saveCapture(item);
-      }
-    }
-  } catch {
-    // Ignore storage queue drain errors.
+async function drainPendingCaptureQueue(): Promise<void> {
+  if (activeQueueDrain) {
+    return activeQueueDrain;
   }
+
+  activeQueueDrain = (async () => {
+    try {
+      if (!chrome.storage?.local) return;
+      const stored = await chrome.storage.local.get(PENDING_QUEUE_KEY);
+      const snapshot: CapturedDiff[] = Array.isArray(stored[PENDING_QUEUE_KEY])
+        ? stored[PENDING_QUEUE_KEY]
+        : [];
+      if (snapshot.length === 0) return;
+
+      const drainedIds = new Set<string>();
+      for (const item of snapshot) {
+        if (item && typeof item.id === 'string') {
+          await saveCapture(item);
+          drainedIds.add(item.id);
+        }
+      }
+
+      // Re-read before pruning so captures appended concurrently during IDB writes are never lost.
+      const latest = await chrome.storage.local.get(PENDING_QUEUE_KEY);
+      const currentQueue: CapturedDiff[] = Array.isArray(latest[PENDING_QUEUE_KEY])
+        ? latest[PENDING_QUEUE_KEY]
+        : [];
+      const remaining = currentQueue.filter(
+        (item) => item && typeof item.id === 'string' && !drainedIds.has(item.id),
+      );
+
+      if (remaining.length === 0) {
+        await chrome.storage.local.remove(PENDING_QUEUE_KEY);
+      } else {
+        await chrome.storage.local.set({ [PENDING_QUEUE_KEY]: remaining });
+      }
+    } catch {
+      // Ignore storage queue drain errors.
+    } finally {
+      activeQueueDrain = null;
+    }
+  })();
+
+  return activeQueueDrain;
 }
 
 async function syncPendingBadge(): Promise<void> {

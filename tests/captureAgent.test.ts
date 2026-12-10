@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  ensureDomListenersAttached,
+  getArmedStateForTests,
+  initCaptureAgent,
   isDomainAllowed,
   isSelfManagedDemoPage,
   isSensitiveField,
   resetCaptureAgentForTests,
+  setActiveConfigForTests,
   shouldAutoSnapshotInsertion,
 } from '../src/content/captureAgent';
 
@@ -17,7 +21,6 @@ describe('captureAgent passive heuristics & security guards', () => {
     const aiDraft =
       'Hi Sarah, thank you for contacting support regarding order ORD-88421. Per our return policy, please note all sales are final after 14 days.';
 
-    // Programmatic AI copilot insertion into empty composer (no recent single-char keystroke)
     expect(
       shouldAutoSnapshotInsertion({
         prevText: '',
@@ -28,7 +31,6 @@ describe('captureAgent passive heuristics & security guards', () => {
       }),
     ).toBe(true);
 
-    // Clipboard paste of AI draft even right after pressing a shortcut
     expect(
       shouldAutoSnapshotInsertion({
         prevText: 'Hi Sarah,',
@@ -39,7 +41,6 @@ describe('captureAgent passive heuristics & security guards', () => {
       }),
     ).toBe(true);
 
-    // Gradual human typing (1 character added right after keystroke) -> must NOT trigger
     expect(
       shouldAutoSnapshotInsertion({
         prevText: aiDraft.slice(0, -1),
@@ -50,7 +51,6 @@ describe('captureAgent passive heuristics & security guards', () => {
       }),
     ).toBe(false);
 
-    // Already has a snapshotted draft -> must NOT overwrite baseline
     expect(
       shouldAutoSnapshotInsertion({
         prevText: '',
@@ -60,6 +60,39 @@ describe('captureAgent passive heuristics & security guards', () => {
         hasExistingDraft: true,
       }),
     ).toBe(false);
+  });
+
+  it('does NOT report domArmed before allowlisting, and attaches listeners once allowlisted', async () => {
+    // jsdom default hostname is "localhost"; exclude it initially
+    setActiveConfigForTests({ allowlistedDomains: ['zendesk.com'] });
+    await initCaptureAgent();
+
+    expect(getArmedStateForTests().runtimeReady).toBe(true);
+    expect(getArmedStateForTests().domArmed).toBe(false);
+
+    // User clicks "Allowlist & Activate localhost" in Side Panel
+    setActiveConfigForTests({ allowlistedDomains: ['zendesk.com', 'localhost'] });
+    const armed = ensureDomListenersAttached();
+    expect(armed).toBe(true);
+    expect(getArmedStateForTests().domArmed).toBe(true);
+  });
+
+  it('passively snapshots silent programmatic textarea.value = draft inserts on focus/keydown', async () => {
+    setActiveConfigForTests({ allowlistedDomains: ['localhost'] });
+    await initCaptureAgent();
+
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+
+    const silentCopilotDraft =
+      'Hi Sarah, thank you for contacting support regarding order ORD-88421. Unfortunately, all sales are final after 14 days.';
+    // Silent assignment without dispatching an 'input' event
+    textarea.value = silentCopilotDraft;
+
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(getArmedStateForTests().lastAiDraft).toBe(silentCopilotDraft);
   });
 
   it('strictly ignores password, hidden, credit-card autocomplete, and ignored inputs', () => {

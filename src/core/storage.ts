@@ -117,6 +117,10 @@ export function broadcastWorkspaceSync(eventType: string): void {
 }
 
 export function notifyExtensionBadgeSync(): void {
+  // Skip self-messaging when storage.ts is invoked inside the MV3 background service worker itself
+  if (typeof window === 'undefined') {
+    return;
+  }
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime?.id && chrome.runtime?.sendMessage) {
       void chrome.runtime.sendMessage({ type: 'DIFFLOOP_SYNC_BADGE' }).catch(() => {});

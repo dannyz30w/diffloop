@@ -109,8 +109,8 @@ export function RegressionLabTab({
         byok: settings.byokKeys,
       });
       await saveEvalRun(result);
-      setSelectedRunId(result.id);
       await onRefresh();
+      setSelectedRunId(result.id);
     } finally {
       setRunning(false);
     }

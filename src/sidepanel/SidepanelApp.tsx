@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -43,6 +43,11 @@ export function SidepanelApp() {
   const [recentCaptures, setRecentCaptures] = useState<CapturedDiff[]>([]);
   const [tabStatus, setTabStatus] = useState<ActiveTabStatus | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const settingsRef = useRef<WorkspaceSettings | null>(null);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   const inspectActiveTab = useCallback(async (cfg: WorkspaceSettings) => {
     if (typeof chrome === 'undefined' || !chrome.tabs?.query) {
@@ -83,7 +88,7 @@ export function SidepanelApp() {
       if (hasPermission && isAllowlisted) {
         try {
           const ping = await chrome.tabs.sendMessage(tab.id, { type: 'DIFFLOOP_PING' });
-          agentInjected = Boolean(ping?.ok);
+          agentInjected = Boolean(ping?.ok && ping?.listenersAttached);
         } catch {
           agentInjected = false;
         }
@@ -94,7 +99,14 @@ export function SidepanelApp() {
             type: 'DIFFLOOP_INJECT_ACTIVE_TAB',
             tabId: tab.id,
           });
-          agentInjected = Boolean(injected?.ok);
+          if (injected?.ok) {
+            try {
+              const verifyPing = await chrome.tabs.sendMessage(tab.id, { type: 'DIFFLOOP_PING' });
+              agentInjected = Boolean(verifyPing?.ok && verifyPing?.listenersAttached);
+            } catch {
+              agentInjected = false;
+            }
+          }
         }
       }
 
@@ -122,10 +134,55 @@ export function SidepanelApp() {
 
   useEffect(() => {
     void loadData();
-    return subscribeWorkspaceSync(() => {
+    const unsubscribeSync = subscribeWorkspaceSync(() => {
       void loadData();
     });
-  }, [loadData]);
+
+    const handleTabSwitch = () => {
+      setActionMsg(null);
+      if (settingsRef.current) {
+        void inspectActiveTab(settingsRef.current);
+      } else {
+        void loadData();
+      }
+    };
+
+    const handleTabUpdated = (
+      _tabId: number,
+      changeInfo: chrome.tabs.TabChangeInfo,
+      tab: chrome.tabs.Tab,
+    ) => {
+      if (tab.active && (changeInfo.status === 'complete' || Boolean(changeInfo.url))) {
+        setActionMsg(null);
+        if (settingsRef.current) {
+          void inspectActiveTab(settingsRef.current);
+        }
+      }
+    };
+
+    const handlePermissionsChange = () => {
+      if (settingsRef.current) {
+        void inspectActiveTab(settingsRef.current);
+      }
+    };
+
+    if (typeof chrome !== 'undefined') {
+      chrome.tabs?.onActivated?.addListener(handleTabSwitch);
+      chrome.tabs?.onUpdated?.addListener(handleTabUpdated);
+      chrome.permissions?.onAdded?.addListener(handlePermissionsChange);
+      chrome.permissions?.onRemoved?.addListener(handlePermissionsChange);
+    }
+
+    return () => {
+      unsubscribeSync();
+      if (typeof chrome !== 'undefined') {
+        chrome.tabs?.onActivated?.removeListener(handleTabSwitch);
+        chrome.tabs?.onUpdated?.removeListener(handleTabUpdated);
+        chrome.permissions?.onAdded?.removeListener(handlePermissionsChange);
+        chrome.permissions?.onRemoved?.removeListener(handlePermissionsChange);
+      }
+    };
+  }, [loadData, inspectActiveTab]);
 
   async function handleGrantAndActivate(): Promise<void> {
     if (!settings || !tabStatus?.originPattern || !tabStatus.tabId) return;

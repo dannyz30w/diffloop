@@ -4,6 +4,10 @@
 
 DiffLoop is a zero-instrumentation Chrome Extension (Manifest V3) and local-first QA Workbench built for 5–20 person boutique customer support and operations teams. Whenever a frontline agent fixes an AI-generated draft in Zendesk, Intercom, Gmail, ChatGPT, or Claude and hits send, DiffLoop passively detects the AI draft insertion, captures the final edited diff, scrubs structured PII on-device, lets QA leads classify recurring mistakes in 1 click, compiles versioned eval datasets + paste-ready SOP prompt rules, and runs before-vs-after regression scorecards.
 
+![DiffLoop Review Queue — On-Device PII Shield & Word-Level Diff](./docs/screenshots/review-queue.png)
+
+![DiffLoop Regression Lab — Rubric Sanity Check, Run History & Pass-Rate Scorecard](./docs/screenshots/regression-lab.png)
+
 ---
 
 ## Privacy & Architecture Guarantees
