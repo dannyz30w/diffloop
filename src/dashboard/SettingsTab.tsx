@@ -42,7 +42,9 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
   const [piiSample, setPiiSample] = useState(
     'Hi sarah.chen@example.com, refund for ORD-88421 (phone 555-019-2834) is ready.',
   );
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(
+    null,
+  );
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [testingProvider, setTestingProvider] = useState<LiveProviderMode | null>(null);
   const [pingResults, setPingResults] = useState<
@@ -60,6 +62,14 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     setPiiToggles(settings.piiToggles);
     setByok(settings.byokKeys);
   }, [settings]);
+
+  const isDirty =
+    captureEnabled !== settings.captureEnabled ||
+    minChangeRatio !== String(settings.minChangeRatio) ||
+    domainsText !== settings.allowlistedDomains.join('\n') ||
+    customTermsText !== settings.customRedactionTerms.join(', ') ||
+    JSON.stringify(piiToggles) !== JSON.stringify(settings.piiToggles) ||
+    JSON.stringify(byok) !== JSON.stringify(settings.byokKeys);
 
   const previewResult = redactPii(
     piiSample,
@@ -103,7 +113,10 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       piiToggles,
       byokKeys: byok,
     });
-    setStatusMsg('Settings saved locally to IndexedDB + chrome.storage.local.');
+    setStatusMsg({
+      kind: 'success',
+      text: 'Settings saved locally to IndexedDB + chrome.storage.local.',
+    });
     await onRefresh();
   }
 
@@ -114,7 +127,10 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       json,
       'application/json',
     );
-    setStatusMsg('Exported workspace JSON (BYOK API keys automatically stripped for safe team sharing).');
+    setStatusMsg({
+      kind: 'success',
+      text: 'Exported workspace JSON (API keys excluded for safe sharing).',
+    });
   }
 
   async function handleImportFile(file: File, mode: 'merge' | 'replace'): Promise<void> {
@@ -122,32 +138,47 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       const text = await file.text();
       const result = await importWorkspaceJson(text, { mode });
       if (mode === 'merge') {
-        setStatusMsg(
-          `Merged ${result.summary.addedCaptures} new capture(s) (${result.summary.totalCaptures} total captures, ${result.summary.totalDatasets} dataset(s)). Existing data & keys preserved.`,
-        );
+        setStatusMsg({
+          kind: 'success',
+          text: `Merged ${result.summary.addedCaptures} new capture(s) (${result.summary.totalCaptures} total captures, ${result.summary.totalDatasets} dataset(s)). Existing data & keys preserved.`,
+        });
       } else {
-        setStatusMsg(
-          `Restored full backup (${result.summary.totalCaptures} capture(s), ${result.summary.totalDatasets} dataset(s)).`,
-        );
+        setStatusMsg({
+          kind: 'success',
+          text: `Restored full backup (${result.summary.totalCaptures} capture(s), ${result.summary.totalDatasets} dataset(s)).`,
+        });
       }
       await onRefresh();
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Failed to import JSON.');
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Failed to import JSON.',
+      });
     }
   }
 
   async function handleConfirmedWipe(): Promise<void> {
     await clearAllWorkspaceData();
     setConfirmWipe(false);
-    setStatusMsg('All local workspace data and extension badge state reset to defaults.');
+    setStatusMsg({
+      kind: 'success',
+      text: 'All local workspace data and extension badge state reset to defaults.',
+    });
     await onRefresh();
   }
 
   return (
     <div className="space-y-6">
       {statusMsg && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
-          {statusMsg}
+        <div
+          role={statusMsg.kind === 'error' ? 'alert' : 'status'}
+          className={`rounded-lg border px-4 py-2.5 text-xs ${
+            statusMsg.kind === 'error'
+              ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          {statusMsg.text}
         </div>
       )}
 
@@ -254,7 +285,8 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 text-xs"
             />
             <div className="rounded-lg bg-zinc-100 dark:bg-zinc-900 p-2.5 text-xs font-mono text-emerald-700 dark:text-emerald-300">
-              {previewResult.redactedText} ({previewResult.report.totalRedacted} scrubbed)
+              {previewResult.redactedText || '(empty)'} ({previewResult.report.totalRedacted}{' '}
+              scrubbed)
             </div>
           </div>
         </div>
@@ -522,14 +554,25 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            Save Settings
-          </button>
+          <div className="flex items-center gap-2.5">
+            {isDirty && (
+              <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                Unsaved changes
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer transition ${
+                isDirty
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+              }`}
+            >
+              <Save className="w-3.5 h-3.5" />
+              Save Settings
+            </button>
+          </div>
         </div>
       </div>
     </div>

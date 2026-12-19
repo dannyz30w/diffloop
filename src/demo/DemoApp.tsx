@@ -4,13 +4,15 @@ import {
   Bot,
   CheckCircle2,
   Inbox,
+  Moon,
   Send,
   ShieldCheck,
   Sparkles,
+  Sun,
   Wand2,
 } from 'lucide-react';
 import { buildCapturedDiff } from '../core/capturePipeline';
-import { getSettings, saveCapture } from '../core/storage';
+import { getSettings, saveCapture, saveSettings } from '../core/storage';
 import type { CapturedDiff } from '../core/types';
 import { applyThemeClass } from '../shared/uiUtils';
 import { DEMO_TICKETS } from './tickets';
@@ -19,14 +21,27 @@ export function DemoApp() {
   const [selectedTicketId, setSelectedTicketId] = useState(DEMO_TICKETS[0].id);
   const [aiDraftSnapshot, setAiDraftSnapshot] = useState('');
   const [replyText, setReplyText] = useState('');
-  const [lastCaptured, setLastCaptured] = useState<CapturedDiff | null>(null);
+  const [lastCaptured, setLastCaptured] = useState<{ diff: CapturedDiff; orderId: string } | null>(
+    null,
+  );
   const [notice, setNotice] = useState<string | null>(null);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   const ticket = DEMO_TICKETS.find((t) => t.id === selectedTicketId) ?? DEMO_TICKETS[0];
 
   useEffect(() => {
-    void getSettings().then((s) => applyThemeClass(s.theme));
+    void getSettings().then((s) => {
+      setTheme(s.theme);
+      applyThemeClass(s.theme);
+    });
   }, []);
+
+  async function toggleTheme(): Promise<void> {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    applyThemeClass(next);
+    await saveSettings({ theme: next });
+  }
 
   function selectTicket(id: string): void {
     setSelectedTicketId(id);
@@ -85,7 +100,8 @@ export function DemoApp() {
         detail: captured,
       }),
     );
-    setLastCaptured(captured);
+    setNotice(null);
+    setLastCaptured({ diff: captured, orderId: ticket.orderId });
     setAiDraftSnapshot('');
     setReplyText('');
   }
@@ -125,6 +141,14 @@ export function DemoApp() {
               Open Workbench
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
+            <button
+              type="button"
+              onClick={() => void toggleTheme()}
+              className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              title="Toggle light/dark theme"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
           </div>
         </div>
       </header>
@@ -139,8 +163,9 @@ export function DemoApp() {
             <div className="flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>
-                <strong>Saved to IndexedDB:</strong> {Math.round(lastCaptured.changeRatio * 100)}%
-                diff captured ({lastCaptured.redactionReport.totalRedacted} PII tokens redacted).
+                <strong>Saved to IndexedDB ({lastCaptured.orderId}):</strong>{' '}
+                {Math.round(lastCaptured.diff.changeRatio * 100)}% diff captured (
+                {lastCaptured.diff.redactionReport.totalRedacted} PII tokens redacted).
               </span>
             </div>
             <a
@@ -249,12 +274,18 @@ export function DemoApp() {
                 </button>
               </div>
 
-              {aiDraftSnapshot && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  AI draft snapshotted; edit below and click Send Reply
-                </span>
-              )}
+              {aiDraftSnapshot &&
+                (replyText.trim() !== aiDraftSnapshot.trim() ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Edited: click Send Reply to capture diff &amp; redact PII
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Draft snapshotted: edit below, then click Send Reply
+                  </span>
+                ))}
             </div>
 
             <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 px-3 py-2 text-[11px] text-zinc-500">

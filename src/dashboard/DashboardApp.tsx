@@ -67,6 +67,7 @@ export function DashboardApp() {
   }
 
   const pendingCount = captures.filter((c) => c.status === 'pending').length;
+  const isExtension = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100">
@@ -74,15 +75,32 @@ export function DashboardApp() {
       <header className="sticky top-0 z-20 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
-              ΔL
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold tracking-tight whitespace-nowrap">DiffLoop</span>
-              <span className="hidden lg:inline-flex items-center rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-zinc-500">
-                v1.2 · IndexedDB
-              </span>
-            </div>
+            {isExtension ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab('review')}
+                className="flex items-center gap-3 cursor-pointer"
+              >
+                <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
+                  ΔL
+                </div>
+                <span className="text-sm font-bold tracking-tight whitespace-nowrap">DiffLoop</span>
+              </button>
+            ) : (
+              <a
+                href="./index.html"
+                className="flex items-center gap-3 hover:opacity-85 transition"
+                title="Back to DiffLoop overview"
+              >
+                <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
+                  ΔL
+                </div>
+                <span className="text-sm font-bold tracking-tight whitespace-nowrap">DiffLoop</span>
+              </a>
+            )}
+            <span className="hidden lg:inline-flex items-center rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-zinc-500">
+              v1.2 · IndexedDB
+            </span>
           </div>
 
           {/* 4 Tabs */}
@@ -168,6 +186,7 @@ export function DashboardApp() {
                 evalRuns={evalRuns}
                 settings={settings}
                 onRefresh={loadAll}
+                onJumpToSettings={() => setActiveTab('settings')}
               />
             )}
             {activeTab === 'settings' && (

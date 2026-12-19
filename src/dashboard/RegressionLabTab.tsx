@@ -33,6 +33,7 @@ interface RegressionLabTabProps {
   evalRuns: EvalRunResult[];
   settings: WorkspaceSettings;
   onRefresh: () => Promise<void>;
+  onJumpToSettings: () => void;
 }
 
 export function RegressionLabTab({
@@ -41,6 +42,7 @@ export function RegressionLabTab({
   evalRuns,
   settings,
   onRefresh,
+  onJumpToSettings,
 }: RegressionLabTabProps) {
   const [datasetId, setDatasetId] = useState<string>('');
   const [mode, setMode] = useState<EvalRunResult['mode']>('offline_rubric');
@@ -61,8 +63,18 @@ export function RegressionLabTab({
   const [seeding, setSeeding] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const pendingDatasetIdRef = useRef<string | null>(null);
+  const pendingRunIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (
+      pendingDatasetIdRef.current &&
+      datasets.some((d) => d.id === pendingDatasetIdRef.current)
+    ) {
+      setDatasetId(pendingDatasetIdRef.current);
+      pendingDatasetIdRef.current = null;
+      return;
+    }
     if (datasets.length > 0 && (!datasetId || !datasets.some((d) => d.id === datasetId))) {
       setDatasetId(datasets[0].id);
     }
@@ -71,6 +83,12 @@ export function RegressionLabTab({
   useEffect(() => {
     if (evalRuns.length === 0) {
       setSelectedRunId(null);
+      pendingRunIdRef.current = null;
+      return;
+    }
+    if (pendingRunIdRef.current && evalRuns.some((r) => r.id === pendingRunIdRef.current)) {
+      setSelectedRunId(pendingRunIdRef.current);
+      pendingRunIdRef.current = null;
       return;
     }
     if (!selectedRunId || !evalRuns.some((r) => r.id === selectedRunId)) {
@@ -124,12 +142,27 @@ export function RegressionLabTab({
     [offlineCandidateDrafts],
   );
 
+  const missingCloudKey = useMemo(() => {
+    if (mode === 'openai') return !settings.byokKeys.openaiApiKey.trim();
+    if (mode === 'anthropic') return !settings.byokKeys.anthropicApiKey.trim();
+    if (mode === 'gemini') return !settings.byokKeys.geminiApiKey.trim();
+    return false;
+  }, [mode, settings.byokKeys]);
+
+  const activeProviderModel = useMemo(() => {
+    if (mode === 'ollama') return settings.byokKeys.ollamaModel || 'llama3.2';
+    if (mode === 'openai') return settings.byokKeys.openaiModel || 'gpt-4o-mini';
+    if (mode === 'anthropic') return settings.byokKeys.anthropicModel || 'claude-3-5-haiku-latest';
+    if (mode === 'gemini') return settings.byokKeys.geminiModel || 'gemini-2.5-flash';
+    return null;
+  }, [mode, settings.byokKeys]);
+
   async function handleSeedSample(): Promise<void> {
     if (seeding) return;
     setSeeding(true);
     try {
       const seeded = await seedSampleWorkspace();
-      setDatasetId(seeded.datasetId);
+      pendingDatasetIdRef.current = seeded.datasetId;
       await onRefresh();
     } finally {
       setSeeding(false);
@@ -161,12 +194,12 @@ export function RegressionLabTab({
         signal: controller.signal,
         onProgress: (p) => setProgress(p),
         baselineLabel:
-          mode === 'offline_rubric' ? 'Rejected AI Drafts (Baseline)' : 'Baseline System Prompt',
+          mode === 'offline_rubric' ? 'Rejected AI Drafts' : 'Baseline System Prompt',
         candidateLabel:
           mode === 'offline_rubric'
             ? Object.keys(cleanOverrides).length > 0
               ? 'Pasted Candidate Drafts'
-              : 'Human Gold Replies (Rubric Sanity Check)'
+              : 'Approved Human Reference'
             : 'Candidate SOP System Prompt',
         baselineSystemPrompt: baselinePrompt,
         candidateSystemPrompt: candidatePrompt,
@@ -177,8 +210,8 @@ export function RegressionLabTab({
 
       if (result.candidateResults.length > 0) {
         await saveEvalRun(result);
+        pendingRunIdRef.current = result.id;
         await onRefresh();
-        setSelectedRunId(result.id);
       }
     } finally {
       setRunning(false);
@@ -272,7 +305,7 @@ export function RegressionLabTab({
 
             <button
               type="button"
-              disabled={!activeDataset || activeDataset.cases.length === 0 || running}
+              disabled={!activeDataset || activeDataset.cases.length === 0 || running || missingCloudKey}
               onClick={() => void handleRunEval()}
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
             >
@@ -368,12 +401,53 @@ export function RegressionLabTab({
           </div>
         ) : (
           <div className="space-y-3">
+            {missingCloudKey && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  No <strong className="uppercase">{mode}</strong> API key is saved in local
+                  Settings yet. Add a key before running live evaluations.
+                </span>
+                <button
+                  type="button"
+                  onClick={onJumpToSettings}
+                  className="rounded-md bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  Open Settings
+                </button>
+              </div>
+            )}
+
             {mode === 'ollama' && (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
-                <strong>Ollama local CORS tip:</strong> launch Ollama with{' '}
-                <code className="font-mono">OLLAMA_ORIGINS=&quot;*&quot; ollama serve</code> so
-                browser requests to <code className="font-mono">{settings.byokKeys.ollamaEndpoint}</code>{' '}
-                succeed.
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Ollama local CORS:</strong> launch Ollama with{' '}
+                  <code className="font-mono">OLLAMA_ORIGINS=&quot;*&quot; ollama serve</code> so
+                  browser requests to{' '}
+                  <code className="font-mono">{settings.byokKeys.ollamaEndpoint}</code> (model:{' '}
+                  <code className="font-mono">{activeProviderModel}</code>) succeed.
+                </span>
+                <button
+                  type="button"
+                  onClick={onJumpToSettings}
+                  className="underline font-medium cursor-pointer shrink-0"
+                >
+                  Configure in Settings
+                </button>
+              </div>
+            )}
+
+            {mode !== 'ollama' && !missingCloudKey && activeProviderModel && (
+              <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <span>
+                  Active model: <code className="font-mono text-zinc-700 dark:text-zinc-300">{activeProviderModel}</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={onJumpToSettings}
+                  className="underline hover:text-zinc-700 dark:hover:text-zinc-300 cursor-pointer"
+                >
+                  Change model / key
+                </button>
               </div>
             )}
 

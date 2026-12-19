@@ -198,6 +198,10 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(scrubbed.aiDraft).not.toContain('Priya');
     expect((await getSettings()).customRedactionTerms).toContain('Priya');
 
+    // Unmatched manual scrub term must leave totalRedacted unchanged so UI can warn accurately
+    const noMatch = await manualScrubCaptureTerm(priyaCap.id, 'NonExistentNameXYZ', 'NAME', false);
+    expect(noMatch.redactionReport.totalRedacted).toBe(scrubbed.redactionReport.totalRedacted);
+
     const datasets = await listDatasets();
     expect(datasets[0].cases).toHaveLength(3);
 

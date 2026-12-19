@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
   DatabaseZap,
@@ -40,10 +40,22 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
   const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [confirmDeleteDs, setConfirmDeleteDs] = useState(false);
+  const pendingSelectIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setConfirmDeleteDs(false);
+  }, [selectedId]);
 
   useEffect(() => {
     if (datasets.length === 0) {
       setSelectedId('');
+      pendingSelectIdRef.current = null;
+      return;
+    }
+    if (pendingSelectIdRef.current && datasets.some((d) => d.id === pendingSelectIdRef.current)) {
+      setSelectedId(pendingSelectIdRef.current);
+      pendingSelectIdRef.current = null;
       return;
     }
     if (!selectedId || !datasets.some((d) => d.id === selectedId)) {
@@ -68,7 +80,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     if (!newName.trim()) return;
     const created = await createDataset(newName.trim(), 'v1.0');
     setNewName('');
-    setSelectedId(created.id);
+    pendingSelectIdRef.current = created.id;
     await onRefresh();
   }
 
@@ -77,7 +89,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     setSeeding(true);
     try {
       const seeded = await seedSampleWorkspace();
-      setSelectedId(seeded.datasetId);
+      pendingSelectIdRef.current = seeded.datasetId;
       await onRefresh();
     } finally {
       setSeeding(false);
@@ -87,13 +99,14 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   async function handleBumpVersion(): Promise<void> {
     if (!activeDataset) return;
     const next = await bumpDatasetVersion(activeDataset.id);
-    setSelectedId(next.id);
+    pendingSelectIdRef.current = next.id;
     await onRefresh();
   }
 
   async function handleDeleteDataset(): Promise<void> {
     if (!activeDataset) return;
     await deleteDataset(activeDataset.id);
+    setConfirmDeleteDs(false);
     await onRefresh();
   }
 
@@ -118,8 +131,28 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   }
 
   async function handleCopySop(): Promise<void> {
-    await navigator.clipboard.writeText(sopMarkdown);
-    setCopiedMsg('Copied SOP Rules Markdown to clipboard.');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(sopMarkdown);
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
+      setCopiedMsg('Copied SOP Rules Markdown to clipboard.');
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = sopMarkdown;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        setCopiedMsg('Copied SOP Rules Markdown to clipboard.');
+      } catch {
+        setCopiedMsg('Clipboard access blocked — select text in preview to copy.');
+      }
+    }
     window.setTimeout(() => setCopiedMsg(null), 2500);
   }
 
@@ -155,16 +188,37 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             Snapshot Next Version
           </button>
 
-          {activeDataset && (
-            <button
-              type="button"
-              onClick={() => void handleDeleteDataset()}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-              title="Delete dataset"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
+          {activeDataset &&
+            (!confirmDeleteDs ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteDs(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                title="Delete dataset"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
+                <span className="text-rose-700 dark:text-rose-300 font-medium">
+                  Delete dataset?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteDataset()}
+                  className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteDs(false)}
+                  className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -172,6 +226,12 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && newName.trim()) {
+                e.preventDefault();
+                void handleCreateDataset();
+              }
+            }}
             placeholder="New dataset name..."
             className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs w-44"
           />

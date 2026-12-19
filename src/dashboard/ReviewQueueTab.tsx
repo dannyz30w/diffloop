@@ -145,9 +145,15 @@ export function ReviewQueueTab({
         kindToUse,
         addScrubToBlocklist,
       );
+      const matchedCount =
+        updated.redactionReport.totalRedacted - activeCapture.redactionReport.totalRedacted;
+      if (matchedCount === 0) {
+        setFeedback(`No occurrences of "${termToScrub.trim()}" found in this capture.`);
+        return;
+      }
       setManualScrubInput('');
       setFeedback(
-        `Scrubbed "${termToScrub.trim()}" → [${kindToUse}_*] (${updated.redactionReport.totalRedacted} total items scrubbed).`,
+        `Redacted "${termToScrub.trim()}" (${matchedCount} match${matchedCount === 1 ? '' : 'es'}) -> [${kindToUse}_*] (${updated.redactionReport.totalRedacted} total redacted).`,
       );
       await onRefresh();
     } finally {
@@ -323,36 +329,74 @@ export function ReviewQueueTab({
         <div className="divide-y divide-zinc-100 dark:divide-zinc-900 max-h-[680px] overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="p-6 text-center space-y-3">
-              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                {captures.length === 0
-                  ? 'No captures in local storage'
-                  : 'No captures match current filters'}
-              </p>
-              <p className="text-xs text-zinc-500">
-                {captures.length === 0
-                  ? 'Load 5 sample tickets and an initial dataset, or test draft capture in the Sandbox.'
-                  : 'Clear your search query or switch status/domain filters above.'}
-              </p>
-              <div className="flex flex-col gap-2 pt-1">
-                {captures.length === 0 && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleSeedSampleWorkspace()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-                  >
-                    <DatabaseZap className="w-3.5 h-3.5" />
-                    Load Sample Dataset (5 cases)
-                  </button>
-                )}
-                <a
-                  href="./demo.html"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                >
-                  Open Sandbox
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
+              {captures.length === 0 ? (
+                <>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    No captures in local storage
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    Load 5 sample tickets and an initial dataset, or test draft capture in the
+                    Sandbox.
+                  </p>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSeedSampleWorkspace()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                    >
+                      <DatabaseZap className="w-3.5 h-3.5" />
+                      Load Sample Dataset (5 cases)
+                    </button>
+                    <a
+                      href="./demo.html"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    >
+                      Open Sandbox
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </>
+              ) : statusFilter === 'pending' &&
+                counts.pending === 0 &&
+                !searchQuery.trim() &&
+                domainFilter === 'all' &&
+                tagFilter === 'all' ? (
+                <>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    Pending queue clear
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    All captured diffs have been triaged. Inspect approved cases or export your
+                    dataset next.
+                  </p>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('approved')}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                    >
+                      View Approved ({counts.approved})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onJumpToDatasets}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      Open Datasets &amp; Exports
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    No captures match current filters
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    Clear your search query or switch status/domain filters above.
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             filtered.map((item) => {
@@ -478,6 +522,12 @@ export function ReviewQueueTab({
                   type="text"
                   value={manualScrubInput}
                   onChange={(e) => setManualScrubInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && manualScrubInput.trim()) {
+                      e.preventDefault();
+                      void handleManualScrub(manualScrubInput);
+                    }
+                  }}
                   placeholder="Name or street address..."
                   className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-1 text-xs w-40 focus:outline-none focus:ring-1 focus:ring-zinc-400"
                 />

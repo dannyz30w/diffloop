@@ -83,7 +83,7 @@ src/
 ├── sidepanel/               # Chrome Side Panel companion for per-origin permission grants & status
 ├── demo/                    # Standalone helpdesk sandbox with synthetic PII fixtures
 └── shared/                  # Inline / Side-by-Side DiffViewer and shared UI utilities
-tests/                       # 8 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
+tests/                       # 9 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
 ```
 
 ---
@@ -129,7 +129,7 @@ Auto-deriving evaluation rules from raw word-diff fragments creates high false-n
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # Vitest suite: 8 test files (unit, jsdom UI, fake-indexeddb)
+npm test            # Vitest suite: 9 test files (unit, jsdom UI, fake-indexeddb)
 npm run build       # Pass 1: HTML apps -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```

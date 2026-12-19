@@ -306,6 +306,20 @@ export function SidepanelApp() {
         </button>
       </header>
 
+      {/* Standalone Web Preview Info Banner */}
+      {(typeof chrome === 'undefined' || !chrome.tabs?.query) && (
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 text-[11px] text-zinc-500 space-y-1">
+          <div className="font-semibold text-zinc-700 dark:text-zinc-300">
+            Side Panel Preview Mode
+          </div>
+          <p>
+            Load <code className="font-mono">dist/</code> as an unpacked extension at{' '}
+            <code className="font-mono">chrome://extensions</code> to enable active-tab host
+            permissions and passive capture controls.
+          </p>
+        </div>
+      )}
+
       {/* Active Tab Host Permission & Connection Card */}
       {tabStatus && (
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 space-y-2.5">
