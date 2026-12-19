@@ -103,10 +103,10 @@ export function DemoApp() {
             </div>
             <div>
               <span className="text-sm font-bold tracking-tight">
-                DiffLoop Support Desk Simulator
+                DiffLoop Sandbox
               </span>
               <span className="ml-2 text-xs text-zinc-500 hidden sm:inline">
-                Interactive Zero-Instrumentation Demo
+                Mock helpdesk composer for testing diff capture &amp; PII redaction
               </span>
             </div>
           </div>
@@ -122,7 +122,7 @@ export function DemoApp() {
               href="./dashboard.html"
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold"
             >
-              Open QA Workbench
+              Open Workbench
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -139,17 +139,15 @@ export function DemoApp() {
             <div className="flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>
-                <strong>Captured locally!</strong> {Math.round(lastCaptured.changeRatio * 100)}%
-                diff saved to IndexedDB with{' '}
-                <strong>{lastCaptured.redactionReport.totalRedacted} PII items scrubbed</strong>{' '}
-                on-device.
+                <strong>Saved to IndexedDB:</strong> {Math.round(lastCaptured.changeRatio * 100)}%
+                diff captured ({lastCaptured.redactionReport.totalRedacted} PII tokens redacted).
               </span>
             </div>
             <a
               href="./dashboard.html"
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold"
             >
-              Review in QA Workbench
+              Inspect in Workbench
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -169,7 +167,7 @@ export function DemoApp() {
                 <Inbox className="w-3.5 h-3.5" />
                 Open Tickets ({DEMO_TICKETS.length})
               </span>
-              <span className="text-[11px] text-zinc-500">Fake PII included</span>
+              <span className="text-[11px] text-zinc-500">Synthetic PII fixtures</span>
             </div>
 
             <div className="divide-y divide-zinc-100 dark:divide-zinc-900">
@@ -213,7 +211,7 @@ export function DemoApp() {
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Local PII Redactor Armed
+                PII Redactor Active
               </span>
             </div>
 
@@ -254,13 +252,13 @@ export function DemoApp() {
               {aiDraftSnapshot && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
                   <Sparkles className="w-3.5 h-3.5" />
-                  AI Draft Snapshotted — edit below & hit Send
+                  AI draft snapshotted; edit below and click Send Reply
                 </span>
               )}
             </div>
 
             <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 px-3 py-2 text-[11px] text-zinc-500">
-              <strong>Demo Hint:</strong> {ticket.flawHint}
+              <strong>Fixture flaw:</strong> {ticket.flawHint}
             </div>
 
             {/* Reply Textarea */}
@@ -282,8 +280,8 @@ export function DemoApp() {
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-zinc-500">
-                Zero-Nag UX: Sending is never blocked or interrupted.
+              <span className="text-[11px] text-zinc-500 font-mono">
+                Writes to browser IndexedDB (diffloop_db)
               </span>
               <button
                 type="button"

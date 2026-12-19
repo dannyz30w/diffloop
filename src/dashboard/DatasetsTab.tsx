@@ -140,7 +140,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             {datasets.length === 0 && <option value="">No datasets yet</option>}
             {datasets.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name} ({d.version}) — {d.cases.length} cases
+                {d.name} ({d.version}) · {d.cases.length} cases
               </option>
             ))}
           </select>
@@ -307,7 +307,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   <DatabaseZap className="w-3.5 h-3.5" />
-                  Load 5 Sample Captures &amp; Dataset
+                  Load Sample Dataset (5 cases)
                 </button>
               )}
             </div>

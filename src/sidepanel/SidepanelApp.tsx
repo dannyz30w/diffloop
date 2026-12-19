@@ -218,7 +218,7 @@ export function SidepanelApp() {
         if (res?.ok) {
           setActionMsg(`Activated passive capture on ${tabStatus.hostname}.`);
         } else {
-          setActionMsg(res?.error || 'Permission granted — reload the tab to activate.');
+          setActionMsg(res?.error || 'Permission granted. Reload the tab to activate.');
         }
       }
 
@@ -367,7 +367,7 @@ export function SidepanelApp() {
 
         <div className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span>Structured PII Shield Active (Email, Phone, SSN, Card, Order)</span>
+          <span>PII Redaction Active (Email, Phone, SSN, Card, Order)</span>
         </div>
       </div>
 
@@ -402,7 +402,7 @@ export function SidepanelApp() {
         onClick={openWorkbench}
         className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-2.5 text-xs font-semibold cursor-pointer"
       >
-        Open Full QA Workbench
+        Open Workbench
         <ExternalLink className="w-3.5 h-3.5" />
       </button>
 

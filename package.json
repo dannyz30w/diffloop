@@ -2,7 +2,7 @@
   "name": "diffloop",
   "private": true,
   "version": "1.2.0",
-  "description": "Local-first AI Correction-to-Eval Workbench (Chrome Extension MV3 + QA Workbench)",
+  "description": "Chrome MV3 extension and local workbench for capturing LLM draft edits, redacting PII client-side, and running prompt regression tests",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",

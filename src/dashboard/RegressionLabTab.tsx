@@ -220,7 +220,7 @@ export function RegressionLabTab({
                 {datasets.length === 0 && <option value="">No datasets available</option>}
                 {datasets.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.name} ({d.version}) — {d.cases.length} cases
+                    {d.name} ({d.version}) · {d.cases.length} cases
                   </option>
                 ))}
               </select>
@@ -236,12 +236,12 @@ export function RegressionLabTab({
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
               >
                 <option value="offline_rubric">
-                  Offline Rubric Sanity Check &amp; Draft Tester ($0 / Zero Network)
+                  Offline Rubric Check (deterministic, no network)
                 </option>
-                <option value="ollama">Local Ollama Live Model ($0 / localhost:11434)</option>
-                <option value="openai">BYOK OpenAI Live Model</option>
-                <option value="anthropic">BYOK Anthropic Live Model</option>
-                <option value="gemini">BYOK Gemini Live Model</option>
+                <option value="ollama">Ollama Local (localhost:11434)</option>
+                <option value="openai">OpenAI API</option>
+                <option value="anthropic">Anthropic API</option>
+                <option value="gemini">Gemini API</option>
               </select>
             </div>
 
@@ -253,7 +253,7 @@ export function RegressionLabTab({
                   onChange={(e) => setUseLlmJudge(e.target.checked)}
                 />
                 <Scale className="w-3.5 h-3.5 text-emerald-500" />
-                <span>LLM-as-a-Judge (1–5)</span>
+                <span>LLM Judge (1-5)</span>
               </label>
             )}
           </div>
@@ -291,7 +291,8 @@ export function RegressionLabTab({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
               <span>
-                Running {mode} {mode !== 'offline_rubric' && useLlmJudge ? '+ LLM Judge ' : ''}—{' '}
+                Running {mode}
+                {mode !== 'offline_rubric' && useLlmJudge ? ' + judge' : ''}:{' '}
                 {progress.completedCases} / {progress.totalCases} cases completed
               </span>
               <span>
@@ -319,13 +320,12 @@ export function RegressionLabTab({
                 <Info className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-zinc-900 dark:text-zinc-100">
-                    Offline Rubric Sanity Check (No LLM Calls):
+                    Offline Rubric Check (deterministic):
                   </strong>{' '}
-                  Verifies that each case&apos;s deterministic rubric rejects the original bad AI
-                  draft and passes{' '}
+                  Verifies that each case&apos;s assertions reject the original AI draft and pass{' '}
                   {hasCustomOfflineDrafts
                     ? 'your pasted candidate responses below.'
-                    : 'the approved gold human reply. Switch to Local Ollama or BYOK above to test live system prompts against a model.'}
+                    : 'the approved human reference reply. Select Ollama or an API provider above to evaluate live prompts against a model.'}
                 </div>
               </div>
 
@@ -422,7 +422,7 @@ export function RegressionLabTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
               <History className="w-3.5 h-3.5" />
-              Saved Eval Run History ({evalRuns.length})
+              Run History ({evalRuns.length})
             </h3>
 
             {evalRuns.length >= 2 && (
@@ -538,7 +538,7 @@ export function RegressionLabTab({
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               <DatabaseZap className="w-4 h-4" />
-              Load 5 Sample Captures &amp; Dataset
+              Load Sample Dataset (5 cases)
             </button>
           )}
         </div>

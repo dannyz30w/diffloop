@@ -325,12 +325,12 @@ export function ReviewQueueTab({
             <div className="p-6 text-center space-y-3">
               <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 {captures.length === 0
-                  ? 'Your local workspace is empty'
+                  ? 'No captures in local storage'
                   : 'No captures match current filters'}
               </p>
               <p className="text-xs text-zinc-500">
                 {captures.length === 0
-                  ? 'Load 5 realistic support captures & an initial eval suite in 1 click, or test live in the Support Desk Simulator.'
+                  ? 'Load 5 sample tickets and an initial dataset, or test draft capture in the Sandbox.'
                   : 'Clear your search query or switch status/domain filters above.'}
               </p>
               <div className="flex flex-col gap-2 pt-1">
@@ -342,14 +342,14 @@ export function ReviewQueueTab({
                     className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                   >
                     <DatabaseZap className="w-3.5 h-3.5" />
-                    Load 5 Sample Captures &amp; Dataset
+                    Load Sample Dataset (5 cases)
                   </button>
                 )}
                 <a
                   href="./demo.html"
                   className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
                 >
-                  Open Demo Simulator
+                  Open Sandbox
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -413,7 +413,7 @@ export function ReviewQueueTab({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                 >
                   <DatabaseZap className="w-4 h-4" />
-                  Load 5 Sample Captures &amp; Dataset
+                  Load Sample Dataset (5 cases)
                 </button>
               </div>
             )}
@@ -452,12 +452,12 @@ export function ReviewQueueTab({
               </div>
             )}
 
-            {/* 1-Click Manual Name / Address Scrubbing Bar */}
+            {/* Manual Name / Address Redaction Bar */}
             <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 font-medium text-zinc-600 dark:text-zinc-400">
                   <Eraser className="w-3.5 h-3.5 text-emerald-500" />
-                  Manual PII Scrub:
+                  Manual Redaction:
                 </span>
                 {detectedNames.map((name) => (
                   <button
@@ -539,10 +539,10 @@ export function ReviewQueueTab({
               />
             </div>
 
-            {/* 1-Click Error Taxonomy Pills */}
+            {/* Error Classification Pills */}
             <div className="space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                1-Click Error Taxonomy
+                Error Classification
               </h3>
               <div className="flex flex-wrap gap-2">
                 {ERROR_TAG_META.map((tag) => {
@@ -604,7 +604,7 @@ export function ReviewQueueTab({
                 >
                   {datasets.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name} ({d.version}) — {d.cases.length} cases
+                      {d.name} ({d.version}) · {d.cases.length} cases
                     </option>
                   ))}
                   <option value="__new__">+ Create New Dataset</option>

@@ -198,10 +198,10 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           <div>
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-500" />
-              <h3 className="text-sm font-semibold">On-Device Structured PII Shield</h3>
+              <h3 className="text-sm font-semibold">Structured PII Redaction</h3>
             </div>
             <p className="text-[11px] text-zinc-500 mt-1">
-              Scrubs structured identifiers below before storage. Use Manual PII Scrub in Review
+              Redacts structured identifiers below before storage. Use Manual Redaction in Review
               Queue or Custom Terms below for personal names.
             </p>
           </div>
@@ -265,11 +265,11 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
-            <h3 className="text-sm font-semibold">Local BYOK Key Vault &amp; Ollama Config</h3>
+            <h3 className="text-sm font-semibold">Model Providers &amp; API Keys</h3>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
             <AlertCircle className="w-3.5 h-3.5" />
-            Stored strictly in browser IndexedDB — automatically stripped from JSON exports.
+            Stored in local IndexedDB only; excluded from JSON workspace exports.
           </span>
         </div>
 
@@ -277,7 +277,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* Ollama */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">Ollama Endpoint ($0)</label>
+              <label className="text-[11px] text-zinc-500">Ollama Endpoint</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -323,7 +323,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* OpenAI */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">OpenAI API Key (BYOK)</label>
+              <label className="text-[11px] text-zinc-500">OpenAI API Key</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -363,7 +363,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* Anthropic */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">Anthropic API Key (BYOK)</label>
+              <label className="text-[11px] text-zinc-500">Anthropic API Key</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -403,7 +403,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* Gemini */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">Gemini API Key (BYOK)</label>
+              <label className="text-[11px] text-zinc-500">Gemini API Key</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -449,7 +449,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Team / Backup JSON (Keys Stripped)
+              Export Workspace JSON (no keys)
             </button>
 
             <input
@@ -469,7 +469,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-2 text-xs font-semibold hover:bg-emerald-500/20 cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5" />
-              Merge Team Captures JSON
+              Merge Captures JSON
             </button>
 
             <input
@@ -499,7 +499,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Clear Local DB
+                Reset Database
               </button>
             ) : (
               <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
@@ -528,7 +528,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
             className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
-            Save All Settings
+            Save Settings
           </button>
         </div>
       </div>

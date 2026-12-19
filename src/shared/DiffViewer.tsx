@@ -42,7 +42,7 @@ export function DiffViewer({
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-zinc-500">
             {typeof changeRatio === 'number' && changeRatio > 0.65 && viewMode === 'split'
-              ? 'Heavy rewrite (>65%) — showing Side-by-Side view'
+              ? 'Large diff (>65%): split view'
               : viewMode === 'split'
                 ? 'Side-by-Side comparison'
                 : 'Inline word-level diff'}

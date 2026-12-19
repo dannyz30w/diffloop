@@ -6,7 +6,6 @@ import {
   Inbox,
   Moon,
   Settings,
-  ShieldCheck,
   Sun,
 } from 'lucide-react';
 import {
@@ -80,9 +79,8 @@ export function DashboardApp() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold tracking-tight whitespace-nowrap">DiffLoop</span>
-              <span className="hidden lg:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                100% Local-First
+              <span className="hidden lg:inline-flex items-center rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-zinc-500">
+                v1.2 · IndexedDB
               </span>
             </div>
           </div>
@@ -94,7 +92,7 @@ export function DashboardApp() {
                 { id: 'review', label: `Review Queue (${pendingCount})`, icon: Inbox },
                 { id: 'datasets', label: 'Datasets & Exports', icon: Database },
                 { id: 'regression', label: 'Regression Lab', icon: FlaskConical },
-                { id: 'settings', label: 'Settings & Privacy', icon: Settings },
+                { id: 'settings', label: 'Settings', icon: Settings },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -122,7 +120,7 @@ export function DashboardApp() {
               href="./demo.html"
               className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-900"
             >
-              Demo Desk
+              Sandbox
               <ExternalLink className="w-3 h-3" />
             </a>
             <button
