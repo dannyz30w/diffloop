@@ -45,11 +45,11 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 shadow-2xl space-y-5"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 shadow-2xl space-y-3.5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-start justify-between gap-4 pb-2.5 border-b border-zinc-200 dark:border-zinc-800">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500">
               <BookOpen className="w-3.5 h-3.5" />
@@ -75,12 +75,12 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
         </div>
 
         {/* Two Ways to Capture Edits */}
-        <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+        <div className="space-y-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             First: Where do captured edits come from?
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3.5 space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100">
                 Try it right now (no install)
               </div>
@@ -99,7 +99,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
               </a>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3.5 space-y-2">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                 <Chrome className="w-3.5 h-3.5 text-zinc-500" />
                 Use on Gmail, Zendesk &amp; ChatGPT
@@ -115,11 +115,11 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
         </div>
 
         {/* Step-by-Step Workbench Workflow */}
-        <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+        <div className="space-y-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             Then: Follow the 3 tabs in order
           </h3>
-          <ol className="space-y-2 text-xs">
+          <ol className="space-y-1.5 text-xs">
             {[
               {
                 num: '1',
@@ -145,7 +145,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
             ].map((item) => (
               <li
                 key={item.num}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3.5 flex items-start justify-between gap-3"
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-3">
                   <span className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
@@ -172,7 +172,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
         </div>
 
         {/* Footer */}
-        <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span>Private by default: everything is stored locally in your browser.</span>
