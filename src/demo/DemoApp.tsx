@@ -3,11 +3,11 @@ import {
   ArrowRight,
   Bot,
   CheckCircle2,
+  Clock,
   Inbox,
   Moon,
   Send,
   ShieldCheck,
-  Sparkles,
   Sun,
   Wand2,
 } from 'lucide-react';
@@ -112,40 +112,45 @@ export function DemoApp() {
       className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100"
     >
       <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <a
+              href="./index.html"
+              className="w-7 h-7 shrink-0 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold hover:opacity-85 transition"
+              title="Back to DiffLoop overview"
+            >
               ΔL
-            </div>
-            <div>
-              <span className="text-sm font-bold tracking-tight">
+            </a>
+            <div className="min-w-0 truncate">
+              <span className="text-sm font-bold tracking-tight whitespace-nowrap">
                 DiffLoop Sandbox
               </span>
-              <span className="ml-2 text-xs text-zinc-500 hidden sm:inline">
-                Mock helpdesk composer for testing diff capture &amp; PII redaction
+              <span className="ml-2 text-xs text-zinc-500 hidden md:inline">
+                Mock helpdesk composer
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <a
               href="./index.html"
-              className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              className="hidden sm:inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-900"
             >
               Overview
             </a>
             <a
               href="./dashboard.html"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold whitespace-nowrap hover:opacity-90 transition"
             >
               Open Workbench
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </a>
             <button
               type="button"
               onClick={() => void toggleTheme()}
-              className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer shrink-0"
               title="Toggle light/dark theme"
+              aria-label="Toggle light/dark theme"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -282,7 +287,7 @@ export function DemoApp() {
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Clock className="w-3.5 h-3.5" />
                     Draft snapshotted: edit below, then click Send Reply
                   </span>
                 ))}
@@ -319,7 +324,7 @@ export function DemoApp() {
                 data-diffloop-send="true"
                 disabled={!replyText.trim()}
                 onClick={() => void handleSendReply()}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
               >
                 <Send className="w-3.5 h-3.5" />
                 Send Reply

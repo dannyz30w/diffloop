@@ -349,7 +349,7 @@ export function SidepanelApp() {
               <button
                 type="button"
                 onClick={() => void handleGrantAndActivate()}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3 py-2 text-xs font-semibold cursor-pointer"
               >
                 <LockOpen className="w-3.5 h-3.5" />
                 {!tabStatus.hasPermission
@@ -398,7 +398,7 @@ export function SidepanelApp() {
         <button
           type="button"
           onClick={() => void sendToActiveTab('DIFFLOOP_TRIGGER_CAPTURE')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 px-3 py-2 text-xs font-semibold cursor-pointer"
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
           Capture Now

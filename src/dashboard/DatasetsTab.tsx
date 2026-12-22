@@ -364,7 +364,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                   type="button"
                   disabled={seeding}
                   onClick={() => void handleSeedSample()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   <DatabaseZap className="w-3.5 h-3.5" />
                   Load Sample Dataset (5 cases)
@@ -459,6 +459,17 @@ function CaseRubricCard({
     setMaxWords(evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '');
   }, [evalCase]);
 
+  const regexError = useMemo(() => {
+    const trimmed = regexMustMatch.trim();
+    if (!trimmed) return null;
+    try {
+      new RegExp(trimmed, 'i');
+      return null;
+    } catch {
+      return 'Invalid regular expression';
+    }
+  }, [regexMustMatch]);
+
   const splitCommaList = (raw: string): string[] =>
     raw
       .split(',')
@@ -483,15 +494,20 @@ function CaseRubricCard({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() =>
+            disabled={Boolean(regexError)}
+            onClick={() => {
+              const parsedMaxWords = Number(maxWords.trim());
               onSave({
                 mustContain: splitCommaList(mustContain),
                 mustNotContain: splitCommaList(mustNotContain),
                 regexMustMatch: regexMustMatch.trim() || undefined,
-                maxWords: maxWords.trim() ? Number(maxWords) : undefined,
-              })
-            }
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                maxWords:
+                  maxWords.trim() && Number.isFinite(parsedMaxWords) && parsedMaxWords > 0
+                    ? Math.floor(parsedMaxWords)
+                    : undefined,
+              });
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
           >
             <Save className="w-3 h-3" />
             {justSaved ? 'Saved' : 'Save Rubric'}
@@ -561,8 +577,15 @@ function CaseRubricCard({
             value={regexMustMatch}
             onChange={(e) => setRegexMustMatch(e.target.value)}
             placeholder="e.g. 3-5 business days"
-            className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
+            className={`w-full rounded-md border bg-transparent px-2.5 py-1.5 text-xs font-mono ${
+              regexError
+                ? 'border-rose-500 text-rose-600 dark:text-rose-400'
+                : 'border-zinc-200 dark:border-zinc-800'
+            }`}
           />
+          {regexError && (
+            <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">{regexError}</p>
+          )}
         </div>
         <div>
           <label className="block text-[11px] text-zinc-500 mb-1">maxWords (optional)</label>

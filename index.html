@@ -10,13 +10,14 @@
         color-scheme: dark;
         --bg: #09090b;
         --surface: #111114;
-        --surface-alt: #16161a;
+        --surface-alt: #18181b;
         --border: #27272a;
+        --border-subtle: #1f1f23;
         --text: #f4f4f5;
         --muted: #a1a1aa;
         --dim: #71717a;
-        --emerald: #10b981;
-        --rose: #f43f5e;
+        --emerald: #34d399;
+        --rose: #fb7185;
         --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       }
       * {
@@ -33,6 +34,10 @@
       a {
         color: inherit;
         text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 2px solid #71717a;
+        outline-offset: 2px;
       }
       .container {
         max-width: 980px;
@@ -94,16 +99,16 @@
         border-bottom: 1px solid var(--border);
       }
       h1 {
-        font-size: clamp(26px, 3.6vw, 34px);
-        line-height: 1.2;
-        letter-spacing: -0.02em;
+        font-size: clamp(26px, 3.6vw, 35px);
+        line-height: 1.18;
+        letter-spacing: -0.025em;
         margin: 0 0 14px;
-        max-width: 760px;
+        max-width: 740px;
       }
       .lead {
         color: var(--muted);
-        font-size: 16px;
-        max-width: 720px;
+        font-size: 15.5px;
+        max-width: 700px;
         margin: 0 0 24px;
       }
       .actions {
@@ -143,12 +148,40 @@
         border-bottom: 1px solid var(--border);
       }
       h2 {
-        font-size: 14px;
+        font-size: 12.5px;
         font-family: var(--mono);
         text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--muted);
+        letter-spacing: 0.06em;
+        color: var(--dim);
         margin: 0 0 16px;
+      }
+      .flow-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      .flow-step {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 14px 16px;
+      }
+      .flow-step-label {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dim);
+        margin-bottom: 4px;
+      }
+      .flow-step strong {
+        display: block;
+        font-size: 13.5px;
+        margin-bottom: 4px;
+      }
+      .flow-step p {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--muted);
       }
       .split-2 {
         display: grid;
@@ -165,12 +198,16 @@
         font-family: var(--mono);
         font-size: 12px;
         color: var(--muted);
-        margin-bottom: 10px;
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
       }
       .mono-block {
         font-family: var(--mono);
         font-size: 12.5px;
-        line-height: 1.6;
+        line-height: 1.65;
         color: #d4d4d8;
         margin: 0;
         white-space: pre-wrap;
@@ -188,9 +225,47 @@
         padding: 1px 4px;
         border-radius: 3px;
       }
+      .rule-row {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .rule-row:last-child {
+        margin-bottom: 0;
+      }
+      .rule-label {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        padding: 3px 8px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: #d4d4d8;
+      }
+      .chip-pass {
+        border-color: rgba(16, 185, 129, 0.35);
+        background: rgba(16, 185, 129, 0.12);
+        color: #6ee7b7;
+      }
+      .chip-fail {
+        border-color: rgba(244, 63, 94, 0.35);
+        background: rgba(244, 63, 94, 0.12);
+        color: #fda4af;
+      }
       .arch-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
         gap: 14px;
       }
       .arch-item {
@@ -216,8 +291,11 @@
         padding: 16px 18px;
         font-family: var(--mono);
         font-size: 12.5px;
+        line-height: 1.6;
         color: #e4e4e7;
         overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
         margin: 0;
       }
       code {
@@ -260,26 +338,47 @@
 
     <main class="container">
       <div class="intro">
-        <h1>Capture human edits to LLM drafts and turn them into local regression tests.</h1>
+        <h1>Capture human edits to AI drafts and turn them into local regression tests.</h1>
         <p class="lead">
-          DiffLoop is a Chrome Manifest V3 extension and client-side evaluation workbench. It
-          snapshots AI-generated drafts inserted into web composers, diffs them against the final
-          sent reply, scrubs structured PII in the browser, and grades prompt revisions against
-          compiled test datasets.
+          DiffLoop is a Chrome Manifest V3 extension and browser workbench. When someone fixes an
+          AI-generated reply in Gmail, Zendesk, Intercom, or ChatGPT, DiffLoop saves the word-level
+          diff locally, strips structured PII before storage, and lets you export datasets or test
+          prompt revisions offline and against live models.
         </p>
         <div class="actions">
-          <a class="btn btn-primary" href="./demo.html">Open Helpdesk Sandbox</a>
-          <a class="btn btn-secondary" href="./dashboard.html">Open Evaluation Workbench</a>
+          <a class="btn btn-primary" href="./demo.html">Try Helpdesk Sandbox</a>
+          <a class="btn btn-secondary" href="./dashboard.html">Open Workbench</a>
           <a class="btn btn-secondary" href="https://github.com/dannyz30w/diffloop">Source on GitHub</a>
         </div>
       </div>
 
       <section>
-        <h2>Data Pipeline Example</h2>
+        <h2>How It Works</h2>
+        <div class="flow-strip">
+          <div class="flow-step">
+            <div class="flow-step-label">Step 1</div>
+            <strong>Edit &amp; send as usual</strong>
+            <p>Bulk AI drafts inserted into supported composers are snapshotted and diffed on send.</p>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-label">Step 2</div>
+            <strong>Review redacted diffs</strong>
+            <p>Emails, phones, cards, SSNs, and order IDs are masked in the browser before saving.</p>
+          </div>
+          <div class="flow-step">
+            <div class="flow-step-label">Step 3</div>
+            <strong>Verify prompt changes</strong>
+            <p>Compile cases into deterministic checks, Promptfoo YAML, JSONL, or live model evals.</p>
+          </div>
+        </div>
+
         <div class="split-2">
           <div class="panel">
-            <div class="panel-title">1. Word-level diff &amp; client-side redaction</div>
-            <div class="mono-block">Context: Refund request on [ORDER_1] from [EMAIL_1] (22 days post-delivery)
+            <div class="panel-title">
+              <span>Captured diff (client-side redacted)</span>
+              <span style="color: var(--emerald)">74% diff</span>
+            </div>
+            <div class="mono-block">Context: Refund request on [ORDER_1] from [EMAIL_1] (22 days)
 
 Hi [NAME_1], thanks for reaching out about [ORDER_1].
 <span class="del">Unfortunately, all sales are final after 14 days.</span>
@@ -287,15 +386,35 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
           </div>
 
           <div class="panel">
-            <div class="panel-title">2. Extracted rubric &amp; export targets</div>
-            <pre class="mono-block">{
-  "tags": ["wrong_policy"],
-  "rubric": {
-    "mustContain": ["30-day", "3-5 business days", "full refund"],
-    "mustNotContain": ["14 days", "all sales are final"]
-  },
-  "exports": ["chat.jsonl", "dpo.jsonl", "promptfoo.yaml", "safe.csv"]
-}</pre>
+            <div class="panel-title">
+              <span>Derived test rubric &amp; exports</span>
+              <span>tag: wrong_policy</span>
+            </div>
+            <div class="rule-row">
+              <div class="rule-label">mustContain</div>
+              <div class="chip-row">
+                <span class="chip chip-pass">30-day</span>
+                <span class="chip chip-pass">3-5 business days</span>
+                <span class="chip chip-pass">full refund</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <div class="rule-label">mustNotContain</div>
+              <div class="chip-row">
+                <span class="chip chip-fail">14 days</span>
+                <span class="chip chip-fail">all sales are final</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <div class="rule-label">export formats</div>
+              <div class="chip-row">
+                <span class="chip">Chat JSONL</span>
+                <span class="chip">DPO Pairs</span>
+                <span class="chip">Promptfoo YAML</span>
+                <span class="chip">Safe CSV</span>
+                <span class="chip">SOP Markdown</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -342,9 +461,10 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
 cd diffloop
 npm install
 npm test          # runs 9 Vitest unit + fake-indexeddb suites
-npm run build     # two-pass Vite build: HTML views + IIFE MV3 scripts in dist/
+npm run build     # builds HTML views + IIFE MV3 scripts into dist/
 
-# In Chrome: open chrome://extensions -> enable Developer mode -> Load unpacked -> select dist/</pre>
+# Load in Chrome:
+# chrome://extensions -> Developer mode -> Load unpacked -> select dist/</pre>
       </section>
     </main>
 

@@ -216,7 +216,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               Allowlisted Hostnames (one per line)
             </label>
             <textarea
-              rows={6}
+              rows={7}
               value={domainsText}
               onChange={(e) => setDomainsText(e.target.value)}
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono"
@@ -498,7 +498,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
             <button
               type="button"
               onClick={() => mergeInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3 py-2 text-xs font-semibold hover:bg-emerald-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 px-3 py-2 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5" />
               Merge Captures JSON
@@ -563,11 +563,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
             <button
               type="button"
               onClick={() => void handleSave()}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer transition ${
-                isDirty
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                  : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer transition"
             >
               <Save className="w-3.5 h-3.5" />
               Save Settings

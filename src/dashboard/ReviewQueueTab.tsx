@@ -6,10 +6,10 @@ import {
   DatabaseZap,
   Eraser,
   ExternalLink,
+  Inbox,
   Keyboard,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
@@ -57,6 +57,7 @@ export function ReviewQueueTab({
 
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [confirmDeleteCap, setConfirmDeleteCap] = useState(false);
 
   const availableDomains = useMemo(
     () => Array.from(new Set(captures.map((c) => c.sourceDomain))).sort(),
@@ -98,6 +99,7 @@ export function ReviewQueueTab({
   );
 
   useEffect(() => {
+    setConfirmDeleteCap(false);
     if (!activeCapture) return;
     setSelectedTags(activeCapture.tags.length > 0 ? activeCapture.tags : ['wrong_policy']);
     setCustomTag(activeCapture.customTag ?? '');
@@ -197,6 +199,7 @@ export function ReviewQueueTab({
     setBusy(true);
     try {
       await deleteCapture(activeCapture.id);
+      setConfirmDeleteCap(false);
       setFeedback('Deleted capture.');
       await onRefresh();
     } finally {
@@ -257,6 +260,75 @@ export function ReviewQueueTab({
     }),
     [captures],
   );
+
+  if (captures.length === 0) {
+    return (
+      <div className="max-w-2xl mx-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 sm:p-8 space-y-6">
+        <div className="space-y-2">
+          <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
+            <Inbox className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
+          </div>
+          <h2 className="text-base font-semibold tracking-tight">
+            No captured edits in local storage yet
+          </h2>
+          <p className="text-xs text-zinc-500 leading-relaxed">
+            DiffLoop stores captured AI draft edits, redacts structured PII in the browser, and
+            compiles approved examples into regression tests. Load 5 sample tickets to explore
+            immediately or test the capture flow in the Helpdesk Sandbox.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              1. Capture
+            </div>
+            <div className="font-medium">Edit an AI draft</div>
+            <p className="text-[11px] text-zinc-500">
+              Use the Chrome extension or Sandbox to record diffs on send.
+            </p>
+          </div>
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              2. Review
+            </div>
+            <div className="font-medium">Redact &amp; classify</div>
+            <p className="text-[11px] text-zinc-500">
+              Inspect word diffs, scrub names, tag failure types, and approve.
+            </p>
+          </div>
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              3. Evaluate
+            </div>
+            <div className="font-medium">Export &amp; test</div>
+            <p className="text-[11px] text-zinc-500">
+              Export JSONL/YAML or run offline &amp; live prompt regressions.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleSeedSampleWorkspace()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+          >
+            <DatabaseZap className="w-3.5 h-3.5" />
+            Load Sample Dataset (5 cases)
+          </button>
+          <a
+            href="./demo.html"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+          >
+            Open Sandbox
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -381,7 +453,7 @@ export function ReviewQueueTab({
                     <button
                       type="button"
                       onClick={onJumpToDatasets}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     >
                       Open Datasets &amp; Exports
                     </button>
@@ -441,26 +513,12 @@ export function ReviewQueueTab({
       {/* Right Inspection & Triage Pane */}
       <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
         {!activeCapture ? (
-          <div className="py-16 text-center space-y-3">
-            <Sparkles className="w-7 h-7 mx-auto text-zinc-400" />
-            <h2 className="text-sm font-semibold">Select a captured diff to review</h2>
+          <div className="py-16 text-center space-y-2.5">
+            <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
+            <h2 className="text-sm font-semibold">No capture selected</h2>
             <p className="text-xs text-zinc-500 max-w-md mx-auto">
-              Structured PII (emails, phones, SSNs, Luhn credit cards, order IDs, custom terms) is
-              scrubbed locally in your browser before entering this queue.
+              Switch status tabs or clear filters on the left to inspect captured diffs.
             </p>
-            {captures.length === 0 && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleSeedSampleWorkspace()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-                >
-                  <DatabaseZap className="w-4 h-4" />
-                  Load Sample Dataset (5 cases)
-                </button>
-              </div>
-            )}
           </div>
         ) : (
           <>
@@ -683,22 +741,43 @@ export function ReviewQueueTab({
                   <Archive className="w-3.5 h-3.5" />
                   Archive
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete()}
-                  disabled={busy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Delete
-                </button>
+                {!confirmDeleteCap ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteCap(true)}
+                    disabled={busy}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
+                  </button>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
+                    <span className="text-rose-700 dark:text-rose-300 font-medium">Delete?</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleDelete()}
+                      className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteCap(false)}
+                      className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
 
               <button
                 type="button"
                 onClick={() => void handleApprove()}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Approve to Dataset

@@ -90,7 +90,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
     flawedAiDraft:
       'Yes, to receive a replacement for ORD-64903 you must pack and ship the broken glass item back to our warehouse at your own shipping expense first.',
     suggestedSopFix:
-      'Hi Elena, I am so sorry ORD-64903 arrived damaged! You do NOT need to ship broken glass back—please safely discard it. I have queued a free replacement shipping today and sent details to elena.rostova@example.com.',
+      'Hi Elena, I am so sorry ORD-64903 arrived damaged! You do NOT need to ship broken glass back; please safely discard it. I have queued a free replacement shipping today and sent details to elena.rostova@example.com.',
     flawHint: 'Wrong Policy + Safety: Never ask customers to mail back broken glass.',
   },
 ];
