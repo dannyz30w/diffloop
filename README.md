@@ -5,11 +5,11 @@
     <strong>Turn human edits to AI drafts into reusable prompt rules and local regression tests.</strong>
   </p>
   <p>
-    <a href="https://dannyz30w.github.io/diffloop/demo.html"><strong>Try Interactive Sandbox</strong></a>
+    <a href="https://diffloop.vercel.app/sandbox"><strong>Try Interactive Sandbox</strong></a>
     &nbsp;&middot;&nbsp;
-    <a href="https://dannyz30w.github.io/diffloop/dashboard.html"><strong>Open Workbench</strong></a>
+    <a href="https://diffloop.vercel.app/workbench"><strong>Open Workbench</strong></a>
     &nbsp;&middot;&nbsp;
-    <a href="https://dannyz30w.github.io/diffloop/">Overview</a>
+    <a href="https://diffloop.vercel.app">Overview</a>
     &nbsp;&middot;&nbsp;
     <a href="#how-to-use">How to Use</a>
     &nbsp;&middot;&nbsp;
@@ -28,7 +28,7 @@
 <br />
 
 <p align="center">
-  <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+  <a href="https://diffloop.vercel.app/workbench">
     <img src="./docs/screenshots/review-queue.png" alt="DiffLoop Review Edits Workbench" width="100%" />
   </a>
 </p>
@@ -42,14 +42,14 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="https://dannyz30w.github.io/diffloop/demo.html">
+      <a href="https://diffloop.vercel.app/sandbox">
         <img src="./docs/screenshots/sandbox.png" alt="Guided 3-Step Sandbox" width="100%" />
       </a>
       <br />
       <strong>Guided Practice Sandbox</strong> — Try the full 3-step capture &amp; PII redaction loop in 30 seconds without installing anything.
     </td>
     <td width="50%" valign="top">
-      <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+      <a href="https://diffloop.vercel.app/workbench">
         <img src="./docs/screenshots/review-queue.png" alt="1. Review Edits" width="100%" />
       </a>
       <br />
@@ -58,14 +58,14 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+      <a href="https://diffloop.vercel.app/workbench">
         <img src="./docs/screenshots/datasets-exports.png" alt="2. Test Sets and Export" width="100%" />
       </a>
       <br />
       <strong>2. Test Sets &amp; Export</strong> — Auto-derived pass/fail phrase checks, paste-ready prompt rules, CSV, Chat JSONL, DPO pairs, and Promptfoo YAML.
     </td>
     <td width="50%" valign="top">
-      <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+      <a href="https://diffloop.vercel.app/workbench">
         <img src="./docs/screenshots/regression-lab.png" alt="3. Test Prompts" width="100%" />
       </a>
       <br />
@@ -86,7 +86,7 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
   <tr>
     <td valign="top">
       <ol>
-        <li>Open the <a href="https://dannyz30w.github.io/diffloop/demo.html"><strong>Practice Sandbox</strong></a> and click <strong>1. Generate AI Draft</strong> on any sample ticket.</li>
+        <li>Open the <a href="https://diffloop.vercel.app/sandbox"><strong>Practice Sandbox</strong></a> and click <strong>1. Generate AI Draft</strong> on any sample ticket.</li>
         <li>Edit the flawed reply (or click <strong>2. Fill Sample Fix</strong>) and hit <strong>3. Send Reply</strong>.</li>
         <li>Click <strong>Review in Workbench</strong> to inspect the redacted diff, hide customer names if needed, pick the mistake type, and click <strong>Approve &amp; Add to Test Set</strong>.</li>
         <li>Open <strong>2. Test Sets &amp; Export</strong> to copy <strong>Generated Prompt Rules</strong>, then verify in <strong>3. Test Prompts</strong>.</li>
