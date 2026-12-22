@@ -17,6 +17,7 @@ import {
   listDatasets,
   listEvalRuns,
   manualScrubCaptureTerm,
+  mergeIncomingCaptures,
   removeCaseFromDataset,
   saveCapture,
   saveDataset,
@@ -241,5 +242,47 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
 
     const updatedDs = await removeCaseFromDataset(datasets[0].id, datasets[0].cases[0].id);
     expect(updatedDs.cases).toHaveLength(2);
+  });
+
+  it('strips Team Sync secrets from exports and merges incoming team captures idempotently', async () => {
+    await saveSettings({
+      teamSync: {
+        ...createDefaultSettings().teamSync,
+        mode: 'github',
+        repLabel: 'Maya (DTC Pod)',
+        webhookSecret: 'super-secret-hook',
+        githubRepo: 'acme/diffloop-inbox',
+        githubToken: 'github_pat_secret_123',
+      },
+    });
+
+    const exported = await exportWorkspaceJson({ includeByokKeys: false });
+    expect(exported).not.toContain('super-secret-hook');
+    expect(exported).not.toContain('github_pat_secret_123');
+
+    // Replace restore with stripped backup preserves local Team Sync credentials
+    await importWorkspaceJson(exported, { mode: 'replace' });
+    const restored = await getSettings();
+    expect(restored.teamSync.webhookSecret).toBe('super-secret-hook');
+    expect(restored.teamSync.githubToken).toBe('github_pat_secret_123');
+
+    const c1 = buildCapturedDiff({
+      customerContext: 'Order ORD-44551 question',
+      aiDraft: 'No refunds after 14 days.',
+      humanFinal: 'Happy to process a 30-day full refund for ORD-44551.',
+      sourceDomain: 'brand.gorgias.com',
+      sourceUrl: 'https://brand.gorgias.com/tickets/1',
+      settings: restored,
+      capturedBy: 'Maya (DTC Pod)',
+      captureSource: 'pasted_draft',
+    })!;
+
+    const firstMerge = await mergeIncomingCaptures([c1]);
+    expect(firstMerge.added).toBe(1);
+    expect(firstMerge.total).toBe(1);
+
+    const dupMerge = await mergeIncomingCaptures([c1]);
+    expect(dupMerge.added).toBe(0);
+    expect(dupMerge.total).toBe(1);
   });
 });

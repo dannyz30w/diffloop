@@ -11,7 +11,7 @@
     <meta property="og:title" content="DiffLoop | Turn AI Draft Fixes Into Prompt Rules &amp; Tests" />
     <meta
       property="og:description"
-      content="Capture word-level diffs when you edit AI drafts in Gmail, Zendesk, Gorgias, Intercom, or ChatGPT, hide PII locally, and run regression checks in your browser."
+      content="Capture word-level diffs across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, hide PII locally, sync teams for free, and run prompt regression checks."
     />
     <meta property="og:image" content="https://diffloop.vercel.app/og-preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -361,7 +361,7 @@
         <div class="brand">
           <span class="logo">ΔL</span>
           <span>DiffLoop</span>
-          <span class="version">v1.2.0</span>
+          <span class="version">v1.3.0</span>
         </div>
         <nav class="nav-links">
           <a href="#how-to-use">How to Use</a>
@@ -386,9 +386,10 @@
       <div class="intro">
         <h1>Turn AI draft fixes into reusable prompt rules and tests.</h1>
         <p class="lead">
-          When you fix a flawed AI reply in Gmail, Zendesk, Gorgias, Intercom, or ChatGPT, DiffLoop saves
-          what you changed privately in your browser, hides personal details before storage, and
-          turns your edits into prompt guidelines and regression checks.
+          One local QA inbox across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT,
+          and Claude. DiffLoop catches edits to both native and pasted AI drafts, masks personal
+          info before saving, syncs teams for free via Google Sheets or private GitHub repos, and
+          runs before-vs-after prompt checks.
         </p>
         <div class="actions">
           <a class="btn btn-primary" href="./demo.html">Try Interactive Sandbox</a>
@@ -499,20 +500,20 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
 
           <div class="panel">
             <div class="panel-title">
-              <span>Option B · Use daily on Gmail, Zendesk, Gorgias &amp; ChatGPT</span>
+              <span>Option B · Use daily across every helpdesk &amp; AI tool</span>
             </div>
             <ol style="margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 8px;">
               <li>
                 Download the ready-to-load <a href="https://github.com/dannyz30w/diffloop/releases/latest" target="_blank" rel="noreferrer" style="color: var(--text); text-decoration: underline;">Chrome extension .zip</a> (or build <code>dist/</code> below), unzip it, and load it at <code>chrome://extensions</code> (enable <strong style="color: var(--text);">Developer mode</strong> -> <strong style="color: var(--text);">Load unpacked</strong>).
               </li>
               <li>
-                Open Gmail, Zendesk, Gorgias, Intercom, ChatGPT, or Claude, click the <strong style="color: var(--text);">DiffLoop</strong> toolbar icon, and click <strong style="color: var(--text);">Enable DiffLoop on this site</strong> once.
+                Open Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, or Claude, click the <strong style="color: var(--text);">DiffLoop</strong> toolbar icon, and click <strong style="color: var(--text);">Enable DiffLoop on this site</strong> once.
               </li>
               <li>
-                Work normally: whenever an AI draft is inserted or pasted and you edit it before hitting Send, DiffLoop silently masks emails, phones, cards, and order IDs and saves the diff locally.
+                Work normally: whenever a native AI draft or a reply pasted from ChatGPT/Claude is edited before Send, DiffLoop silently masks emails, phones, cards, and order IDs and saves the diff locally.
               </li>
               <li>
-                Review your edits in the Workbench, copy the generated rules into your AI system prompt, and re-test whenever you change prompts.
+                Working with a team? Open <strong style="color: var(--text);">Settings -&gt; Team Sync</strong> to connect a free private Google Sheet or GitHub repo so every rep&apos;s redacted edits flow into one QA inbox.
               </li>
             </ol>
           </div>
@@ -520,36 +521,34 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
       </section>
 
       <section>
-        <h2>Runtime Architecture</h2>
+        <h2>Why Teams Use DiffLoop Alongside Helpdesk AI</h2>
         <div class="arch-grid">
           <div class="arch-item">
-            <h3>DOM Adapters &amp; Heuristics</h3>
+            <h3>One Inbox Across Every Desk</h3>
             <p>
-              Self-contained IIFE content script with selectors for Gmail, Zendesk, Gorgias, Intercom,
-              ChatGPT, and Claude. Detects bulk draft insertions without intercepting normal typing.
+              Native adapters for Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and
+              Claude. Agencies review every client helpdesk in one queue instead of jumping across silos.
             </p>
           </div>
           <div class="arch-item">
-            <h3>Extension-Origin Storage</h3>
+            <h3>Catches Pasted Shadow AI Drafts</h3>
             <p>
-              Captures cross <code>chrome.runtime.sendMessage</code> with a
-              <code>chrome.storage.local</code> fallback queue so records land in extension
-              IndexedDB rather than the host site&apos;s origin.
+              Helpdesk QA cannot see drafts copied out of ChatGPT or Claude. DiffLoop detects
+              pasted AI drafts in any composer and tracks the human fix before Send.
             </p>
           </div>
           <div class="arch-item">
-            <h3>Idempotent PII Scrubbing</h3>
+            <h3>Free BYO Team Sync</h3>
             <p>
-              Regex + Luhn checksum validation replaces emails, phone numbers, SSNs, payment cards,
-              and ticket IDs with numbered tokens before persistence.
+              Auto-push already-redacted diffs to your own Google Sheet (copy-paste Apps Script),
+              webhook, or private GitHub repo, then pull all reps into one QA inbox with zero cloud vendor.
             </p>
           </div>
           <div class="arch-item">
-            <h3>Hybrid Evaluation Runner</h3>
+            <h3>Pre-Deploy Prompt Unit Tests</h3>
             <p>
-              Runs deterministic policy checks offline or queries local Ollama
-              (<code>localhost:11434</code>) and OpenAI, Anthropic, or Gemini endpoints with
-              optional 1-5 LLM-judge scoring.
+              Export Promptfoo YAML, DPO pairs, JSONL, or SOP guardrails and verify prompt changes
+              offline or against local Ollama, OpenAI, Anthropic, and Gemini before going live.
             </p>
           </div>
         </div>
@@ -560,7 +559,7 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
         <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # runs 9 Vitest unit + fake-indexeddb suites
+npm test          # runs 10 Vitest unit, UI, and fake-indexeddb suites
 npm run build     # builds HTML views + IIFE MV3 scripts into dist/
 
 # Load in Chrome:

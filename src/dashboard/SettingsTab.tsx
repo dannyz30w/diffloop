@@ -2,15 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  Check,
+  Code2,
+  Copy,
   Download,
   GitMerge,
   Globe,
   HardDrive,
   KeyRound,
+  RefreshCw,
   Save,
   Shield,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import {
   testProviderConnection,
@@ -22,10 +27,18 @@ import {
   clearAllWorkspaceData,
   exportWorkspaceJson,
   importWorkspaceJson,
+  listCaptures,
+  mergeIncomingCaptures,
   saveSettings,
 } from '../core/storage';
-import type { PiiToggles, WorkspaceSettings } from '../core/types';
-import { downloadTextFile } from '../shared/uiUtils';
+import {
+  GOOGLE_APPS_SCRIPT_TEMPLATE,
+  isTeamSyncConfigured,
+  pullCapturesFromTeam,
+  testTeamSyncConnection,
+} from '../core/teamSync';
+import type { PiiToggles, TeamSyncConfig, TeamSyncMode, WorkspaceSettings } from '../core/types';
+import { copyTextToClipboard, downloadTextFile } from '../shared/uiUtils';
 
 interface SettingsTabProps {
   settings: WorkspaceSettings;
@@ -41,6 +54,14 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
   );
   const [piiToggles, setPiiToggles] = useState<PiiToggles>(settings.piiToggles);
   const [byok, setByok] = useState(settings.byokKeys);
+  const [teamSync, setTeamSync] = useState<TeamSyncConfig>(settings.teamSync);
+  const [showAppsScript, setShowAppsScript] = useState(false);
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [teamSyncBusy, setTeamSyncBusy] = useState(false);
+  const [teamSyncFeedback, setTeamSyncFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [piiSample, setPiiSample] = useState(
     'Hi sarah.chen@example.com, refund for ORD-88421 (phone 555-019-2834) is ready.',
   );
@@ -63,6 +84,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     setCustomTermsText(settings.customRedactionTerms.join(', '));
     setPiiToggles(settings.piiToggles);
     setByok(settings.byokKeys);
+    setTeamSync(settings.teamSync);
   }, [settings]);
 
   const isDirty =
@@ -71,7 +93,8 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     domainsText !== settings.allowlistedDomains.join('\n') ||
     customTermsText !== settings.customRedactionTerms.join(', ') ||
     JSON.stringify(piiToggles) !== JSON.stringify(settings.piiToggles) ||
-    JSON.stringify(byok) !== JSON.stringify(settings.byokKeys);
+    JSON.stringify(byok) !== JSON.stringify(settings.byokKeys) ||
+    JSON.stringify(teamSync) !== JSON.stringify(settings.teamSync);
 
   const previewResult = redactPii(
     piiSample,
@@ -90,6 +113,51 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       setPingResults((prev) => ({ ...prev, [provider]: res }));
     } finally {
       setTestingProvider(null);
+    }
+  }
+
+  async function handleTestTeamSync(): Promise<void> {
+    if (teamSyncBusy) return;
+    setTeamSyncBusy(true);
+    setTeamSyncFeedback(null);
+    try {
+      const res = await testTeamSyncConnection(teamSync);
+      setTeamSyncFeedback({ kind: res.ok ? 'success' : 'error', text: res.message });
+    } finally {
+      setTeamSyncBusy(false);
+    }
+  }
+
+  async function handlePullTeamSync(): Promise<void> {
+    if (teamSyncBusy) return;
+    setTeamSyncBusy(true);
+    setTeamSyncFeedback(null);
+    try {
+      const existing = await listCaptures();
+      const res = await pullCapturesFromTeam(teamSync, new Set(existing.map((c) => c.id)));
+      if (!res.ok) {
+        setTeamSyncFeedback({ kind: 'error', text: res.message });
+        return;
+      }
+      if (res.captures.length > 0) {
+        await mergeIncomingCaptures(res.captures);
+      }
+      const syncedAt = new Date().toISOString();
+      const nextTeam = { ...teamSync, lastSyncedAt: syncedAt };
+      setTeamSync(nextTeam);
+      await saveSettings({ teamSync: nextTeam });
+      setTeamSyncFeedback({ kind: 'success', text: res.message });
+      await onRefresh();
+    } finally {
+      setTeamSyncBusy(false);
+    }
+  }
+
+  async function handleCopyAppsScript(): Promise<void> {
+    const ok = await copyTextToClipboard(GOOGLE_APPS_SCRIPT_TEMPLATE);
+    if (ok) {
+      setCopiedScript(true);
+      setTimeout(() => setCopiedScript(false), 1800);
     }
   }
 
@@ -114,6 +182,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         .filter(Boolean),
       piiToggles,
       byokKeys: byok,
+      teamSync,
     });
     setStatusMsg({
       kind: 'success',
@@ -231,7 +300,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
 
           <div>
             <label className="block text-xs text-zinc-500 mb-1">
-              Minimum edit size to record (0.05 = 5% changed; set 0 to record any edit)
+              Minimum edit size to record (0.05 = 5% changed, set 0 to record any edit)
             </label>
             <input
               type="number"
@@ -323,6 +392,245 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           </div>
         </section>
       </div>
+
+      {/* Card 2.5: Free BYO Team Sync (Optional, Zero-Server) */}
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-zinc-500" />
+              <h2 className="text-sm font-semibold">Team Sync (Free, Optional)</h2>
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-1">
+              Auto-sync already-redacted edits from multiple reps into one QA Workbench using your
+              own Google Sheet, webhook, or private GitHub repo. Raw PII never leaves the browser.
+            </p>
+          </div>
+
+          <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-0.5 text-[11px]">
+            {(
+              [
+                { id: 'off', label: 'Off (Local Only)' },
+                { id: 'webhook', label: 'Google Sheet / Webhook' },
+                { id: 'github', label: 'Private GitHub Repo' },
+              ] as Array<{ id: TeamSyncMode; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setTeamSync((prev) => ({ ...prev, mode: opt.id }));
+                  setTeamSyncFeedback(null);
+                }}
+                className={`px-2.5 py-1 rounded-md font-medium transition cursor-pointer ${
+                  teamSync.mode === opt.id
+                    ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {teamSync.mode !== 'off' && (
+          <div className="space-y-4 pt-1 border-t border-zinc-100 dark:border-zinc-900">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                  Rep or Pod Name (shown in QA inbox)
+                </label>
+                <input
+                  type="text"
+                  value={teamSync.repLabel}
+                  onChange={(e) => setTeamSync({ ...teamSync, repLabel: e.target.value })}
+                  placeholder="e.g., Maya (DTC Pod)"
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5"
+                />
+              </div>
+
+              <div className="flex items-end pb-1">
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={teamSync.autoPush}
+                    onChange={(e) => setTeamSync({ ...teamSync, autoPush: e.target.checked })}
+                  />
+                  <span>Auto-push redacted edits when reps hit Send</span>
+                </label>
+              </div>
+            </div>
+
+            {teamSync.mode === 'webhook' ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div className="md:col-span-2">
+                    <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                      Google Apps Script Web App URL, Webhook, or Slack URL
+                    </label>
+                    <input
+                      type="url"
+                      value={teamSync.webhookUrl}
+                      onChange={(e) => setTeamSync({ ...teamSync, webhookUrl: e.target.value })}
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                      Shared Team Secret (optional)
+                    </label>
+                    <input
+                      type="password"
+                      value={teamSync.webhookSecret}
+                      onChange={(e) => setTeamSync({ ...teamSync, webhookSecret: e.target.value })}
+                      placeholder="Excluded from JSON backups"
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAppsScript((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    {showAppsScript
+                      ? 'Hide Free Google Sheet Sync Script'
+                      : 'Need a free team inbox? Copy 30-second Google Sheet Sync Script'}
+                  </button>
+
+                  {showAppsScript && (
+                    <div className="mt-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <ol className="text-[11px] text-zinc-600 dark:text-zinc-400 space-y-0.5 list-decimal list-inside">
+                          <li>Create a new private Google Sheet and open Extensions -&gt; Apps Script.</li>
+                          <li>Paste the script below, click Deploy -&gt; New deployment -&gt; Web app (Access: Anyone).</li>
+                          <li>Paste the Web App URL into the box above and share it with your team.</li>
+                        </ol>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyAppsScript()}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                        >
+                          {copiedScript ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              Copied Script
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              Copy Apps Script
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <pre className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3 text-[11px] font-mono overflow-x-auto max-h-48 text-zinc-700 dark:text-zinc-300">
+                        {GOOGLE_APPS_SCRIPT_TEMPLATE}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                    GitHub Repo (owner/repo)
+                  </label>
+                  <input
+                    type="text"
+                    value={teamSync.githubRepo}
+                    onChange={(e) => setTeamSync({ ...teamSync, githubRepo: e.target.value })}
+                    placeholder="acme/diffloop-inbox"
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                    Branch
+                  </label>
+                  <input
+                    type="text"
+                    value={teamSync.githubBranch}
+                    onChange={(e) => setTeamSync({ ...teamSync, githubBranch: e.target.value })}
+                    placeholder="main"
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                    Inbox Folder
+                  </label>
+                  <input
+                    type="text"
+                    value={teamSync.githubPath}
+                    onChange={(e) => setTeamSync({ ...teamSync, githubPath: e.target.value })}
+                    placeholder="diffloop-inbox"
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                    Fine-Grained PAT (Contents R/W)
+                  </label>
+                  <input
+                    type="password"
+                    value={teamSync.githubToken}
+                    onChange={(e) => setTeamSync({ ...teamSync, githubToken: e.target.value })}
+                    placeholder="github_pat_..."
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 font-mono"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={teamSyncBusy || !isTeamSyncConfigured(teamSync)}
+                  onClick={() => void handleTestTeamSync()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+                >
+                  <Activity className="w-3.5 h-3.5 text-emerald-500" />
+                  Test Connection
+                </button>
+                <button
+                  type="button"
+                  disabled={teamSyncBusy || !isTeamSyncConfigured(teamSync)}
+                  onClick={() => void handlePullTeamSync()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${teamSyncBusy ? 'animate-spin' : ''}`} />
+                  Pull Team Inbox Now
+                </button>
+              </div>
+
+              <span className="text-[11px] text-zinc-500">
+                Secrets &amp; tokens stay local and are excluded from JSON exports.
+              </span>
+            </div>
+
+            {teamSyncFeedback && (
+              <div
+                role={teamSyncFeedback.kind === 'error' ? 'alert' : 'status'}
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  teamSyncFeedback.kind === 'error'
+                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
+                {teamSyncFeedback.text}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Card 3: Optional AI Providers */}
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">

@@ -103,7 +103,7 @@ export function DashboardApp() {
                 </a>
               )}
               <span className="hidden xl:inline-flex items-center rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-zinc-500">
-                v1.2 · IndexedDB
+                v1.3 · Local-First
               </span>
             </div>
 
@@ -247,8 +247,10 @@ export function DashboardApp() {
               <ReviewQueueTab
                 captures={captures}
                 datasets={datasets}
+                settings={settings}
                 onRefresh={loadAll}
                 onJumpToDatasets={() => setActiveTab('datasets')}
+                onJumpToSettings={() => setActiveTab('settings')}
                 onOpenGuide={() => setHelpOpen(true)}
               />
             )}

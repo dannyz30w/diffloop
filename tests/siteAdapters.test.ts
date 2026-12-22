@@ -5,7 +5,7 @@ import {
   resolveSiteAdapter,
 } from '../src/content/siteAdapters';
 
-describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, ChatGPT/Claude, Generic)', () => {
+describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, Freshdesk, Front, ChatGPT/Claude, Generic)', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
   });
@@ -111,6 +111,44 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, ChatGPT/Claude, Gener
     const composer = document.querySelector('[role="textbox"]') as HTMLElement;
     const ctx = extractCustomerContextForSite(document, 'brand.gorgias.com', composer);
     expect(ctx).toBe('Follow-up: Can I exchange order ORD-99214 for a medium?');
+  });
+
+  it('matches Freshdesk and Front send buttons while excluding internal notes and scheduled sends', () => {
+    expect(resolveSiteAdapter('acme.freshdesk.com').id).toBe('freshdesk');
+    expect(resolveSiteAdapter('app.frontapp.com').id).toBe('front');
+
+    const fdSend = document.createElement('button');
+    fdSend.textContent = 'Send and set as Resolved';
+    expect(isAdapterSendTrigger(fdSend, 'acme.freshdesk.com')).toBe(true);
+
+    const fdPrivate = document.createElement('button');
+    fdPrivate.type = 'submit';
+    fdPrivate.textContent = 'Add private note';
+    expect(isAdapterSendTrigger(fdPrivate, 'acme.freshdesk.com')).toBe(false);
+
+    const frontSend = document.createElement('button');
+    frontSend.textContent = 'Send & Archive';
+    expect(isAdapterSendTrigger(frontSend, 'app.frontapp.com')).toBe(true);
+
+    const frontLater = document.createElement('button');
+    frontLater.type = 'submit';
+    frontLater.textContent = 'Send later';
+    expect(isAdapterSendTrigger(frontLater, 'app.frontapp.com')).toBe(false);
+
+    const frontComment = document.createElement('button');
+    frontComment.type = 'submit';
+    frontComment.textContent = 'Comment';
+    expect(isAdapterSendTrigger(frontComment, 'app.frontapp.com')).toBe(false);
+
+    document.body.innerHTML = `
+      <div data-testid="message-body">Older thread context</div>
+      <div data-testid="message-body">Latest Front customer email about billing invoice</div>
+      <div data-testid="composer"><div contenteditable="true" role="textbox">Reply</div></div>
+    `;
+    const composer = document.querySelector('[role="textbox"]') as HTMLElement;
+    expect(extractCustomerContextForSite(document, 'app.frontapp.com', composer)).toBe(
+      'Latest Front customer email about billing invoice',
+    );
   });
 
   it('selects the most recent message preceding the composer on generic multi-article threads', () => {

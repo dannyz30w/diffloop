@@ -1,10 +1,27 @@
 import { buildCapturedDiff } from '../core/capturePipeline';
 import { getSettings, listCaptures, saveCapture } from '../core/storage';
+import { isTeamSyncConfigured, pushCaptureToTeam } from '../core/teamSync';
 import type { CapturedDiff } from '../core/types';
 
 const CONTEXT_MENU_ID = 'diffloop-log-selection';
 const DYNAMIC_CONTENT_SCRIPT_ID = 'diffloop-passive-agent';
 const PENDING_QUEUE_KEY = 'diffloop_pending_captures_queue';
+
+async function saveAndOptionalTeamPush(capture: CapturedDiff): Promise<void> {
+  const settings = await getSettings();
+  const stamped: CapturedDiff =
+    !capture.capturedBy && settings.teamSync.repLabel.trim()
+      ? { ...capture, capturedBy: settings.teamSync.repLabel.trim() }
+      : capture;
+
+  await saveCapture(stamped);
+
+  if (settings.teamSync.autoPush && isTeamSyncConfigured(settings.teamSync)) {
+    void pushCaptureToTeam(stamped, settings.teamSync).catch(() => {
+      // Never block local capture if team endpoint is temporarily offline.
+    });
+  }
+}
 
 let activeQueueDrain: Promise<void> | null = null;
 
@@ -25,7 +42,7 @@ async function drainPendingCaptureQueue(): Promise<void> {
       const drainedIds = new Set<string>();
       for (const item of snapshot) {
         if (item && typeof item.id === 'string') {
-          await saveCapture(item);
+          await saveAndOptionalTeamPush(item);
           drainedIds.add(item.id);
         }
       }
@@ -165,10 +182,12 @@ if (chrome.contextMenus?.onClicked) {
         sourceUrl: url,
         settings,
         forcePin: true,
+        capturedBy: settings.teamSync.repLabel,
+        captureSource: 'context_menu',
       });
 
       if (capture) {
-        await saveCapture(capture);
+        await saveAndOptionalTeamPush(capture);
         await syncPendingBadge();
       }
     })();
@@ -195,7 +214,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message?.type === 'DIFFLOOP_SAVE_CAPTURE' && message.payload) {
     void (async () => {
-      await saveCapture(message.payload as CapturedDiff);
+      await saveAndOptionalTeamPush(message.payload as CapturedDiff);
       await syncPendingBadge();
       sendResponse({ ok: true });
     })();

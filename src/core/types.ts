@@ -24,6 +24,13 @@ export interface DiffHunk {
   removed?: boolean;
 }
 
+export type CaptureSource =
+  | 'passive_copilot'
+  | 'pasted_draft'
+  | 'manual_snapshot'
+  | 'sandbox'
+  | 'context_menu';
+
 export interface CapturedDiff {
   id: string;
   createdAt: string; // ISO-8601
@@ -40,6 +47,8 @@ export interface CapturedDiff {
   customTag?: string;
   qaNote?: string;
   datasetId?: string;
+  capturedBy?: string;
+  captureSource?: CaptureSource;
 }
 
 export interface DeterministicRubric {
@@ -118,6 +127,21 @@ export interface ByokKeys {
   geminiModel: string;
 }
 
+export type TeamSyncMode = 'off' | 'webhook' | 'github';
+
+export interface TeamSyncConfig {
+  mode: TeamSyncMode;
+  autoPush: boolean;
+  repLabel: string;
+  webhookUrl: string;
+  webhookSecret: string;
+  githubRepo: string;
+  githubBranch: string;
+  githubPath: string;
+  githubToken: string;
+  lastSyncedAt?: string;
+}
+
 export interface WorkspaceSettings {
   id: 'workspace_settings';
   captureEnabled: boolean;
@@ -127,6 +151,7 @@ export interface WorkspaceSettings {
   customRedactionTerms: string[];
   theme: 'dark' | 'light';
   byokKeys: ByokKeys;
+  teamSync: TeamSyncConfig;
 }
 
 export interface WorkspaceExportPayload {

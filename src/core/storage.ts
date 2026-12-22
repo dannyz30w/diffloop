@@ -5,6 +5,7 @@ import {
   DEFAULT_ALLOWLISTED_DOMAINS,
   DEFAULT_PII_TOGGLES,
 } from './defaults';
+import { createDefaultTeamSync } from './teamSync';
 import type {
   CapturedDiff,
   DeterministicRubric,
@@ -66,6 +67,7 @@ export function createDefaultSettings(): WorkspaceSettings {
       geminiApiKey: '',
       geminiModel: 'gemini-2.5-flash',
     },
+    teamSync: createDefaultTeamSync(),
   };
 }
 
@@ -179,6 +181,7 @@ export async function getSettings(): Promise<WorkspaceSettings> {
     ...stored,
     piiToggles: { ...defaults.piiToggles, ...(stored.piiToggles ?? {}) },
     byokKeys: { ...defaults.byokKeys, ...(stored.byokKeys ?? {}) },
+    teamSync: { ...defaults.teamSync, ...(stored.teamSync ?? {}) },
   };
 }
 
@@ -192,6 +195,7 @@ export async function saveSettings(
     id: SETTINGS_KEY,
     piiToggles: { ...current.piiToggles, ...(patch.piiToggles ?? {}) },
     byokKeys: { ...current.byokKeys, ...(patch.byokKeys ?? {}) },
+    teamSync: { ...current.teamSync, ...(patch.teamSync ?? {}) },
   };
   const db = await getDb();
   await db.put('settings', next);
@@ -221,6 +225,40 @@ export async function saveCapture(capture: CapturedDiff): Promise<CapturedDiff> 
   broadcastWorkspaceSync('captures_updated');
   notifyExtensionBadgeSync();
   return capture;
+}
+
+export async function mergeIncomingCaptures(
+  incoming: CapturedDiff[],
+): Promise<{ added: number; updated: number; total: number }> {
+  const db = await getDb();
+  const existing = await db.getAll('captures');
+  const map = new Map<string, CapturedDiff>(existing.map((c) => [c.id, c]));
+  let added = 0;
+  let updated = 0;
+
+  for (const cap of incoming) {
+    if (!cap || typeof cap.id !== 'string') continue;
+    const prev = map.get(cap.id);
+    if (!prev) {
+      map.set(cap.id, cap);
+      added += 1;
+    } else if (prev.status === 'pending' && cap.status !== 'pending') {
+      map.set(cap.id, cap);
+      updated += 1;
+    }
+  }
+
+  if (added > 0 || updated > 0) {
+    const tx = db.transaction('captures', 'readwrite');
+    for (const c of map.values()) {
+      await tx.store.put(c);
+    }
+    await tx.done;
+    broadcastWorkspaceSync('captures_updated');
+    notifyExtensionBadgeSync();
+  }
+
+  return { added, updated, total: map.size };
 }
 
 export async function deleteCapture(id: string): Promise<void> {
@@ -816,6 +854,11 @@ export async function exportWorkspaceJson(options?: ExportWorkspaceOptions): Pro
           anthropicApiKey: '',
           geminiApiKey: '',
         },
+        teamSync: {
+          ...settings.teamSync,
+          webhookSecret: '',
+          githubToken: '',
+        },
       };
 
   const payload: WorkspaceExportPayload = {
@@ -1000,8 +1043,9 @@ export async function importWorkspaceJson(
     };
   }
 
-  // 'replace' mode: restore full backup while preserving any local BYOK keys if incoming keys were stripped
+  // 'replace' mode: restore full backup while preserving any local BYOK / Team Sync credentials if incoming were stripped
   const incomingByok = rawSettings.byokKeys ?? ({} as Partial<WorkspaceSettings['byokKeys']>);
+  const incomingTeam = rawSettings.teamSync ?? ({} as Partial<WorkspaceSettings['teamSync']>);
   const mergedSettings: WorkspaceSettings = {
     ...defaults,
     ...rawSettings,
@@ -1014,6 +1058,12 @@ export async function importWorkspaceJson(
       anthropicApiKey:
         incomingByok.anthropicApiKey || currentLocalSettings.byokKeys.anthropicApiKey,
       geminiApiKey: incomingByok.geminiApiKey || currentLocalSettings.byokKeys.geminiApiKey,
+    },
+    teamSync: {
+      ...defaults.teamSync,
+      ...incomingTeam,
+      webhookSecret: incomingTeam.webhookSecret || currentLocalSettings.teamSync.webhookSecret,
+      githubToken: incomingTeam.githubToken || currentLocalSettings.teamSync.githubToken,
     },
   };
 

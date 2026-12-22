@@ -155,6 +155,91 @@ const GORGIAS_ADAPTER: SiteAdapter = {
   },
 };
 
+const FRESHDESK_ADAPTER: SiteAdapter = {
+  id: 'freshdesk',
+  matchesHost: (h) => h === 'freshdesk.com' || h.endsWith('.freshdesk.com'),
+  composerSelectors: [
+    '[data-testid="reply-editor"] [contenteditable="true"]',
+    '.redactor-editor[contenteditable="true"]',
+    '.fr-element[contenteditable="true"]',
+    '[role="textbox"][contenteditable="true"]',
+  ],
+  customerMessageSelectors: [
+    '[data-testid="ticket-conversation-item"]',
+    '.ticket-details__item',
+    '.conversation-description',
+    '.conversation-content',
+  ],
+  isSendButton(btn) {
+    const testId = (btn.getAttribute('data-testid') || '').toLowerCase();
+    const label = getButtonLabel(btn);
+    const lowerLabel = label.toLowerCase();
+
+    if (
+      testId.includes('note') ||
+      testId.includes('forward') ||
+      testId.includes('dropdown') ||
+      lowerLabel.includes('private note') ||
+      lowerLabel.includes('add note') ||
+      lowerLabel.includes('forward') ||
+      lowerLabel.includes('schedule') ||
+      lowerLabel.includes('more options')
+    ) {
+      return false;
+    }
+
+    if (testId === 'send-button' || testId === 'send-reply-button' || testId.includes('reply-send')) {
+      return true;
+    }
+
+    return /^send(\s+(and\s+set\s+as\s+[\w-]+|reply|message|email))?(\s*\([^)]*\))?$/i.test(label);
+  },
+};
+
+const FRONT_ADAPTER: SiteAdapter = {
+  id: 'front',
+  matchesHost: (h) => h === 'app.frontapp.com' || h.endsWith('.frontapp.com'),
+  composerSelectors: [
+    '[data-testid="composer"] [contenteditable="true"]',
+    'div.ProseMirror[contenteditable="true"]',
+    '[role="textbox"][contenteditable="true"]',
+  ],
+  customerMessageSelectors: [
+    '[data-testid="message-body"]',
+    '.messageViewer',
+    '[class*="messageBody" i]',
+  ],
+  isSendButton(btn) {
+    const testId = (btn.getAttribute('data-testid') || '').toLowerCase();
+    const label = getButtonLabel(btn);
+    const lowerLabel = label.toLowerCase();
+
+    if (
+      testId.includes('comment') ||
+      testId.includes('later') ||
+      testId.includes('schedule') ||
+      testId.includes('dropdown') ||
+      lowerLabel.includes('send later') ||
+      lowerLabel.includes('schedule') ||
+      lowerLabel.includes('comment')
+    ) {
+      return false;
+    }
+
+    if (
+      testId === 'send-button' ||
+      testId === 'send-and-archive-button' ||
+      testId.includes('composer-send')
+    ) {
+      return true;
+    }
+
+    return /^send(\s*(&|and)\s*(archive|snooze)|\s+(reply|message|email))?(\s*\([^)]*\))?$/i.test(
+      label,
+    );
+  },
+};
+
 const AI_CHAT_ADAPTER: SiteAdapter = {
   id: 'ai-chat',
   matchesHost: (h) =>
@@ -216,6 +301,8 @@ const REGISTERED_ADAPTERS: SiteAdapter[] = [
   ZENDESK_ADAPTER,
   INTERCOM_ADAPTER,
   GORGIAS_ADAPTER,
+  FRESHDESK_ADAPTER,
+  FRONT_ADAPTER,
   AI_CHAT_ADAPTER,
 ];
 

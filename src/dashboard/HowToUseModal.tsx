@@ -102,13 +102,13 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                 <Chrome className="w-3.5 h-3.5 text-zinc-500" />
-                Use on Gmail, Zendesk, Gorgias &amp; ChatGPT
+                Use on Gmail, Zendesk, Gorgias, Freshdesk &amp; Front
               </div>
               <p className="text-[11px] text-zinc-500 leading-relaxed">
                 Unzip the Chrome extension release (or build <code className="font-mono">dist/</code>), open your
                 email or support tab, click the DiffLoop icon, and click{' '}
-                <strong>Enable DiffLoop on this site</strong> once. After that, just fix AI drafts
-                and send like normal.
+                <strong>Enable DiffLoop on this site</strong> once. Works with both native AI drafts
+                and drafts pasted from ChatGPT or Claude.
               </p>
             </div>
           </div>

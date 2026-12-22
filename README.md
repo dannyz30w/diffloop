@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
     <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
     <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/Tests-33%20passing-18181b?style=flat-square" alt="33 tests passing" />
+    <img src="https://img.shields.io/badge/Tests-38%20passing-18181b?style=flat-square" alt="38 tests passing" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
@@ -33,7 +33,7 @@
   </a>
 </p>
 
-DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbench built with TypeScript, React, Vite, and IndexedDB. Whenever a user edits an AI-generated reply in **Gmail**, **Zendesk**, **Gorgias**, **Intercom**, **ChatGPT**, or **Claude**, DiffLoop captures the word-level diff locally, redacts structured PII client-side before persistence, and compiles approved corrections into prompt rules, exportable datasets, and before-vs-after regression tests.
+DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbench built with TypeScript, React, Vite, and IndexedDB. Whenever a user edits a native or pasted AI-generated reply in **Gmail**, **Zendesk**, **Gorgias**, **Intercom**, **Freshdesk**, **Front**, **ChatGPT**, or **Claude**, DiffLoop captures the word-level diff locally, redacts structured PII client-side before persistence, optionally syncs redacted diffs across teammates via a free Google Sheet, webhook, or private GitHub repo, and compiles approved corrections into prompt rules, exportable datasets, and before-vs-after regression tests.
 
 ---
 
@@ -95,9 +95,9 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
     <td valign="top">
       <ol>
         <li>Download the latest <a href="https://github.com/dannyz30w/diffloop/releases/latest"><strong>extension .zip from Releases</strong></a> (or build <code>dist/</code> with <code>npm install &amp;&amp; npm run build</code>), unzip it, and load the folder at <code>chrome://extensions</code> (enable <strong>Developer mode</strong> &rarr; <strong>Load unpacked</strong>).</li>
-        <li>Open Gmail, Zendesk, Gorgias, Intercom, ChatGPT, or Claude, click the <strong>DiffLoop</strong> toolbar icon, and click <strong>Enable DiffLoop on this site</strong> once.</li>
-        <li>Work normally: bulk AI draft insertions are snapshotted automatically and diffed on Send with emails, phones, cards, SSNs, and order IDs redacted locally.</li>
-        <li>Triage edits in the Workbench, copy updated rules into your AI instructions, and re-run regression tests when prompts change.</li>
+        <li>Open Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, or Claude, click the <strong>DiffLoop</strong> toolbar icon, and click <strong>Enable DiffLoop on this site</strong> once.</li>
+        <li>Work normally: native AI drafts and pasted ChatGPT/Claude replies are snapshotted automatically and diffed on Send with emails, phones, cards, SSNs, and order IDs redacted locally.</li>
+        <li>Triage edits across all helpdesks in one Workbench (or connect free <strong>Settings &rarr; Team Sync</strong> to pull multiple reps into one QA inbox), copy updated rules into your prompts, and verify regressions.</li>
       </ol>
     </td>
   </tr>
@@ -109,10 +109,10 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
 
 | Layer | Implementation |
 | :--- | :--- |
-| **Passive DOM Capture** | Authoritative site adapters for **Gmail**, **Zendesk**, **Gorgias**, **Intercom**, **ChatGPT**, and **Claude** (`src/content/siteAdapters.ts`) plus bulk-insertion heuristics (`src/content/captureAgent.ts`) |
+| **Passive DOM &amp; Shadow AI Capture** | Authoritative site adapters for **Gmail**, **Zendesk**, **Gorgias**, **Intercom**, **Freshdesk**, **Front**, **ChatGPT**, and **Claude** (`src/content/siteAdapters.ts`) plus bulk/pasted draft detection (`src/content/captureAgent.ts`) |
 | **Client-Side Privacy** | Deterministic, idempotent regex + Luhn checksum redaction for emails, phones, SSNs, credit cards, order IDs, and custom words (`src/core/piiRedactor.ts`), plus 1-click manual `[NAME_*]` / `[ADDRESS_*]` scrubbing |
-| **Local Storage & Sharing** | Browser `IndexedDB` (`diffloop_db`) via `idb` with key-stripped JSON backup export and non-destructive teammate merge import (`src/core/storage.ts`) |
-| **Exports & Evaluation** | Chat JSONL, DPO preference pairs, Promptfoo CI YAML, formula-safe RFC-4180 CSV, compiled SOP Markdown (`src/core/exporters.ts`), plus offline deterministic checks and live Ollama / OpenAI / Anthropic / Gemini runs with optional 1 to 5 LLM-as-a-Judge grading (`src/core/evalRunner.ts`) |
+| **Local Storage &amp; Free Team Sync** | Browser `IndexedDB` (`diffloop_db`) via `idb` with key-stripped JSON backup/merge (`src/core/storage.ts`) plus optional BYO Team Sync (`src/core/teamSync.ts`) pushing/pulling already-redacted diffs via a free Google Sheet Apps Script, webhook, or private GitHub repo |
+| **Exports &amp; Evaluation** | Chat JSONL, DPO preference pairs, Promptfoo CI YAML, formula-safe RFC-4180 CSV, compiled SOP Markdown (`src/core/exporters.ts`), plus offline deterministic checks and live Ollama / OpenAI / Anthropic / Gemini runs with optional 1 to 5 LLM-as-a-Judge grading (`src/core/evalRunner.ts`) |
 
 ---
 
@@ -139,9 +139,12 @@ flowchart LR
     IDB <--> UI
   end
 
-  subgraph Eval["Evaluation Targets (User-Initiated)"]
+  subgraph Eval["Optional External Targets (User-Configured)"]
     Det["Offline Deterministic Grader"]
+    Team["BYO Team Sync (Google Sheet,\nWebhook, or Private GitHub Repo)"]
     LLM["Local Ollama (localhost:11434)\nor OpenAI / Anthropic / Gemini API"]
+    SW -. "optional redacted-only auto-push" .-> Team
+    Team -. "1-click Pull Team Inbox" .-> UI
     UI --> Det
     UI -- "optional live prompt & judge calls" --> LLM
   end
@@ -154,22 +157,23 @@ flowchart LR
 src/
 ├── content/
 │   ├── captureAgent.ts      # Passive insertion detection, floating status pill, message bridge
-│   └── siteAdapters.ts      # Host-specific selectors & send-trigger rules (Gmail, Zendesk, Gorgias, Intercom, AI chat)
+│   └── siteAdapters.ts      # Host-specific selectors & send-trigger rules (Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, AI chat)
 ├── background/
-│   └── serviceWorker.ts     # Dynamic content-script registration, queue drain, context menu, badge sync
+│   └── serviceWorker.ts     # Dynamic script registration, queue drain, optional redacted team auto-push, badge sync
 ├── core/
 │   ├── piiRedactor.ts       # Idempotent regex + Luhn checksum PII redaction with sentinel masking
 │   ├── diffEngine.ts        # CRLF-normalized word-level diffing and change-ratio thresholding
 │   ├── capturePipeline.ts   # Shared redaction + diff builder used by content.js and sandbox
 │   ├── storage.ts           # IndexedDB schema (idb), rubric derivation, key-safe export & merge import
+│   ├── teamSync.ts          # Free BYO Team Sync (Google Apps Script Sheet, Slack/Webhook, private GitHub repo)
 │   ├── evalRunner.ts        # Deterministic assertion grader, live API/Ollama runner, 1-5 LLM judge
 │   ├── exporters.ts         # Chat JSONL, DPO JSONL, Promptfoo YAML, formula-safe CSV, SOP Markdown
-│   └── types.ts             # Data contracts across capture, storage, and evaluation modules
+│   └── types.ts             # Data contracts across capture, storage, team sync, and evaluation modules
 ├── dashboard/               # 4-tab workbench (Review Edits, Test Sets & Export, Test Prompts, Settings) + Quick Start guide
 ├── sidepanel/               # Chrome Side Panel companion for per-origin permission grants & status
 ├── demo/                    # Guided 3-step practice sandbox with synthetic PII fixtures
 └── shared/                  # Inline / Side-by-Side DiffViewer and shared UI utilities
-tests/                       # 9 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
+tests/                       # 10 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
 ```
 
 </details>
@@ -201,7 +205,7 @@ Auto-deriving rules from raw word-diff fragments creates high false-negative rat
 ## Known Limitations
 
 - **Unstructured PII (Personal Names & Street Addresses):** Client-side regex and Luhn checks reliably scrub structured identifiers (emails, phones, SSNs, payment cards, ticket IDs, and custom words) without shipping a multi-megabyte NER model inside the extension bundle. Free-text personal names and street addresses can be scrubbed in 1 click via **Hide "Name"** / **Hide custom word** in **1. Review Edits**, which propagates `[NAME_*]` / `[ADDRESS_*]` replacements into linked dataset cases.
-- **No Centralized Multi-User Backend:** All state lives in browser `IndexedDB` (`diffloop_db`). Sharing captures across teammates relies on exporting and non-destructively merging JSON files (`Merge Teammate File`, with API keys automatically stripped on export) rather than real-time server sync.
+- **Zero-Vendor Team Sync vs. Real-Time Hosted Collaboration:** DiffLoop never hosts a centralized server so client ticket data never enters a third-party cloud. Teams sync across machines by pointing **Settings &rarr; Team Sync** at their own free Google Sheet (via the built-in copy-paste Apps Script), webhook, or private GitHub repository (storing only already-redacted diffs), or by merging exported JSON files. Real-time push notifications and role-based access control remain intentionally out of scope.
 - **Silent `<textarea>.value` Mutations:** Programmatic assignment to `HTMLTextAreaElement.value` does not fire DOM `input` events or trigger `MutationObserver`. `captureAgent.ts` snapshots unseen bulk text on `focusin`, `pointerdown`, and prior to the first `keydown` mutation, with a one-click `×` dismiss on the status pill for pre-filled human drafts.
 
 ---
@@ -211,7 +215,7 @@ Auto-deriving rules from raw word-diff fragments creates high false-negative rat
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # 9 Vitest suites (33 tests: unit, jsdom UI, fake-indexeddb)
+npm test            # 10 Vitest suites (38 tests: unit, jsdom UI, fake-indexeddb)
 npm run build       # Pass 1: HTML views -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```

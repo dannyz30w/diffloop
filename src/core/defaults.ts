@@ -7,6 +7,8 @@ export const DEFAULT_ALLOWLISTED_DOMAINS = [
   'app.intercom.com',
   'zendesk.com',
   'gorgias.com',
+  'freshdesk.com',
+  'app.frontapp.com',
   'chatgpt.com',
   'claude.ai',
 ];

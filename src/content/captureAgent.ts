@@ -34,7 +34,7 @@ const DEFAULT_CONFIG: CaptureConfigSnapshot = {
 
 let activeConfig: CaptureConfigSnapshot = DEFAULT_CONFIG;
 let lastAiDraft = '';
-let lastAiDraftMode: 'manual' | 'passive' | null = null;
+let lastAiDraftMode: 'manual' | 'passive' | 'pasted' | null = null;
 let lastCustomerContext = '';
 let activeField: HTMLElement | null = null;
 let pillEl: HTMLDivElement | null = null;
@@ -299,9 +299,11 @@ function updateFloatingPill(): void {
   }
   if (pillLabelEl) {
     pillLabelEl.textContent =
-      lastAiDraftMode === 'passive'
-        ? 'DiffLoop: AI draft detected passively (edit & send)'
-        : 'DiffLoop: AI draft armed (Alt+Shift+S to capture)';
+      lastAiDraftMode === 'pasted'
+        ? 'DiffLoop: Pasted AI draft tracked (edit & send)'
+        : lastAiDraftMode === 'passive'
+          ? 'DiffLoop: AI draft detected passively (edit & send)'
+          : 'DiffLoop: AI draft armed (Alt+Shift+S to capture)';
   }
   pillEl.style.display = 'flex';
 }
@@ -349,7 +351,7 @@ async function persistCapture(capture: CapturedDiff): Promise<boolean> {
 export async function snapshotAiDraft(
   explicitDraft?: string,
   explicitContext?: string,
-  mode: 'manual' | 'passive' = 'manual',
+  mode: 'manual' | 'passive' | 'pasted' = 'manual',
 ): Promise<boolean> {
   await refreshConfig();
   if (!activeConfig.captureEnabled) return false;
@@ -390,6 +392,13 @@ export async function captureCurrentEdit(
   const humanFinal = explicitFinal !== undefined ? explicitFinal : readElementText(target);
   if (!humanFinal.trim() || !lastAiDraft.trim()) return null;
 
+  const captureSource =
+    lastAiDraftMode === 'pasted'
+      ? 'pasted_draft'
+      : lastAiDraftMode === 'passive'
+        ? 'passive_copilot'
+        : 'manual_snapshot';
+
   const capture = buildCapturedDiff({
     customerContext: inferCustomerContext(),
     aiDraft: lastAiDraft,
@@ -398,6 +407,7 @@ export async function captureCurrentEdit(
     sourceUrl: window.location.href,
     settings: activeConfig,
     forcePin,
+    captureSource,
   });
 
   if (!capture) return null;
@@ -454,7 +464,7 @@ export function checkElementForPassiveAiInsertion(
       hasExistingDraft: Boolean(lastAiDraft.trim()),
     })
   ) {
-    void snapshotAiDraft(nextText, undefined, 'passive');
+    void snapshotAiDraft(nextText, undefined, isPasteOrProgrammatic ? 'pasted' : 'passive');
     return true;
   }
   return false;

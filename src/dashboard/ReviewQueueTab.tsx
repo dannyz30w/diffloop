@@ -4,14 +4,17 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ClipboardPaste,
   DatabaseZap,
   Eraser,
   ExternalLink,
   Inbox,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
@@ -20,25 +23,32 @@ import {
   deleteCapture,
   detectCandidateNamesInCapture,
   manualScrubCaptureTerm,
+  mergeIncomingCaptures,
   saveCapture,
+  saveSettings,
 } from '../core/storage';
-import type { CapturedDiff, ErrorTag, EvalDataset } from '../core/types';
+import { isTeamSyncConfigured, pullCapturesFromTeam } from '../core/teamSync';
+import type { CapturedDiff, ErrorTag, EvalDataset, WorkspaceSettings } from '../core/types';
 import { DiffViewer } from '../shared/DiffViewer';
 import { ERROR_TAG_META, formatRelativeTime } from '../shared/uiUtils';
 
 interface ReviewQueueTabProps {
   captures: CapturedDiff[];
   datasets: EvalDataset[];
+  settings: WorkspaceSettings;
   onRefresh: () => Promise<void>;
   onJumpToDatasets: () => void;
+  onJumpToSettings: () => void;
   onOpenGuide: () => void;
 }
 
 export function ReviewQueueTab({
   captures,
   datasets,
+  settings,
   onRefresh,
   onJumpToDatasets,
+  onJumpToSettings,
   onOpenGuide,
 }: ReviewQueueTabProps) {
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'archived' | 'all'>(
@@ -61,13 +71,24 @@ export function ReviewQueueTab({
   const [addScrubToBlocklist, setAddScrubToBlocklist] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  const [syncingTeam, setSyncingTeam] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmDeleteCap, setConfirmDeleteCap] = useState(false);
+
+  const teamSyncReady = isTeamSyncConfigured(settings.teamSync);
 
   const availableDomains = useMemo(
     () => Array.from(new Set(captures.map((c) => c.sourceDomain))).sort(),
     [captures],
   );
+
+  const domainCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of captures) {
+      map.set(c.sourceDomain, (map.get(c.sourceDomain) ?? 0) + 1);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+  }, [captures]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -76,7 +97,7 @@ export function ReviewQueueTab({
       if (domainFilter !== 'all' && c.sourceDomain !== domainFilter) return false;
       if (tagFilter !== 'all' && !c.tags.includes(tagFilter)) return false;
       if (q) {
-        const hay = `${c.customerContext}\n${c.aiDraft}\n${c.humanFinal}\n${c.qaNote ?? ''}\n${c.sourceDomain}`.toLowerCase();
+        const hay = `${c.customerContext}\n${c.aiDraft}\n${c.humanFinal}\n${c.qaNote ?? ''}\n${c.sourceDomain}\n${c.capturedBy ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -123,6 +144,33 @@ export function ReviewQueueTab({
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
+  }
+
+  async function handleSyncTeamInbox(): Promise<void> {
+    if (syncingTeam) return;
+    if (!teamSyncReady) {
+      onJumpToSettings();
+      return;
+    }
+    setSyncingTeam(true);
+    try {
+      const existingIds = new Set(captures.map((c) => c.id));
+      const res = await pullCapturesFromTeam(settings.teamSync, existingIds);
+      if (!res.ok) {
+        setFeedback(res.message);
+        return;
+      }
+      if (res.captures.length > 0) {
+        await mergeIncomingCaptures(res.captures);
+      }
+      await saveSettings({
+        teamSync: { ...settings.teamSync, lastSyncedAt: new Date().toISOString() },
+      });
+      setFeedback(res.message);
+      await onRefresh();
+    } finally {
+      setSyncingTeam(false);
+    }
   }
 
   async function handleSeedSampleWorkspace(): Promise<void> {
@@ -322,7 +370,7 @@ export function ReviewQueueTab({
             className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
           >
             <DatabaseZap className="w-3.5 h-3.5" />
-            Load Sample Dataset (5 cases)
+            Load Sample Dataset (5 Desks)
           </button>
           <a
             href="./demo.html"
@@ -331,6 +379,15 @@ export function ReviewQueueTab({
             Try Practice Sandbox
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
+          <button
+            type="button"
+            disabled={syncingTeam}
+            onClick={() => void handleSyncTeamInbox()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingTeam ? 'animate-spin' : ''}`} />
+            {teamSyncReady ? 'Pull Team Inbox' : 'Set Up Free Team Sync'}
+          </button>
           <button
             type="button"
             onClick={onOpenGuide}
@@ -351,32 +408,87 @@ export function ReviewQueueTab({
         <div>
           <h1 className="text-base font-semibold tracking-tight">Review Captured Edits</h1>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Compare the original AI draft against the final reply, hide any personal names, and save
-            good corrections to a test set.
+            Unified inbox across all client helpdesks and AI tools. Review changes, hide leftover
+            names, and save good fixes into a test set.
           </p>
         </div>
 
-        {feedback && (
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
-            <span>{feedback}</span>
-            <button
-              type="button"
-              onClick={onJumpToDatasets}
-              className="underline font-semibold cursor-pointer shrink-0"
-            >
-              Go to Test Sets
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss message"
-              onClick={() => setFeedback(null)}
-              className="opacity-70 hover:opacity-100 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={syncingTeam}
+            onClick={() => void handleSyncTeamInbox()}
+            title={
+              teamSyncReady
+                ? 'Pull redacted edits from your connected Team Sync inbox'
+                : 'Connect a free Google Sheet, Webhook, or private GitHub repo in Settings'
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${syncingTeam ? 'animate-spin' : ''}`} />
+            {syncingTeam
+              ? 'Syncing...'
+              : teamSyncReady
+                ? 'Sync Team Inbox'
+                : 'Team Sync'}
+          </button>
+
+          {feedback && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
+              <span>{feedback}</span>
+              <button
+                type="button"
+                onClick={onJumpToDatasets}
+                className="underline font-semibold cursor-pointer shrink-0"
+              >
+                Go to Test Sets
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss message"
+                onClick={() => setFeedback(null)}
+                className="opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Compact Cross-Helpdesk Client Filter Strip (only shown when > 1 desk present) */}
+      {domainCounts.length > 1 && (
+        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+          <button
+            type="button"
+            onClick={() => setDomainFilter('all')}
+            className={`rounded-md px-2.5 py-1 font-medium transition cursor-pointer border ${
+              domainFilter === 'all'
+                ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
+                : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+            }`}
+          >
+            All Desks ({captures.length})
+          </button>
+          {domainCounts.map(([domain, count]) => {
+            const active = domainFilter === domain;
+            return (
+              <button
+                key={domain}
+                type="button"
+                onClick={() => setDomainFilter(active ? 'all' : domain)}
+                className={`rounded-md px-2.5 py-1 font-mono transition cursor-pointer border ${
+                  active
+                    ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
+                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                }`}
+              >
+                {domain} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Queue Sidebar */}
@@ -519,9 +631,12 @@ export function ReviewQueueTab({
                     <p className="text-xs text-zinc-800 dark:text-zinc-200 line-clamp-2 font-medium">
                       {item.customerContext || item.humanFinal}
                     </p>
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
-                      <span>{formatRelativeTime(item.createdAt)}</span>
-                      <span className="text-emerald-600 dark:text-emerald-400">
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+                      <span className="truncate">
+                        {item.capturedBy ? `${item.capturedBy} · ` : ''}
+                        {formatRelativeTime(item.createdAt)}
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400 shrink-0">
                         {item.redactionReport.totalRedacted > 0
                           ? `${item.redactionReport.totalRedacted} details hidden`
                           : 'Clean'}
@@ -557,6 +672,21 @@ export function ReviewQueueTab({
                   <span className="text-[11px] font-mono text-zinc-500">
                     {activeCapture.sourceDomain} · {formatRelativeTime(activeCapture.createdAt)}
                   </span>
+                  {activeCapture.capturedBy && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-700 dark:text-zinc-300">
+                      <User className="w-3 h-3 text-zinc-500" />
+                      {activeCapture.capturedBy}
+                    </span>
+                  )}
+                  {activeCapture.captureSource === 'pasted_draft' && (
+                    <span
+                      title="Captured from an AI draft pasted into the composer (works even when agents draft in ChatGPT or Claude)"
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-600 dark:text-zinc-400"
+                    >
+                      <ClipboardPaste className="w-3 h-3" />
+                      Pasted AI Draft
+                    </span>
+                  )}
                 </div>
 
                 {/* Quick Name Scrub Chips + Progressive Disclosure Toggle */}

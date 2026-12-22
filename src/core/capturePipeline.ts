@@ -1,7 +1,7 @@
 import { computeDiff, shouldCapture } from './diffEngine';
 import { createId } from './defaults';
 import { createPiiRedactorSession, mergeRedactionReports } from './piiRedactor';
-import type { CapturedDiff, WorkspaceSettings } from './types';
+import type { CapturedDiff, CaptureSource, WorkspaceSettings } from './types';
 
 export interface BuildCaptureInput {
   customerContext: string;
@@ -14,6 +14,8 @@ export interface BuildCaptureInput {
     'minChangeRatio' | 'piiToggles' | 'customRedactionTerms'
   >;
   forcePin?: boolean;
+  capturedBy?: string;
+  captureSource?: CaptureSource;
 }
 
 export function redactUrl(rawUrl: string, session = createPiiRedactorSession()): string {
@@ -72,5 +74,7 @@ export function buildCapturedDiff(input: BuildCaptureInput): CapturedDiff | null
     redactionReport,
     status: 'pending',
     tags: [],
+    capturedBy: input.capturedBy?.trim() || undefined,
+    captureSource: input.captureSource,
   };
 }
