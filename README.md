@@ -1,48 +1,118 @@
-# DiffLoop
+<div align="center">
+  <img src="./public/icons/icon-128.png" alt="DiffLoop" width="68" height="68" />
+  <h1>DiffLoop</h1>
+  <p>
+    <strong>Turn human edits to AI drafts into reusable prompt rules and local regression tests.</strong>
+  </p>
+  <p>
+    <a href="https://dannyz30w.github.io/diffloop/demo.html"><strong>Try Interactive Sandbox</strong></a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://dannyz30w.github.io/diffloop/dashboard.html"><strong>Open Workbench</strong></a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://dannyz30w.github.io/diffloop/">Overview</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#how-to-use">How to Use</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#system-architecture">Architecture</a>
+  </p>
+  <p>
+    <a href="https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml"><img src="https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml/badge.svg" alt="CI &amp; Deploy GitHub Pages" /></a>
+    <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
+    <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
+    <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
+    <img src="https://img.shields.io/badge/Tests-32%20passing-18181b?style=flat-square" alt="32 tests passing" />
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
+  </p>
+</div>
 
-[![CI & Deploy GitHub Pages](https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml)
+<br />
 
-DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbench built with TypeScript, React, Vite, and IndexedDB. It captures word-level diffs when users edit LLM-generated reply drafts in web composers (Gmail, Zendesk, Intercom, ChatGPT, Claude), redacts structured PII client-side before persistence, and compiles those corrections into regression test suites and exportable datasets.
+<p align="center">
+  <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+    <img src="./docs/screenshots/review-queue.png" alt="DiffLoop Review Edits Workbench" width="100%" />
+  </a>
+</p>
 
-**Live Links:** [Helpdesk Sandbox](https://dannyz30w.github.io/diffloop/demo.html) · [Evaluation Workbench](https://dannyz30w.github.io/diffloop/dashboard.html) · [Overview](https://dannyz30w.github.io/diffloop/)
+DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbench built with TypeScript, React, Vite, and IndexedDB. Whenever a user edits an AI-generated reply in **Gmail**, **Zendesk**, **Intercom**, **ChatGPT**, or **Claude**, DiffLoop captures the word-level diff locally, redacts structured PII client-side before persistence, and compiles approved corrections into prompt rules, exportable datasets, and before-vs-after regression tests.
 
 ---
 
-## Motivation
+## Interface Walkthrough
 
-When people use AI copilots to draft emails or support replies, they routinely fix outdated policy details, hallucinated facts, or stiff phrasing directly in the reply box and click send. The delta between the raw model output and the final sent text is immediately lost unless the application owns the backend SDK.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://dannyz30w.github.io/diffloop/demo.html">
+        <img src="./docs/screenshots/sandbox.png" alt="Guided 3-Step Sandbox" width="100%" />
+      </a>
+      <br />
+      <strong>Guided Practice Sandbox</strong> — Try the full 3-step capture &amp; PII redaction loop in 30 seconds without installing anything.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+        <img src="./docs/screenshots/review-queue.png" alt="1. Review Edits" width="100%" />
+      </a>
+      <br />
+      <strong>1. Review Edits</strong> — Side-by-side word diff, automatic PII masking, 1-click name hiding, and keyboard triage (<code>J/K</code>, <code>1-6</code>, <code>Enter</code>).
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+        <img src="./docs/screenshots/datasets-exports.png" alt="2. Test Sets and Export" width="100%" />
+      </a>
+      <br />
+      <strong>2. Test Sets &amp; Export</strong> — Auto-derived pass/fail phrase checks, paste-ready prompt rules, CSV, Chat JSONL, DPO pairs, and Promptfoo YAML.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://dannyz30w.github.io/diffloop/dashboard.html">
+        <img src="./docs/screenshots/regression-lab.png" alt="3. Test Prompts" width="100%" />
+      </a>
+      <br />
+      <strong>3. Test Prompts</strong> — Offline quick checks or live before-vs-after prompt regressions via local Ollama, OpenAI, Anthropic, or Gemini with optional 1–5 AI grading.
+    </td>
+  </tr>
+</table>
 
-Capturing and evaluating those edits purely from a browser extension introduces a few interesting systems constraints:
-
-1. Detecting bulk AI draft insertions across heterogeneous DOM editors (`contenteditable`, ProseMirror, CKEditor, `<textarea>`) without flagging normal human typing or interfering with form submission.
-2. Persisting captured records across Chrome's isolated content-script boundary without writing sensitive text into the host website's `window.indexedDB` origin or losing writes when the MV3 background service worker suspends.
-3. Scrubbing structured identifiers deterministically and idempotently in JavaScript without corrupting non-PII numeric sequences.
+---
 
 ## How to Use
 
-### Try It in 30 Seconds (No Install)
-1. Open the [**Helpdesk Sandbox**](https://dannyz30w.github.io/diffloop/demo.html), pick a sample ticket, and click **1. Generate AI Draft**.
-2. Edit the flawed AI reply (or click **2. Fill Sample Fix**) and click **3. Send Reply**. DiffLoop captures the diff and automatically masks emails, phone numbers, and order IDs.
-3. Click **Review in Workbench** to open [**1. Review Edits**](https://dannyz30w.github.io/diffloop/dashboard.html), optionally click **Hide "Name"** to scrub customer names, pick the mistake category, and click **Approve & Add to Test Set**.
-4. Open **2. Test Sets & Export** to copy **Generated Prompt Rules** into your AI system prompt (or export CSV / JSONL / Promptfoo YAML), then open **3. Test Prompts** to verify your rules offline or against Ollama / OpenAI / Anthropic / Gemini.
-
-### Use It on Real Websites (Chrome Extension)
-1. Build and load `dist/` as an unpacked Chrome extension (`chrome://extensions` -> **Developer mode** -> **Load unpacked**).
-2. Open Gmail, Zendesk, Intercom, ChatGPT, or Claude, click the DiffLoop toolbar icon to open the Side Panel, and click **Enable DiffLoop on `<hostname>`** once.
-3. Work normally: whenever an AI draft is inserted or pasted into a reply box and you edit it before hitting Send, DiffLoop records the redacted diff locally into your Workbench inbox.
+<table>
+  <tr>
+    <th width="50%" align="left">Option A · Try It in 30 Seconds (No Install)</th>
+    <th width="50%" align="left">Option B · Use Daily on Real Websites (Chrome)</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <ol>
+        <li>Open the <a href="https://dannyz30w.github.io/diffloop/demo.html"><strong>Practice Sandbox</strong></a> and click <strong>1. Generate AI Draft</strong> on any sample ticket.</li>
+        <li>Edit the flawed reply (or click <strong>2. Fill Sample Fix</strong>) and hit <strong>3. Send Reply</strong>.</li>
+        <li>Click <strong>Review in Workbench</strong> to inspect the redacted diff, hide customer names if needed, pick the mistake type, and click <strong>Approve &amp; Add to Test Set</strong>.</li>
+        <li>Open <strong>2. Test Sets &amp; Export</strong> to copy <strong>Generated Prompt Rules</strong>, then verify in <strong>3. Test Prompts</strong>.</li>
+      </ol>
+    </td>
+    <td valign="top">
+      <ol>
+        <li>Run <code>npm install &amp;&amp; npm run build</code> and load <code>dist/</code> at <code>chrome://extensions</code> (enable <strong>Developer mode</strong> &rarr; <strong>Load unpacked</strong>).</li>
+        <li>Open Gmail, Zendesk, Intercom, ChatGPT, or Claude, click the <strong>DiffLoop</strong> toolbar icon, and click <strong>Enable DiffLoop on this site</strong> once.</li>
+        <li>Work normally: bulk AI draft insertions are snapshotted automatically and diffed on Send with emails, phones, cards, SSNs, and order IDs redacted locally.</li>
+        <li>Triage edits in the Workbench, copy updated rules into your AI instructions, and re-run regression tests when prompts change.</li>
+      </ol>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Screenshots
+## Capabilities at a Glance
 
-### 1. Review Edits (Side-by-Side Diff, Auto-Redaction & 1-Click Name Hiding)
-![DiffLoop Review Edits](./docs/screenshots/review-queue.png)
-
-### 2. Test Sets & Export (Auto-Derived Check Rules, Prompt Rules & Multi-Format Exports)
-![DiffLoop Test Sets and Export](./docs/screenshots/datasets-exports.png)
-
-### 3. Test Prompts (Before vs. After Scorecard, Test History & Per-Case Breakdown)
-![DiffLoop Test Prompts](./docs/screenshots/regression-lab.png)
+| Layer | Implementation |
+| :--- | :--- |
+| **Passive DOM Capture** | Authoritative site adapters for **Gmail**, **Zendesk**, **Intercom**, **ChatGPT**, and **Claude** (`src/content/siteAdapters.ts`) plus bulk-insertion heuristics (`src/content/captureAgent.ts`) |
+| **Client-Side Privacy** | Deterministic, idempotent regex + Luhn checksum redaction for emails, phones, SSNs, credit cards, order IDs, and custom words (`src/core/piiRedactor.ts`), plus 1-click manual `[NAME_*]` / `[ADDRESS_*]` scrubbing |
+| **Local Storage & Sharing** | Browser `IndexedDB` (`diffloop_db`) via `idb` with key-stripped JSON backup export and non-destructive teammate merge import (`src/core/storage.ts`) |
+| **Exports & Evaluation** | Chat JSONL, DPO preference pairs, Promptfoo CI YAML, formula-safe RFC-4180 CSV, compiled SOP Markdown (`src/core/exporters.ts`), plus offline deterministic checks and live Ollama / OpenAI / Anthropic / Gemini runs with optional 1–5 LLM-as-a-Judge grading (`src/core/evalRunner.ts`) |
 
 ---
 
@@ -77,7 +147,8 @@ flowchart LR
   end
 ```
 
-### Repository Structure
+<details>
+<summary><strong>Repository Structure</strong></summary>
 
 ```text
 src/
@@ -94,83 +165,65 @@ src/
 │   ├── evalRunner.ts        # Deterministic assertion grader, live API/Ollama runner, 1-5 LLM judge
 │   ├── exporters.ts         # Chat JSONL, DPO JSONL, Promptfoo YAML, formula-safe CSV, SOP Markdown
 │   └── types.ts             # Data contracts across capture, storage, and evaluation modules
-├── dashboard/               # 4-tab evaluation workbench (Review Queue, Datasets, Regression Lab, Settings)
+├── dashboard/               # 4-tab workbench (Review Edits, Test Sets & Export, Test Prompts, Settings) + Quick Start guide
 ├── sidepanel/               # Chrome Side Panel companion for per-origin permission grants & status
-├── demo/                    # Standalone helpdesk sandbox with synthetic PII fixtures
+├── demo/                    # Guided 3-step practice sandbox with synthetic PII fixtures
 └── shared/                  # Inline / Side-by-Side DiffViewer and shared UI utilities
 tests/                       # 9 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
 ```
+
+</details>
 
 ---
 
 ## Engineering Decisions & Trade-offs
 
 ### 1. Two-Pass Vite Bundling for Manifest V3 (`vite.config.ts` + `vite.scripts.config.ts`)
-Standard multi-entry Vite/Rollup builds extract shared modules (`storage.ts`, `piiRedactor.ts`, `diff`) into split ESM chunks. While extension HTML pages (`dashboard.html`, `sidepanel.html`) support `<script type="module">`, Chrome MV3 content scripts injected via `chrome.scripting` cannot resolve relative chunk imports unless internal assets are exposed to host pages via `web_accessible_resources`. DiffLoop avoids this by running a two-pass build: pass 1 builds the React HTML surfaces as standard ES modules, and pass 2 compiles `content.js` and `background.js` as self-contained single-file IIFE bundles with `inlineDynamicImports: true`.
+Standard multi-entry Vite/Rollup builds extract shared modules (`storage.ts`, `piiRedactor.ts`, `diff`) into split ESM chunks. While extension HTML pages (`dashboard.html`, `sidepanel.html`) support `<script type="module">`, Chrome MV3 content scripts injected via `chrome.scripting` cannot resolve relative chunk imports unless internal assets are exposed to host pages via `web_accessible_resources`. DiffLoop avoids this with a two-pass build: pass 1 compiles the React HTML surfaces as ES modules, and pass 2 bundles `content.js` and `background.js` as self-contained single-file IIFEs (`inlineDynamicImports: true`).
 
 ### 2. Content-Script Origin Isolation & Write-Ahead Queue
-Inside a content script, `window.indexedDB` resolves to the **host website's origin** (for example, `https://mail.google.com`), not `chrome-extension://<id>`. Writing directly to IndexedDB from `content.js` would both leak captured text into third-party site storage and make records invisible to `dashboard.html`. Instead, `captureAgent.ts` never touches IndexedDB: it sends already-redacted payloads over `chrome.runtime.sendMessage` to `background.js`. Because MV3 service workers terminate when idle, failed message deliveries fall back to an extension-scoped `chrome.storage.local` queue (`diffloop_pending_captures_queue`), which the service worker drains idempotently by capture ID before updating storage so concurrent appends are not lost.
+Inside a content script, `window.indexedDB` resolves to the **host website's origin** (for example, `https://mail.google.com`), not `chrome-extension://<id>`. Writing directly to IndexedDB from `content.js` would both leak captured text into third-party site storage and make records invisible to `dashboard.html`. Instead, `captureAgent.ts` never touches IndexedDB: it forwards redacted payloads over `chrome.runtime.sendMessage` to `background.js`. Because MV3 service workers terminate when idle, failed deliveries fall back to an extension-scoped `chrome.storage.local` queue (`diffloop_pending_captures_queue`), which the service worker drains idempotently by capture ID so concurrent appends are never lost.
 
 ### 3. Idempotent PII Redaction with Luhn Validation & Sentinel Masking
-Sequential regex replacement on support tickets hits two common failure modes: 16-digit shipment or tracking numbers that fail credit-card validation get partially mangled by 10-digit phone regexes, and re-running redaction can double-redact existing placeholders. `piiRedactor.ts` solves both by:
-- Shielding existing `[EMAIL_1]` / `[NAME_1]` tokens upfront with null-byte sentinels (`\u0000DL_EX_*\u0000`) and advancing per-category counters past existing indices, guaranteeing `redactPii(redactPii(x).redactedText)` is a strict no-op (`totalRedacted: 0`).
-- Validating 13-19 digit sequences with the Luhn checksum (`isValidLuhn`) and temporarily masking Luhn-invalid long numbers (`\u0000DL_INV_*\u0000`) until SSN and phone passes finish, then restoring them untouched.
-- Excluding standard technical identifiers (`ISO-`, `RFC-`, `UTF-`, `SHA-`, `CVE-`) from the ticket/order ID pattern (`[A-Z]{2,5}-\d{4,10}`).
+Sequential regex replacement on support tickets hits two failure modes: 16-digit tracking numbers that fail credit-card validation get partially mangled by 10-digit phone regexes, and re-running redaction can double-redact existing placeholders. `piiRedactor.ts` solves both by:
+- Shielding existing `[EMAIL_1]` / `[NAME_1]` tokens upfront with null-byte sentinels (`\u0000DL_EX_*\u0000`) and advancing counters past existing indices so `redactPii(redactPii(x).redactedText)` is a strict no-op (`totalRedacted: 0`).
+- Validating 13–19 digit sequences with the Luhn checksum (`isValidLuhn`) and temporarily masking Luhn-invalid long numbers (`\u0000DL_INV_*\u0000`) while SSN and phone passes run, then restoring them untouched.
+- Excluding standard technical prefixes (`ISO-`, `RFC-`, `UTF-`, `SHA-`, `CVE-`) from the ticket/order ID pattern (`[A-Z]{2,5}-\d{4,10}`).
 
 ### 4. Authoritative Site Adapters vs. Generic DOM Selectors
-Generic heuristics like `/^send$/i` and `document.querySelector('article')` break on production web apps: Gmail injects invisible Unicode directional formatting characters (`\u202a`–`\u202e`) around shortcut hints (`Send (⌘Enter)`), Zendesk labels submit buttons by ticket state (`Submit as Solved`, `Submit as Pending`), and querying the first message node on a long thread grabs the oldest email instead of the customer turn being answered. `siteAdapters.ts` defines authoritative per-host adapters (so excluded Gmail buttons like `Schedule send` or `Send feedback` cannot fall through to a generic `type="submit"` rule) and uses `Node.DOCUMENT_POSITION_FOLLOWING` to pick the last customer message preceding the active reply composer.
+Generic heuristics like `/^send$/i` and `document.querySelector('article')` break on production web apps: Gmail injects invisible Unicode directional formatting characters (`\u202a`–`\u202e`) around shortcut hints (`Send (⌘Enter)`), Zendesk labels submit buttons by ticket state (`Submit as Solved`, `Submit as Pending`), and querying the first message node grabs the oldest email instead of the customer turn being answered. `siteAdapters.ts` enforces authoritative per-host rules (preventing excluded Gmail buttons like `Schedule send` or `Send feedback` from falling through to a generic `type="submit"` rule) and uses `Node.DOCUMENT_POSITION_FOLLOWING` to extract the last message preceding the active composer.
 
 ### 5. Hybrid Deterministic Assertions + Optional LLM-as-a-Judge
-Auto-deriving evaluation rules from raw word-diff fragments creates high false-negative rates when testing live LLMs that paraphrase valid answers. `deriveRubricFromCapture()` prioritizes policy windows (`30-day`, `3-5 business days`), dollar amounts, percentages, and explicit policy phrases over single tokens, and omits n-gram lexical similarity thresholds whenever concrete phrase assertions exist. For live model runs (Ollama, OpenAI, Anthropic, Gemini), users can enable a `1-5` LLM judge alongside deterministic checks: hard `mustNotContain` or `maxWords` violations always fail, while judge scores `>= 4` credit valid paraphrases and catch tone or hallucination regressions.
+Auto-deriving rules from raw word-diff fragments creates high false-negative rates when live LLMs paraphrase valid answers. `deriveRubricFromCapture()` prioritizes policy windows (`30-day`, `3-5 business days`), dollar amounts, percentages, and explicit policy phrases over single tokens, and omits n-gram similarity thresholds whenever phrase assertions exist. On live runs (Ollama, OpenAI, Anthropic, Gemini), an optional `1–5` LLM judge runs alongside deterministic checks: hard `mustNotContain` or `maxWords` violations always fail, while judge scores `>= 4` credit valid paraphrases and catch tone or hallucination regressions.
 
 ---
 
 ## Known Limitations
 
-- **Unstructured PII (Personal Names & Street Addresses):** Client-side regex and Luhn checks reliably redact structured identifiers (emails, phone numbers, US SSNs, payment cards, ticket IDs, and custom blocklist terms) without bundling a multi-megabyte NER model into the extension. Free-text personal names and street addresses require manual redaction in the Review Queue (`Manual Redaction`, which detects salutation names and propagates `[NAME_*]` / `[ADDRESS_*]` replacements into any already-approved dataset cases).
-- **No Centralized Multi-User Backend:** All state lives in browser `IndexedDB` (`diffloop_db`). Aggregating captures across multiple teammates relies on manual JSON export/import (`Merge Captures JSON`, which strips API keys on export and merges records without downgrading already-triaged cases) rather than real-time database sync.
-- **Silent `<textarea>.value` Mutations:** Programmatic assignment to `HTMLTextAreaElement.value` does not emit DOM `input` events or trigger `MutationObserver`. `captureAgent.ts` checks for unseen bulk text on `focusin`, `pointerdown`, and prior to the first `keydown` edit, and provides a one-click `×` dismiss on the status pill if a pre-filled human draft triggers a false positive.
+- **Unstructured PII (Personal Names & Street Addresses):** Client-side regex and Luhn checks reliably scrub structured identifiers (emails, phones, SSNs, payment cards, ticket IDs, and custom words) without shipping a multi-megabyte NER model inside the extension bundle. Free-text personal names and street addresses can be scrubbed in 1 click via **Hide "Name"** / **Hide custom word** in **1. Review Edits**, which propagates `[NAME_*]` / `[ADDRESS_*]` replacements into linked dataset cases.
+- **No Centralized Multi-User Backend:** All state lives in browser `IndexedDB` (`diffloop_db`). Sharing captures across teammates relies on exporting and non-destructively merging JSON files (`Merge Teammate File`, with API keys automatically stripped on export) rather than real-time server sync.
+- **Silent `<textarea>.value` Mutations:** Programmatic assignment to `HTMLTextAreaElement.value` does not fire DOM `input` events or trigger `MutationObserver`. `captureAgent.ts` snapshots unseen bulk text on `focusin`, `pointerdown`, and prior to the first `keydown` mutation, with a one-click `×` dismiss on the status pill for pre-filled human drafts.
 
 ---
 
 ## Local Development & Setup
 
-### Prerequisites
-- Node.js 20+ and npm
-- Google Chrome / Chromium (for loading the unpacked Manifest V3 extension)
-
-### Install, Test, and Build
-
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # Vitest suite: 9 test files (unit, jsdom UI, fake-indexeddb)
-npm run build       # Pass 1: HTML apps -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
+npm test            # 9 Vitest suites (32 tests: unit, jsdom UI, fake-indexeddb)
+npm run build       # Pass 1: HTML views -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```
 
-Local preview routes:
-- `http://localhost:4173/` : Technical overview (`index.html`)
-- `http://localhost:4173/demo.html` : Helpdesk sandbox with 5 synthetic ticket fixtures
-- `http://localhost:4173/dashboard.html` : 4-tab evaluation workbench
-
-### Load Unpacked Extension in Chrome
-
-1. Run `npm run build` to generate `dist/`.
-2. Open `chrome://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the `dist/` directory.
-4. Open a supported web app (or `http://localhost:4173/demo.html`), click the DiffLoop toolbar icon to open the Side Panel, and click **Enable DiffLoop on `<hostname>`** to grant optional host permission and register `content.js`.
-
-### Local Ollama Configuration (CORS)
-
-Browser requests from an extension origin or static host to `http://localhost:11434` require Ollama to allow cross-origin requests:
+**Local Ollama (CORS):** Browser requests to `http://localhost:11434` require Ollama to allow cross-origin requests:
 
 ```bash
 OLLAMA_ORIGINS="*" ollama serve
 ```
 
-Use **Settings -> Test Connection** in the workbench to verify reachability and model availability before starting a batch run.
+Use **Settings &rarr; Test** in the workbench to verify reachability before starting a batch run.
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT — see [LICENSE](./LICENSE).
