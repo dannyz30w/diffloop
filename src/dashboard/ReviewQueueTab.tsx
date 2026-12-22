@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
+  BookOpen,
   Check,
   CheckCircle2,
   DatabaseZap,
@@ -30,6 +31,7 @@ interface ReviewQueueTabProps {
   datasets: EvalDataset[];
   onRefresh: () => Promise<void>;
   onJumpToDatasets: () => void;
+  onOpenGuide: () => void;
 }
 
 export function ReviewQueueTab({
@@ -37,6 +39,7 @@ export function ReviewQueueTab({
   datasets,
   onRefresh,
   onJumpToDatasets,
+  onOpenGuide,
 }: ReviewQueueTabProps) {
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'archived' | 'all'>(
     'pending',
@@ -328,6 +331,14 @@ export function ReviewQueueTab({
             Try Practice Sandbox
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Read 30-Second Guide
+          </button>
         </div>
       </div>
     );

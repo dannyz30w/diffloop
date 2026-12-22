@@ -18,6 +18,21 @@ Capturing and evaluating those edits purely from a browser extension introduces 
 2. Persisting captured records across Chrome's isolated content-script boundary without writing sensitive text into the host website's `window.indexedDB` origin or losing writes when the MV3 background service worker suspends.
 3. Scrubbing structured identifiers deterministically and idempotently in JavaScript without corrupting non-PII numeric sequences.
 
+## How to Use
+
+### Try It in 30 Seconds (No Install)
+1. Open the [**Helpdesk Sandbox**](https://dannyz30w.github.io/diffloop/demo.html), pick a sample ticket, and click **1. Generate AI Draft**.
+2. Edit the flawed AI reply (or click **2. Fill Sample Fix**) and click **3. Send Reply**. DiffLoop captures the diff and automatically masks emails, phone numbers, and order IDs.
+3. Click **Review in Workbench** to open [**1. Review Edits**](https://dannyz30w.github.io/diffloop/dashboard.html), optionally click **Hide "Name"** to scrub customer names, pick the mistake category, and click **Approve & Add to Test Set**.
+4. Open **2. Test Sets & Export** to copy **Generated Prompt Rules** into your AI system prompt (or export CSV / JSONL / Promptfoo YAML), then open **3. Test Prompts** to verify your rules offline or against Ollama / OpenAI / Anthropic / Gemini.
+
+### Use It on Real Websites (Chrome Extension)
+1. Build and load `dist/` as an unpacked Chrome extension (`chrome://extensions` -> **Developer mode** -> **Load unpacked**).
+2. Open Gmail, Zendesk, Intercom, ChatGPT, or Claude, click the DiffLoop toolbar icon to open the Side Panel, and click **Enable DiffLoop on `<hostname>`** once.
+3. Work normally: whenever an AI draft is inserted or pasted into a reply box and you edit it before hitting Send, DiffLoop records the redacted diff locally into your Workbench inbox.
+
+---
+
 ## Screenshots
 
 ### 1. Review Edits (Side-by-Side Diff, Auto-Redaction & 1-Click Name Hiding)

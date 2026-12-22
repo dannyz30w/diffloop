@@ -3,6 +3,7 @@ import {
   Database,
   ExternalLink,
   FlaskConical,
+  HelpCircle,
   Inbox,
   Moon,
   Settings,
@@ -24,14 +25,16 @@ import type {
 } from '../core/types';
 import { applyThemeClass } from '../shared/uiUtils';
 import { DatasetsTab } from './DatasetsTab';
+import { HowToUseModal, type WorkbenchTabKey } from './HowToUseModal';
 import { RegressionLabTab } from './RegressionLabTab';
 import { ReviewQueueTab } from './ReviewQueueTab';
 import { SettingsTab } from './SettingsTab';
 
-type TabKey = 'review' | 'datasets' | 'regression' | 'settings';
+type TabKey = WorkbenchTabKey;
 
 export function DashboardApp() {
   const [activeTab, setActiveTab] = useState<TabKey>('review');
+  const [helpOpen, setHelpOpen] = useState(false);
   const [captures, setCaptures] = useState<CapturedDiff[]>([]);
   const [datasets, setDatasets] = useState<EvalDataset[]>([]);
   const [evalRuns, setEvalRuns] = useState<EvalRunResult[]>([]);
@@ -135,6 +138,16 @@ export function DashboardApp() {
             </nav>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                title="Open quick start guide"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-zinc-500" />
+                <span className="hidden sm:inline">How to Use</span>
+                <span className="sm:hidden">Guide</span>
+              </button>
               <a
                 href="./demo.html"
                 className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-900"
@@ -222,6 +235,7 @@ export function DashboardApp() {
                 datasets={datasets}
                 onRefresh={loadAll}
                 onJumpToDatasets={() => setActiveTab('datasets')}
+                onOpenGuide={() => setHelpOpen(true)}
               />
             )}
             {activeTab === 'datasets' && (
@@ -247,6 +261,12 @@ export function DashboardApp() {
           </>
         )}
       </main>
+
+      <HowToUseModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+      />
     </div>
   );
 }
