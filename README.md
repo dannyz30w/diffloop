@@ -20,14 +20,14 @@ Capturing and evaluating those edits purely from a browser extension introduces 
 
 ## Screenshots
 
-### Review Queue (Diff Inspection, Domain/Tag Filtering & Manual Name Redaction)
-![DiffLoop Review Queue](./docs/screenshots/review-queue.png)
+### 1. Review Edits (Side-by-Side Diff, Auto-Redaction & 1-Click Name Hiding)
+![DiffLoop Review Edits](./docs/screenshots/review-queue.png)
 
-### Datasets & Exports (Rubric Assertions, JSONL / DPO / Promptfoo YAML / Safe CSV)
-![DiffLoop Datasets and Exports](./docs/screenshots/datasets-exports.png)
+### 2. Test Sets & Export (Auto-Derived Check Rules, Prompt Rules & Multi-Format Exports)
+![DiffLoop Test Sets and Export](./docs/screenshots/datasets-exports.png)
 
-### Regression Lab (Run Comparison, Deterministic Checks & Optional LLM Judge)
-![DiffLoop Regression Lab](./docs/screenshots/regression-lab.png)
+### 3. Test Prompts (Before vs. After Scorecard, Test History & Per-Case Breakdown)
+![DiffLoop Test Prompts](./docs/screenshots/regression-lab.png)
 
 ---
 

@@ -108,9 +108,9 @@ export function DashboardApp() {
             <nav aria-label="Workbench tabs" className="hidden lg:flex items-center gap-1">
               {(
                 [
-                  { id: 'review', label: `Review Queue (${pendingCount})`, icon: Inbox },
-                  { id: 'datasets', label: 'Datasets & Exports', icon: Database },
-                  { id: 'regression', label: 'Regression Lab', icon: FlaskConical },
+                  { id: 'review', label: `1. Review Edits (${pendingCount})`, icon: Inbox },
+                  { id: 'datasets', label: '2. Test Sets & Export', icon: Database },
+                  { id: 'regression', label: '3. Test Prompts', icon: FlaskConical },
                   { id: 'settings', label: 'Settings', icon: Settings },
                 ] as const
               ).map((tab) => {
@@ -165,9 +165,24 @@ export function DashboardApp() {
           >
             {(
               [
-                { id: 'review', label: `Review Queue (${pendingCount})`, shortLabel: `Queue (${pendingCount})`, icon: Inbox },
-                { id: 'datasets', label: 'Datasets & Exports', shortLabel: 'Datasets', icon: Database },
-                { id: 'regression', label: 'Regression Lab', shortLabel: 'Regression', icon: FlaskConical },
+                {
+                  id: 'review',
+                  label: `1. Review Edits (${pendingCount})`,
+                  shortLabel: `1. Review (${pendingCount})`,
+                  icon: Inbox,
+                },
+                {
+                  id: 'datasets',
+                  label: '2. Test Sets & Export',
+                  shortLabel: '2. Test Sets',
+                  icon: Database,
+                },
+                {
+                  id: 'regression',
+                  label: '3. Test Prompts',
+                  shortLabel: '3. Test',
+                  icon: FlaskConical,
+                },
                 { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
               ] as const
             ).map((tab) => {

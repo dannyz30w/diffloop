@@ -7,10 +7,11 @@ import {
   Eraser,
   ExternalLink,
   Inbox,
-  Keyboard,
+  Plus,
   Search,
   ShieldCheck,
   Trash2,
+  X,
 } from 'lucide-react';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
@@ -51,6 +52,7 @@ export function ReviewQueueTab({
   const [targetDatasetId, setTargetDatasetId] = useState<string>('');
   const [newDatasetName, setNewDatasetName] = useState('Support QA Suite');
 
+  const [customRedactOpen, setCustomRedactOpen] = useState(false);
   const [manualScrubInput, setManualScrubInput] = useState('');
   const [manualScrubKind, setManualScrubKind] = useState<'NAME' | 'ADDRESS' | 'TERM'>('NAME');
   const [addScrubToBlocklist, setAddScrubToBlocklist] = useState(false);
@@ -100,6 +102,7 @@ export function ReviewQueueTab({
 
   useEffect(() => {
     setConfirmDeleteCap(false);
+    setCustomRedactOpen(false);
     if (!activeCapture) return;
     setSelectedTags(activeCapture.tags.length > 0 ? activeCapture.tags : ['wrong_policy']);
     setCustomTag(activeCapture.customTag ?? '');
@@ -125,7 +128,7 @@ export function ReviewQueueTab({
     try {
       const seeded = await seedSampleWorkspace();
       setFeedback(
-        `Loaded ${seeded.totalCaptures} sample captures (${seeded.pendingCaptures} pending in queue, ${seeded.approvedCases} compiled into Support QA Suite v1.0).`,
+        `Loaded ${seeded.totalCaptures} sample edits (${seeded.pendingCaptures} waiting for review, ${seeded.approvedCases} already saved in Support QA Suite).`,
       );
       await onRefresh();
     } finally {
@@ -150,12 +153,13 @@ export function ReviewQueueTab({
       const matchedCount =
         updated.redactionReport.totalRedacted - activeCapture.redactionReport.totalRedacted;
       if (matchedCount === 0) {
-        setFeedback(`No occurrences of "${termToScrub.trim()}" found in this capture.`);
+        setFeedback(`No occurrences of "${termToScrub.trim()}" found in this edit.`);
         return;
       }
       setManualScrubInput('');
+      setCustomRedactOpen(false);
       setFeedback(
-        `Redacted "${termToScrub.trim()}" (${matchedCount} match${matchedCount === 1 ? '' : 'es'}) -> [${kindToUse}_*] (${updated.redactionReport.totalRedacted} total redacted).`,
+        `Hid "${termToScrub.trim()}" (${matchedCount} match${matchedCount === 1 ? '' : 'es'}) as [${kindToUse}_*].`,
       );
       await onRefresh();
     } finally {
@@ -175,7 +179,7 @@ export function ReviewQueueTab({
         customTag,
         qaNote,
       });
-      setFeedback(`Approved into ${dataset.name} (${dataset.version})`);
+      setFeedback(`Saved to ${dataset.name} (${dataset.version}).`);
       await onRefresh();
     } finally {
       setBusy(false);
@@ -187,7 +191,7 @@ export function ReviewQueueTab({
     setBusy(true);
     try {
       await saveCapture({ ...activeCapture, status: 'archived' });
-      setFeedback('Archived capture.');
+      setFeedback('Moved edit to Archive.');
       await onRefresh();
     } finally {
       setBusy(false);
@@ -200,7 +204,7 @@ export function ReviewQueueTab({
     try {
       await deleteCapture(activeCapture.id);
       setConfirmDeleteCap(false);
-      setFeedback('Deleted capture.');
+      setFeedback('Deleted captured edit.');
       await onRefresh();
     } finally {
       setBusy(false);
@@ -268,42 +272,41 @@ export function ReviewQueueTab({
           <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
             <Inbox className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
           </div>
-          <h2 className="text-base font-semibold tracking-tight">
-            No captured edits in local storage yet
-          </h2>
+          <h1 className="text-base font-semibold tracking-tight">
+            Welcome to DiffLoop Workbench
+          </h1>
           <p className="text-xs text-zinc-500 leading-relaxed">
-            DiffLoop stores captured AI draft edits, redacts structured PII in the browser, and
-            compiles approved examples into regression tests. Load 5 sample tickets to explore
-            immediately or test the capture flow in the Helpdesk Sandbox.
+            You don&apos;t have any captured edits yet. Load 5 realistic sample tickets to explore
+            right away, or try capturing an edit yourself in the Practice Sandbox.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              1. Capture
+              Step 1 · Review
             </div>
-            <div className="font-medium">Edit an AI draft</div>
+            <div className="font-medium">Check AI edits</div>
             <p className="text-[11px] text-zinc-500">
-              Use the Chrome extension or Sandbox to record diffs on send.
+              See what changed, hide any leftover names, and pick why the AI got it wrong.
             </p>
           </div>
           <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              2. Review
+              Step 2 · Organize
             </div>
-            <div className="font-medium">Redact &amp; classify</div>
+            <div className="font-medium">Save &amp; export rules</div>
             <p className="text-[11px] text-zinc-500">
-              Inspect word diffs, scrub names, tag failure types, and approve.
+              Turn approved fixes into paste-ready AI rules, CSV spreadsheets, or test files.
             </p>
           </div>
           <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              3. Evaluate
+              Step 3 · Test
             </div>
-            <div className="font-medium">Export &amp; test</div>
+            <div className="font-medium">Verify improvements</div>
             <p className="text-[11px] text-zinc-500">
-              Export JSONL/YAML or run offline &amp; live prompt regressions.
+              Test updated prompts offline or with Ollama / OpenAI to confirm mistakes stay fixed.
             </p>
           </div>
         </div>
@@ -322,7 +325,7 @@ export function ReviewQueueTab({
             href="./demo.html"
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
           >
-            Open Sandbox
+            Try Practice Sandbox
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
@@ -331,28 +334,67 @@ export function ReviewQueueTab({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* Left Queue Sidebar */}
-      <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col overflow-hidden">
-        <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5">
-          <div className="flex flex-wrap gap-1.5">
-            {(['pending', 'approved', 'archived', 'all'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setStatusFilter(tab)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
-                  statusFilter === tab
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-                }`}
-              >
-                {tab} ({counts[tab]})
-              </button>
-            ))}
-          </div>
+    <div className="space-y-5">
+      {/* Clean Page Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-base font-semibold tracking-tight">Review Captured Edits</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Compare the original AI draft against the final reply, hide any personal names, and save
+            good corrections to a test set.
+          </p>
+        </div>
 
-          {captures.length > 0 && (
+        {feedback && (
+          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
+            <span>{feedback}</span>
+            <button
+              type="button"
+              onClick={onJumpToDatasets}
+              className="underline font-semibold cursor-pointer shrink-0"
+            >
+              Go to Test Sets
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss message"
+              onClick={() => setFeedback(null)}
+              className="opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Queue Sidebar */}
+        <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col overflow-hidden">
+          <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5">
+            <div className="grid grid-cols-4 gap-1 bg-zinc-100 dark:bg-zinc-900 p-1 rounded-lg">
+              {(
+                [
+                  { id: 'pending', label: 'Inbox' },
+                  { id: 'approved', label: 'Saved' },
+                  { id: 'archived', label: 'Archive' },
+                  { id: 'all', label: 'All' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer text-center ${
+                    statusFilter === tab.id
+                      ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {tab.label} ({counts[tab.id]})
+                </button>
+              ))}
+            </div>
+
             <div className="space-y-1.5">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -360,19 +402,19 @@ export function ReviewQueueTab({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search captures, context, notes..."
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 pl-8 pr-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-400"
+                  placeholder="Search messages or notes..."
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 pl-8 pr-2.5 py-1.5 text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-1.5">
                 <select
-                  aria-label="Filter by domain"
+                  aria-label="Filter by website"
                   value={domainFilter}
                   onChange={(e) => setDomainFilter(e.target.value)}
                   className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
                 >
-                  <option value="all">All Domains</option>
+                  <option value="all">All Websites</option>
                   {availableDomains.map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -381,12 +423,12 @@ export function ReviewQueueTab({
                 </select>
 
                 <select
-                  aria-label="Filter by error tag"
+                  aria-label="Filter by mistake type"
                   value={tagFilter}
                   onChange={(e) => setTagFilter(e.target.value as 'all' | ErrorTag)}
                   className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
                 >
-                  <option value="all">All Tags</option>
+                  <option value="all">All Categories</option>
                   {ERROR_TAG_META.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.label}
@@ -395,397 +437,359 @@ export function ReviewQueueTab({
                 </select>
               </div>
             </div>
-          )}
-        </div>
+          </div>
 
-        <div className="divide-y divide-zinc-100 dark:divide-zinc-900 max-h-[680px] overflow-y-auto">
-          {filtered.length === 0 ? (
-            <div className="p-6 text-center space-y-3">
-              {captures.length === 0 ? (
-                <>
-                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                    No captures in local storage
-                  </p>
-                  <p className="text-xs text-zinc-500">
-                    Load 5 sample tickets and an initial dataset, or test draft capture in the
-                    Sandbox.
-                  </p>
-                  <div className="flex flex-col gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleSeedSampleWorkspace()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-                    >
-                      <DatabaseZap className="w-3.5 h-3.5" />
-                      Load Sample Dataset (5 cases)
-                    </button>
-                    <a
-                      href="./demo.html"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    >
-                      Open Sandbox
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </>
-              ) : statusFilter === 'pending' &&
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-900 max-h-[640px] overflow-y-auto">
+            {filtered.length === 0 ? (
+              <div className="p-6 text-center space-y-3">
+                {statusFilter === 'pending' &&
                 counts.pending === 0 &&
                 !searchQuery.trim() &&
                 domainFilter === 'all' &&
                 tagFilter === 'all' ? (
-                <>
-                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                    Pending queue clear
-                  </p>
-                  <p className="text-xs text-zinc-500">
-                    All captured diffs have been triaged. Inspect approved cases or export your
-                    dataset next.
-                  </p>
-                  <div className="flex flex-col gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setStatusFilter('approved')}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
-                    >
-                      View Approved ({counts.approved})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onJumpToDatasets}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                    >
-                      Open Datasets &amp; Exports
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                    No captures match current filters
-                  </p>
-                  <p className="text-xs text-zinc-500">
-                    Clear your search query or switch status/domain filters above.
-                  </p>
-                </>
-              )}
+                  <>
+                    <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                      Inbox clear
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      All captured edits have been reviewed. View your saved examples or export your
+                      test set next.
+                    </p>
+                    <div className="flex flex-col gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setStatusFilter('approved')}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                      >
+                        View Saved ({counts.approved})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onJumpToDatasets}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        Go to Test Sets &amp; Export
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                      No matching edits
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      Try clearing your search or switching filters above.
+                    </p>
+                  </>
+                )}
+              </div>
+            ) : (
+              filtered.map((item) => {
+                const isSelected = item.id === activeCapture?.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedId(item.id)}
+                    className={`w-full text-left p-3.5 transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-zinc-100 dark:bg-zinc-900/90 border-l-2 border-l-zinc-900 dark:border-l-zinc-100'
+                        : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="inline-flex items-center rounded bg-zinc-200/80 dark:bg-zinc-800 px-1.5 py-0.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+                        {item.sourceDomain}
+                      </span>
+                      <span className="text-[11px] font-mono text-zinc-500">
+                        {Math.round(item.changeRatio * 100)}% edited
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-800 dark:text-zinc-200 line-clamp-2 font-medium">
+                      {item.customerContext || item.humanFinal}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
+                      <span>{formatRelativeTime(item.createdAt)}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {item.redactionReport.totalRedacted > 0
+                          ? `${item.redactionReport.totalRedacted} details hidden`
+                          : 'Clean'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* Right Inspection & Approval Pane */}
+        <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
+          {!activeCapture ? (
+            <div className="py-16 text-center space-y-2">
+              <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
+              <h2 className="text-sm font-semibold">Select an edit on the left</h2>
+              <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+                Pick any captured message to inspect what changed and approve it into a test set.
+              </p>
             </div>
           ) : (
-            filtered.map((item) => {
-              const isSelected = item.id === activeCapture?.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedId(item.id)}
-                  className={`w-full text-left p-3.5 transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-zinc-100 dark:bg-zinc-900/90 border-l-2 border-l-emerald-500'
-                      : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center rounded bg-zinc-200/80 dark:bg-zinc-800 px-1.5 py-0.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
-                      {item.sourceDomain}
-                    </span>
-                    <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                      {Math.round(item.changeRatio * 100)}% diff
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-800 dark:text-zinc-200 line-clamp-2 font-medium">
-                    {item.customerContext || item.humanFinal}
-                  </p>
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
-                    <span>{formatRelativeTime(item.createdAt)}</span>
-                    <span>
-                      {item.redactionReport.totalRedacted > 0
-                        ? `${item.redactionReport.totalRedacted} PII scrubbed`
-                        : 'No PII detected'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-      </aside>
+            <>
+              {/* Compact Header & Privacy Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    {activeCapture.redactionReport.totalRedacted} personal detail
+                    {activeCapture.redactionReport.totalRedacted === 1 ? '' : 's'} auto-hidden
+                  </span>
+                  <span className="text-[11px] font-mono text-zinc-500">
+                    {activeCapture.sourceDomain} · {formatRelativeTime(activeCapture.createdAt)}
+                  </span>
+                </div>
 
-      {/* Right Inspection & Triage Pane */}
-      <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
-        {!activeCapture ? (
-          <div className="py-16 text-center space-y-2.5">
-            <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
-            <h2 className="text-sm font-semibold">No capture selected</h2>
-            <p className="text-xs text-zinc-500 max-w-md mx-auto">
-              Switch status tabs or clear filters on the left to inspect captured diffs.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* Header + PII Shield Badge */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  {activeCapture.redactionReport.totalRedacted} PII item
-                  {activeCapture.redactionReport.totalRedacted === 1 ? '' : 's'} scrubbed locally
-                </span>
-                <span className="text-xs font-mono text-zinc-500">
-                  {activeCapture.sourceUrlRedacted}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                <Keyboard className="w-3.5 h-3.5" />
-                <span>J/K nav • 1-6 tags • Enter approve</span>
-              </div>
-            </div>
-
-            {feedback && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
-                <span>{feedback}</span>
-                <button
-                  type="button"
-                  onClick={onJumpToDatasets}
-                  className="underline font-medium cursor-pointer shrink-0"
-                >
-                  View Dataset
-                </button>
-              </div>
-            )}
-
-            {/* Manual Name / Address Redaction Bar */}
-            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="inline-flex items-center gap-1 font-medium text-zinc-600 dark:text-zinc-400">
-                  <Eraser className="w-3.5 h-3.5 text-emerald-500" />
-                  Manual Redaction:
-                </span>
-                {detectedNames.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleManualScrub(name, 'NAME')}
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 font-mono hover:bg-emerald-500/20 cursor-pointer"
-                    title={`Replace all occurrences of "${name}" with [NAME_*]`}
-                  >
-                    Scrub &quot;{name}&quot; → [NAME]
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="text"
-                  value={manualScrubInput}
-                  onChange={(e) => setManualScrubInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && manualScrubInput.trim()) {
-                      e.preventDefault();
-                      void handleManualScrub(manualScrubInput);
-                    }
-                  }}
-                  placeholder="Name or street address..."
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-1 text-xs w-40 focus:outline-none focus:ring-1 focus:ring-zinc-400"
-                />
-                <select
-                  aria-label="Placeholder type"
-                  value={manualScrubKind}
-                  onChange={(e) =>
-                    setManualScrubKind(e.target.value as 'NAME' | 'ADDRESS' | 'TERM')
-                  }
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-1.5 py-1 text-[11px] font-mono"
-                >
-                  <option value="NAME">[NAME]</option>
-                  <option value="ADDRESS">[ADDRESS]</option>
-                  <option value="TERM">[TERM]</option>
-                </select>
-                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-500 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={addScrubToBlocklist}
-                    onChange={(e) => setAddScrubToBlocklist(e.target.checked)}
-                  />
-                  <span>Blocklist</span>
-                </label>
-                <button
-                  type="button"
-                  disabled={!manualScrubInput.trim() || busy}
-                  onClick={() => void handleManualScrub(manualScrubInput)}
-                  className="rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-40"
-                >
-                  Scrub
-                </button>
-              </div>
-            </div>
-
-            {/* Customer Context */}
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Customer Context (Redacted)
-              </h3>
-              <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
-                {activeCapture.customerContext}
-              </div>
-            </div>
-
-            {/* Word-Level Semantic Diff */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  AI Draft → Human Final Sent Diff
-                </h3>
-                <span className="text-xs font-mono text-zinc-500">
-                  Change Ratio: {(activeCapture.changeRatio * 100).toFixed(1)}%
-                </span>
-              </div>
-              <DiffViewer
-                hunks={activeCapture.diffHunks}
-                changeRatio={activeCapture.changeRatio}
-                captureId={activeCapture.id}
-              />
-            </div>
-
-            {/* Error Classification Pills */}
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Error Classification
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {ERROR_TAG_META.map((tag) => {
-                  const active = selectedTags.includes(tag.id);
-                  return (
+                {/* Quick Name Scrub Chips + Progressive Disclosure Toggle */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {detectedNames.map((name) => (
                     <button
-                      key={tag.id}
-                      type="button"
-                      title={tag.description}
-                      onClick={() => toggleTag(tag.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                        active
-                          ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
-                          : 'border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600'
-                      }`}
-                    >
-                      {active && <Check className="w-3 h-3" />}
-                      <span>{tag.label}</span>
-                      <kbd className="text-[10px] opacity-60 font-mono">[{tag.shortcut}]</kbd>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedTags.includes('custom') && (
-                <input
-                  type="text"
-                  value={customTag}
-                  onChange={(e) => setCustomTag(e.target.value)}
-                  placeholder="Custom error label (e.g., VIP Escalation)"
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-400"
-                />
-              )}
-            </div>
-
-            {/* QA Note + Dataset Target */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  QA Note / Rule Context (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={qaNote}
-                  onChange={(e) => setQaNote(e.target.value)}
-                  placeholder="e.g., Policy updated to 30-day full refunds"
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-400"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  Target Eval Dataset
-                </label>
-                <select
-                  value={targetDatasetId}
-                  onChange={(e) => setTargetDatasetId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-400"
-                >
-                  {datasets.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.version}) · {d.cases.length} cases
-                    </option>
-                  ))}
-                  <option value="__new__">+ Create New Dataset</option>
-                </select>
-                {targetDatasetId === '__new__' && (
-                  <input
-                    type="text"
-                    value={newDatasetName}
-                    onChange={(e) => setNewDatasetName(e.target.value)}
-                    placeholder="New dataset name"
-                    className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-zinc-400"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleArchive()}
-                  disabled={busy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
-                >
-                  <Archive className="w-3.5 h-3.5" />
-                  Archive
-                </button>
-                {!confirmDeleteCap ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteCap(true)}
-                    disabled={busy}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Delete
-                  </button>
-                ) : (
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
-                    <span className="text-rose-700 dark:text-rose-300 font-medium">Delete?</span>
-                    <button
+                      key={name}
                       type="button"
                       disabled={busy}
-                      onClick={() => void handleDelete()}
-                      className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                      onClick={() => void handleManualScrub(name, 'NAME')}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-1 text-[11px] font-medium hover:bg-emerald-500/20 cursor-pointer"
+                      title={`Replace "${name}" with [NAME_*] everywhere in this capture`}
                     >
-                      Confirm
+                      <Eraser className="w-3 h-3" />
+                      Hide &quot;{name}&quot;
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteCap(false)}
-                      className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCustomRedactOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-[11px] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Hide custom word
+                  </button>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleApprove()}
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                Approve to Dataset
-              </button>
-            </div>
-          </>
-        )}
-      </section>
+              {/* Optional Custom Redaction Drawer (collapsed by default for clean UI) */}
+              {customRedactOpen && (
+                <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={manualScrubInput}
+                    onChange={(e) => setManualScrubInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && manualScrubInput.trim()) {
+                        e.preventDefault();
+                        void handleManualScrub(manualScrubInput);
+                      }
+                    }}
+                    placeholder="Type a name, street address, or secret..."
+                    className="flex-1 min-w-[180px] rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs"
+                  />
+                  <select
+                    aria-label="Replacement label"
+                    value={manualScrubKind}
+                    onChange={(e) =>
+                      setManualScrubKind(e.target.value as 'NAME' | 'ADDRESS' | 'TERM')
+                    }
+                    className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-1.5 text-xs font-mono"
+                  >
+                    <option value="NAME">[NAME]</option>
+                    <option value="ADDRESS">[ADDRESS]</option>
+                    <option value="TERM">[TERM]</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={addScrubToBlocklist}
+                      onChange={(e) => setAddScrubToBlocklist(e.target.checked)}
+                    />
+                    <span>Always hide</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!manualScrubInput.trim() || busy}
+                    onClick={() => void handleManualScrub(manualScrubInput)}
+                    className="rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-40"
+                  >
+                    Hide
+                  </button>
+                </div>
+              )}
+
+              {/* 1. Customer Message */}
+              <div className="space-y-1.5">
+                <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Customer Message
+                </h2>
+                <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 p-3 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
+                  {activeCapture.customerContext}
+                </div>
+              </div>
+
+              {/* 2. Word-Level Diff */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    What Changed ({Math.round(activeCapture.changeRatio * 100)}% edited)
+                  </h2>
+                </div>
+                <DiffViewer
+                  hunks={activeCapture.diffHunks}
+                  changeRatio={activeCapture.changeRatio}
+                  captureId={activeCapture.id}
+                />
+              </div>
+
+              {/* 3. Classify & Save Card */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/35 p-4 space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                      Why did the AI get this wrong?
+                    </h2>
+                    <span className="text-[11px] text-zinc-500 hidden sm:inline">
+                      Keys: J/K next · 1-6 tag · Enter save
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ERROR_TAG_META.map((tag) => {
+                      const active = selectedTags.includes(tag.id);
+                      return (
+                        <button
+                          key={tag.id}
+                          type="button"
+                          title={tag.description}
+                          onClick={() => toggleTag(tag.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                            active
+                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
+                              : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600'
+                          }`}
+                        >
+                          {active && <Check className="w-3 h-3" />}
+                          <span>{tag.label}</span>
+                          <span className="text-[10px] opacity-50 font-mono">{tag.shortcut}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedTags.includes('custom') && (
+                    <input
+                      type="text"
+                      value={customTag}
+                      onChange={(e) => setCustomTag(e.target.value)}
+                      placeholder="Custom category (e.g., VIP Escalation)"
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                      Rule note (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={qaNote}
+                      onChange={(e) => setQaNote(e.target.value)}
+                      placeholder="e.g., Return window is 30 days, not 14"
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                      Save to Test Set
+                    </label>
+                    <select
+                      value={targetDatasetId}
+                      onChange={(e) => setTargetDatasetId(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                    >
+                      {datasets.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name} ({d.version}) · {d.cases.length} cases
+                        </option>
+                      ))}
+                      <option value="__new__">+ Create New Test Set</option>
+                    </select>
+                    {targetDatasetId === '__new__' && (
+                      <input
+                        type="text"
+                        value={newDatasetName}
+                        onChange={(e) => setNewDatasetName(e.target.value)}
+                        placeholder="New test set name"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleArchive()}
+                      disabled={busy}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      Archive
+                    </button>
+                    {!confirmDeleteCap ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteCap(true)}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete
+                      </button>
+                    ) : (
+                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs">
+                        <span className="text-rose-700 dark:text-rose-300 font-medium">Delete?</span>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleDelete()}
+                          className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCap(false)}
+                          className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleApprove()}
+                    disabled={busy}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Approve &amp; Add to Test Set
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

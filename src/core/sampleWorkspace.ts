@@ -92,8 +92,8 @@ export async function seedSampleWorkspace(): Promise<SeedSampleWorkspaceResult> 
       if (approvedCases === 3) {
         const initialRun = await runEvalSuite(approved.dataset, {
           mode: 'offline_rubric',
-          baselineLabel: 'Rejected AI Drafts',
-          candidateLabel: 'Approved Human Reference',
+          baselineLabel: 'Original AI Drafts',
+          candidateLabel: 'Approved Human Replies',
         });
         await saveEvalRun(initialRun);
       }

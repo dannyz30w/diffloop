@@ -36,6 +36,14 @@ interface RegressionLabTabProps {
   onJumpToSettings: () => void;
 }
 
+const MODE_LABELS: Record<EvalRunResult['mode'], string> = {
+  offline_rubric: 'Quick Check',
+  ollama: 'Ollama',
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  gemini: 'Gemini',
+};
+
 export function RegressionLabTab({
   datasets,
   captures,
@@ -194,13 +202,13 @@ export function RegressionLabTab({
         signal: controller.signal,
         onProgress: (p) => setProgress(p),
         baselineLabel:
-          mode === 'offline_rubric' ? 'Rejected AI Drafts' : 'Baseline System Prompt',
+          mode === 'offline_rubric' ? 'Original AI Drafts' : 'Old Prompt (Before)',
         candidateLabel:
           mode === 'offline_rubric'
             ? Object.keys(cleanOverrides).length > 0
-              ? 'Pasted Candidate Drafts'
-              : 'Approved Human Reference'
-            : 'Candidate SOP System Prompt',
+              ? 'Your Pasted Replies'
+              : 'Approved Human Replies'
+            : 'New Prompt (After)',
         baselineSystemPrompt: baselinePrompt,
         candidateSystemPrompt: candidatePrompt,
         offlineCandidateOutputs:
@@ -236,21 +244,28 @@ export function RegressionLabTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Clean Page Header */}
+      <div>
+        <h1 className="text-base font-semibold tracking-tight">Test Prompts</h1>
+        <p className="text-xs text-zinc-500 mt-0.5">
+          Verify your saved rules offline or compare an old vs. updated AI system prompt to make
+          sure past mistakes stay fixed.
+        </p>
+      </div>
+
       {/* Config Panel */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                Eval Dataset
-              </label>
+              <label className="block text-[11px] font-medium text-zinc-500 mb-1">Test Set</label>
               <select
                 value={datasetId}
                 onChange={(e) => setDatasetId(e.target.value)}
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs min-w-[220px]"
               >
-                {datasets.length === 0 && <option value="">No datasets available</option>}
+                {datasets.length === 0 && <option value="">No test sets available</option>}
                 {datasets.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name} ({d.version}) · {d.cases.length} cases
@@ -261,17 +276,15 @@ export function RegressionLabTab({
 
             <div>
               <label className="block text-[11px] font-medium text-zinc-500 mb-1">
-                Runner Mode
+                How to Test
               </label>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value as EvalRunResult['mode'])}
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
               >
-                <option value="offline_rubric">
-                  Offline Rubric Check (deterministic, no network)
-                </option>
-                <option value="ollama">Ollama Local (localhost:11434)</option>
+                <option value="offline_rubric">Quick Check (Offline — no AI key needed)</option>
+                <option value="ollama">Local AI (Ollama on this computer)</option>
                 <option value="openai">OpenAI API</option>
                 <option value="anthropic">Anthropic API</option>
                 <option value="gemini">Gemini API</option>
@@ -279,14 +292,17 @@ export function RegressionLabTab({
             </div>
 
             {mode !== 'offline_rubric' && (
-              <label className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium cursor-pointer self-end">
+              <label
+                title="Use the same AI model to score tone and valid paraphrases from 1 to 5 alongside exact phrase checks"
+                className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium cursor-pointer"
+              >
                 <input
                   type="checkbox"
                   checked={useLlmJudge}
                   onChange={(e) => setUseLlmJudge(e.target.checked)}
                 />
-                <Scale className="w-3.5 h-3.5 text-emerald-500" />
-                <span>LLM Judge (1-5)</span>
+                <Scale className="w-3.5 h-3.5 text-zinc-500" />
+                <span>AI Grader (1-5)</span>
               </label>
             )}
           </div>
@@ -296,10 +312,10 @@ export function RegressionLabTab({
               <button
                 type="button"
                 onClick={handleCancelRun}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 px-3 py-2.5 text-xs font-semibold hover:bg-rose-500/20 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 px-3 py-2 text-xs font-semibold hover:bg-rose-500/20 cursor-pointer"
               >
                 <Square className="w-3.5 h-3.5" />
-                Cancel
+                Stop
               </button>
             )}
 
@@ -307,14 +323,14 @@ export function RegressionLabTab({
               type="button"
               disabled={!activeDataset || activeDataset.cases.length === 0 || running || missingCloudKey}
               onClick={() => void handleRunEval()}
-              className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
             >
               <Play className="w-3.5 h-3.5" />
               {running
-                ? `Evaluating (${progress?.completedCases ?? 0}/${progress?.totalCases ?? 0})...`
+                ? `Testing (${progress?.completedCases ?? 0}/${progress?.totalCases ?? 0})...`
                 : mode === 'offline_rubric'
-                  ? 'Verify Rubric'
-                  : 'Run Live Eval'}
+                  ? 'Run Quick Check'
+                  : 'Run Live Test'}
             </button>
           </div>
         </div>
@@ -324,9 +340,9 @@ export function RegressionLabTab({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
               <span>
-                Running {mode}
-                {mode !== 'offline_rubric' && useLlmJudge ? ' + judge' : ''}:{' '}
-                {progress.completedCases} / {progress.totalCases} cases completed
+                Running {MODE_LABELS[mode]}
+                {mode !== 'offline_rubric' && useLlmJudge ? ' + AI Grader' : ''}:{' '}
+                {progress.completedCases} / {progress.totalCases} cases
               </span>
               <span>
                 {Math.round((progress.completedCases / Math.max(progress.totalCases, 1)) * 100)}%
@@ -334,7 +350,7 @@ export function RegressionLabTab({
             </div>
             <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
               <div
-                className="h-full bg-emerald-500 transition-all duration-200"
+                className="h-full bg-zinc-900 dark:bg-zinc-100 transition-all duration-200"
                 style={{
                   width: `${Math.round(
                     (progress.completedCases / Math.max(progress.totalCases, 1)) * 100,
@@ -345,20 +361,21 @@ export function RegressionLabTab({
           </div>
         )}
 
-        {/* Honest Mode-Specific Configuration */}
+        {/* Mode-Specific Guide */}
         {mode === 'offline_rubric' ? (
           <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3.5 space-y-3">
             <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div className="flex items-start gap-2 text-xs text-zinc-600 dark:text-zinc-300 max-w-3xl">
-                <Info className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 text-xs text-zinc-600 dark:text-zinc-300 max-w-2xl">
+                <Info className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-zinc-900 dark:text-zinc-100">
-                    Offline Rubric Check (deterministic):
+                    Offline Quick Check:
                   </strong>{' '}
-                  Verifies that each case&apos;s assertions reject the original AI draft and pass{' '}
+                  Tests your saved pass/fail phrases instantly with no AI API key. It confirms your
+                  rules catch the original bad AI replies and pass{' '}
                   {hasCustomOfflineDrafts
-                    ? 'your pasted candidate responses below.'
-                    : 'the approved human reference reply. Select Ollama or an API provider above to evaluate live prompts against a model.'}
+                    ? 'the custom replies you pasted below.'
+                    : 'your approved replies (or paste any new AI reply below to test it).'}
                 </div>
               </div>
 
@@ -366,11 +383,9 @@ export function RegressionLabTab({
                 <button
                   type="button"
                   onClick={() => setCustomDraftsOpen((prev) => !prev)}
-                  className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+                  className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
                 >
-                  {customDraftsOpen
-                    ? 'Hide Custom Candidate Inputs'
-                    : 'Paste Custom Candidate Replies to Grade'}
+                  {customDraftsOpen ? 'Hide Custom Replies' : 'Test Your Own Replies'}
                 </button>
               )}
             </div>
@@ -379,8 +394,8 @@ export function RegressionLabTab({
               <div className="space-y-2.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
                 {activeDataset.cases.map((c, idx) => (
                   <div key={c.id} className="space-y-1">
-                    <label className="block text-[11px] font-mono text-zinc-500">
-                      Case #{idx + 1} Candidate Reply (leave blank to use gold human reply)
+                    <label className="block text-[11px] font-medium text-zinc-500">
+                      Case #{idx + 1} reply to test (leave blank to use approved answer)
                     </label>
                     <textarea
                       rows={2}
@@ -391,7 +406,7 @@ export function RegressionLabTab({
                           [c.id]: e.target.value,
                         }))
                       }
-                      placeholder={`Paste a new AI draft for: "${c.inputContext.slice(0, 90)}..."`}
+                      placeholder={`Paste an AI reply for: "${c.inputContext.slice(0, 85)}..."`}
                       className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2 text-xs font-mono"
                     />
                   </div>
@@ -404,8 +419,8 @@ export function RegressionLabTab({
             {missingCloudKey && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  No <strong className="uppercase">{mode}</strong> API key is saved in local
-                  Settings yet. Add a key before running live evaluations.
+                  Add your <strong className="uppercase">{mode}</strong> API key in Settings before
+                  running live tests.
                 </span>
                 <button
                   type="button"
@@ -420,11 +435,10 @@ export function RegressionLabTab({
             {mode === 'ollama' && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong>Ollama local CORS:</strong> launch Ollama with{' '}
-                  <code className="font-mono">OLLAMA_ORIGINS=&quot;*&quot; ollama serve</code> so
-                  browser requests to{' '}
-                  <code className="font-mono">{settings.byokKeys.ollamaEndpoint}</code> (model:{' '}
-                  <code className="font-mono">{activeProviderModel}</code>) succeed.
+                  <strong>Local Ollama setup:</strong> start Ollama with{' '}
+                  <code className="font-mono">OLLAMA_ORIGINS=&quot;*&quot; ollama serve</code> to
+                  connect to <code className="font-mono">{settings.byokKeys.ollamaEndpoint}</code>{' '}
+                  ({activeProviderModel}).
                 </span>
                 <button
                   type="button"
@@ -439,14 +453,17 @@ export function RegressionLabTab({
             {mode !== 'ollama' && !missingCloudKey && activeProviderModel && (
               <div className="flex items-center justify-between text-[11px] text-zinc-500">
                 <span>
-                  Active model: <code className="font-mono text-zinc-700 dark:text-zinc-300">{activeProviderModel}</code>
+                  Using model:{' '}
+                  <code className="font-mono text-zinc-700 dark:text-zinc-300">
+                    {activeProviderModel}
+                  </code>
                 </span>
                 <button
                   type="button"
                   onClick={onJumpToSettings}
                   className="underline hover:text-zinc-700 dark:hover:text-zinc-300 cursor-pointer"
                 >
-                  Change model / key
+                  Change in Settings
                 </button>
               </div>
             )}
@@ -454,20 +471,20 @@ export function RegressionLabTab({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                  Baseline System Prompt (Before)
+                  Old Prompt (Before)
                 </label>
                 <textarea
                   rows={4}
                   value={baselinePrompt}
                   onChange={(e) => setBaselinePrompt(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-zinc-400"
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                    Candidate System Prompt (After SOP Rules)
+                    New Prompt (After)
                   </label>
                   <button
                     type="button"
@@ -475,14 +492,14 @@ export function RegressionLabTab({
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:underline cursor-pointer"
                   >
                     <FileText className="w-3 h-3" />
-                    Insert Dataset SOP Rules
+                    Paste Generated Rules
                   </button>
                 </div>
                 <textarea
                   rows={4}
                   value={candidatePrompt}
                   onChange={(e) => setCandidatePrompt(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-zinc-400"
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono"
                 />
               </div>
             </div>
@@ -490,19 +507,19 @@ export function RegressionLabTab({
         )}
       </div>
 
-      {/* Eval Run History Switcher + Run-to-Run Diff Selector */}
+      {/* Previous Runs Switcher + Comparison */}
       {evalRuns.length > 0 && (
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+            <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5">
               <History className="w-3.5 h-3.5" />
-              Run History ({evalRuns.length})
-            </h3>
+              Test History ({evalRuns.length})
+            </h2>
 
             {evalRuns.length >= 2 && (
               <div className="flex items-center gap-2 text-xs">
                 <GitCompareArrows className="w-3.5 h-3.5 text-zinc-400" />
-                <span className="text-[11px] text-zinc-500">Compare active run vs:</span>
+                <span className="text-[11px] text-zinc-500">Compare with:</span>
                 <select
                   aria-label="Compare against previous run"
                   value={compareRunId}
@@ -516,7 +533,7 @@ export function RegressionLabTab({
                       const runNumber = evalRuns.length - evalRuns.findIndex((x) => x.id === r.id);
                       return (
                         <option key={r.id} value={r.id}>
-                          Run #{runNumber} ({r.mode} • {r.candidatePassRate}% pass)
+                          Run #{runNumber} ({MODE_LABELS[r.mode]} · {r.candidatePassRate}% pass)
                         </option>
                       );
                     })}
@@ -527,22 +544,21 @@ export function RegressionLabTab({
 
           <div className="flex gap-2 overflow-x-auto pb-1">
             {evalRuns.map((run, i) => {
-              const dsName =
-                datasets.find((d) => d.id === run.datasetId)?.name || 'Dataset';
+              const dsName = datasets.find((d) => d.id === run.datasetId)?.name || 'Test Set';
               const isSelected = run.id === activeRun?.id;
               return (
                 <div
                   key={run.id}
                   className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs shrink-0 transition ${
                     isSelected
-                      ? 'border-emerald-500 bg-emerald-500/10'
-                      : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                      ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-900'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900/50'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => setSelectedRunId(run.id)}
-                    className="text-left cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
+                    className="text-left cursor-pointer rounded"
                   >
                     <div className="font-semibold flex items-center gap-1.5">
                       <span className="font-mono text-[11px] text-zinc-500">
@@ -562,16 +578,16 @@ export function RegressionLabTab({
                       </span>
                     </div>
                     <div className="text-[10px] text-zinc-500 font-mono">
-                      {run.mode}
-                      {run.useLlmJudge ? '+judge' : ''} • {run.baselinePassRate}% →{' '}
-                      {run.candidatePassRate}% • {formatRelativeTime(run.createdAt)}
+                      {MODE_LABELS[run.mode]}
+                      {run.useLlmJudge ? ' + AI Grader' : ''} · {run.baselinePassRate}% →{' '}
+                      {run.candidatePassRate}% · {formatRelativeTime(run.createdAt)}
                     </div>
                   </button>
                   <button
                     type="button"
                     title="Delete run"
                     onClick={() => void handleDeleteRun(run.id)}
-                    className="text-zinc-400 hover:text-rose-500 p-1 rounded cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-rose-500"
+                    className="text-zinc-400 hover:text-rose-500 p-1 rounded cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -582,7 +598,7 @@ export function RegressionLabTab({
 
           {comparisonStats && comparedRun && (
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-900 text-xs">
-              <span className="text-zinc-500">Run Comparison Delta:</span>
+              <span className="text-zinc-500">Changes vs. compared run:</span>
               <span className="rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 font-mono font-medium">
                 +{comparisonStats.fixedCount} Fixed (FAIL → PASS)
               </span>
@@ -594,15 +610,15 @@ export function RegressionLabTab({
         </div>
       )}
 
-      {/* Scorecard Results */}
+      {/* Results Scorecard */}
       {!activeRun ? (
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-10 text-center space-y-3">
           <p className="text-xs text-zinc-500">
             {datasets.length === 0
-              ? 'No eval datasets yet. Load the 5-ticket sample suite below to explore Regression Lab immediately.'
-              : `Select an approved dataset and click ${
-                  mode === 'offline_rubric' ? 'Verify Rubric' : 'Run Live Eval'
-                } to compare Baseline vs. Candidate pass rates.`}
+              ? 'No test sets yet. Load the 5-ticket sample workspace below to try testing immediately.'
+              : `Pick a test set above and click ${
+                  mode === 'offline_rubric' ? 'Run Quick Check' : 'Run Live Test'
+                } to see your pass-rate scorecard.`}
           </p>
           {datasets.length === 0 && (
             <button
@@ -621,7 +637,7 @@ export function RegressionLabTab({
           {/* Top KPI Scorecard */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
-              <div className="text-xs text-zinc-500 mb-1">{activeRun.baselineLabel}</div>
+              <div className="text-xs text-zinc-500 mb-1">Before · {activeRun.baselineLabel}</div>
               <div className="text-3xl font-bold font-mono text-rose-600 dark:text-rose-400">
                 {activeRun.baselinePassRate}%
               </div>
@@ -632,7 +648,7 @@ export function RegressionLabTab({
             </div>
 
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
-              <div className="text-xs text-zinc-500 mb-1">{activeRun.candidateLabel}</div>
+              <div className="text-xs text-zinc-500 mb-1">After · {activeRun.candidateLabel}</div>
               <div className="text-3xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
                 {activeRun.candidatePassRate}%
               </div>
@@ -645,7 +661,7 @@ export function RegressionLabTab({
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 flex flex-col justify-between">
               <div className="text-xs text-zinc-500 flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5" />
-                Regression Delta
+                Improvement
               </div>
               <div
                 className={`text-3xl font-bold font-mono ${
@@ -657,9 +673,9 @@ export function RegressionLabTab({
                 {activeRun.delta >= 0 ? `+${activeRun.delta}%` : `${activeRun.delta}%`}
               </div>
               <div className="text-[11px] text-zinc-500">
-                Mode: <span className="font-mono">{activeRun.mode}</span>
-                {activeRun.useLlmJudge ? ' + LLM Judge' : ''} • {activeRun.datasetVersion}
-                {activeRun.aborted ? ' (Cancelled)' : ''}
+                {MODE_LABELS[activeRun.mode]}
+                {activeRun.useLlmJudge ? ' + AI Grader' : ''} · {activeRun.datasetVersion}
+                {activeRun.aborted ? ' (Stopped)' : ''}
               </div>
             </div>
           </div>
@@ -688,45 +704,49 @@ export function RegressionLabTab({
                       <span
                         className={`rounded px-2 py-0.5 text-[11px] font-medium ${
                           baseRes?.passed
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                             : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        Baseline: {baseRes?.passed ? 'PASS' : 'FAIL'} ({baseRes?.score ?? 0}%)
+                        Before: {baseRes?.passed ? 'PASS' : 'FAIL'} ({baseRes?.score ?? 0}%)
                       </span>
                       <span className="text-zinc-400 text-xs">→</span>
                       <span
                         className={`rounded px-2 py-0.5 text-[11px] font-medium ${
                           candRes.passed
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                             : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        Candidate: {candRes.passed ? 'PASS' : 'FAIL'} ({candRes.score}%)
+                        After: {candRes.passed ? 'PASS' : 'FAIL'} ({candRes.score}%)
                       </span>
 
                       {typeof candRes.llmJudgeScore === 'number' && (
                         <span className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-[11px] font-mono">
-                          Judge: {candRes.llmJudgeScore}/5
+                          AI Grade: {candRes.llmJudgeScore}/5
                         </span>
                       )}
 
                       {transition === 'fixed' && (
                         <span className="rounded bg-emerald-600 text-white px-2 py-0.5 text-[10px] font-semibold">
-                          FAIL → PASS Fixed
+                          Fixed
                         </span>
                       )}
                       {transition === 'regressed' && (
                         <span className="rounded bg-rose-600 text-white px-2 py-0.5 text-[10px] font-semibold">
-                          PASS → FAIL Regression!
+                          Regressed
                         </span>
                       )}
                     </div>
 
-                    {candRes.error && (
+                    {candRes.error ? (
                       <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
                         <AlertTriangle className="w-3.5 h-3.5" />
                         {candRes.error}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-zinc-400 hidden sm:inline">
+                        {isOpen ? 'Hide details' : 'Show details'}
                       </span>
                     )}
                   </button>
@@ -748,11 +768,11 @@ export function RegressionLabTab({
                                 : 'text-rose-600 dark:text-rose-400'
                             }`}
                           >
-                            Baseline Output ({baseRes?.passed ? 'PASS' : 'FAIL'})
+                            Before Output ({baseRes?.passed ? 'PASS' : 'FAIL'})
                           </span>
                           {typeof baseRes?.llmJudgeScore === 'number' && (
                             <span className="font-mono text-[11px] text-zinc-500">
-                              LLM Judge: {baseRes.llmJudgeScore}/5
+                              AI Grade: {baseRes.llmJudgeScore}/5
                             </span>
                           )}
                         </div>
@@ -761,7 +781,7 @@ export function RegressionLabTab({
                         </p>
                         {baseRes?.llmJudgeRationale && (
                           <p className="text-[11px] italic text-zinc-600 dark:text-zinc-400">
-                            Judge: {baseRes.llmJudgeRationale}
+                            Grader note: {baseRes.llmJudgeRationale}
                           </p>
                         )}
                         {baseRes && baseRes.failedChecks.length > 0 && (
@@ -788,11 +808,11 @@ export function RegressionLabTab({
                                 : 'text-rose-600 dark:text-rose-400'
                             }`}
                           >
-                            Candidate Output ({candRes.passed ? 'PASS' : 'FAIL'})
+                            After Output ({candRes.passed ? 'PASS' : 'FAIL'})
                           </span>
                           {typeof candRes.llmJudgeScore === 'number' && (
                             <span className="font-mono text-[11px] text-zinc-500">
-                              LLM Judge: {candRes.llmJudgeScore}/5
+                              AI Grade: {candRes.llmJudgeScore}/5
                             </span>
                           )}
                         </div>
@@ -801,7 +821,7 @@ export function RegressionLabTab({
                         </p>
                         {candRes.llmJudgeRationale && (
                           <p className="text-[11px] italic text-zinc-600 dark:text-zinc-400">
-                            Judge: {candRes.llmJudgeRationale}
+                            Grader note: {candRes.llmJudgeRationale}
                           </p>
                         )}
                         {candRes.failedChecks.length > 0 && (

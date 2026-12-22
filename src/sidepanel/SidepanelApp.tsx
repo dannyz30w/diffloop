@@ -364,7 +364,7 @@ export function SidepanelApp() {
       {/* Capture Toggle & PII Shield Status */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold">Passive Capture</span>
+          <span className="text-xs font-semibold">Auto-Capture</span>
           <button
             type="button"
             onClick={() => void toggleCapture()}
@@ -381,7 +381,7 @@ export function SidepanelApp() {
 
         <div className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span>PII Redaction Active (Email, Phone, SSN, Card, Order)</span>
+          <span>Auto-hiding emails, phones, SSNs, cards &amp; order IDs</span>
         </div>
       </div>
 
@@ -393,7 +393,7 @@ export function SidepanelApp() {
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
         >
           <Camera className="w-3.5 h-3.5" />
-          Snapshot AI Draft
+          Save Draft Snapshot
         </button>
         <button
           type="button"
@@ -401,7 +401,7 @@ export function SidepanelApp() {
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 px-3 py-2 text-xs font-semibold cursor-pointer"
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
-          Capture Now
+          Capture Edit Now
         </button>
       </div>
 

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Bot,
+  Check,
   CheckCircle2,
-  Clock,
   Inbox,
   Moon,
   Send,
@@ -70,6 +71,7 @@ export function DemoApp() {
       setAiDraftSnapshot(ticket.flawedAiDraft);
     }
     setReplyText(ticket.suggestedSopFix);
+    setNotice(null);
   }
 
   async function handleSendReply(): Promise<void> {
@@ -89,7 +91,7 @@ export function DemoApp() {
 
     if (!captured) {
       setNotice(
-        'Reply sent! Edit at least ~5% of the AI draft before sending so DiffLoop captures a meaningful correction.',
+        'No changes detected yet. Edit at least a few words of the AI draft (or click "Fill Sample Fix") before sending.',
       );
       return;
     }
@@ -106,12 +108,16 @@ export function DemoApp() {
     setReplyText('');
   }
 
+  const hasDraft = Boolean(aiDraftSnapshot);
+  const hasEdited = hasDraft && replyText.trim() !== aiDraftSnapshot.trim();
+  const activeStep: 1 | 2 | 3 = lastCaptured && !hasDraft ? 3 : hasEdited ? 3 : hasDraft ? 2 : 1;
+
   return (
     <div
       data-diffloop-self-managed="true"
       className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100"
     >
-      <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+      <header className="sticky top-0 z-20 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <a
@@ -126,7 +132,7 @@ export function DemoApp() {
                 DiffLoop Sandbox
               </span>
               <span className="ml-2 text-xs text-zinc-500 hidden md:inline">
-                Mock helpdesk composer
+                Interactive practice desk
               </span>
             </div>
           </div>
@@ -159,45 +165,129 @@ export function DemoApp() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        {/* Toast Banner when a Diff is Captured */}
+        {/* Guided 3-Step Walkthrough Bar */}
+        <section
+          aria-label="How to try the sandbox"
+          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h1 className="text-sm font-semibold">Try DiffLoop in 3 quick steps</h1>
+              <p className="text-xs text-zinc-500">
+                Pretend you are a support agent fixing a flawed AI reply. DiffLoop records your edit
+                and masks personal details automatically.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Auto PII Redaction On
+            </span>
+          </div>
+
+          <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            {[
+              {
+                num: 1,
+                title: 'Generate AI draft',
+                desc: 'Creates a flawed reply with a policy or tone mistake.',
+                done: hasDraft || Boolean(lastCaptured),
+              },
+              {
+                num: 2,
+                title: 'Fix the mistake',
+                desc: 'Edit the text yourself or click "Fill Sample Fix".',
+                done: hasEdited || Boolean(lastCaptured),
+              },
+              {
+                num: 3,
+                title: 'Send & inspect',
+                desc: 'Hit Send Reply, then review the redacted diff in Workbench.',
+                done: Boolean(lastCaptured) && !hasDraft,
+              },
+            ].map((step) => {
+              const isCurrent = activeStep === step.num && !step.done;
+              return (
+                <li
+                  key={step.num}
+                  className={`rounded-lg border px-3 py-2.5 flex items-start gap-2.5 transition ${
+                    step.done
+                      ? 'border-emerald-500/30 bg-emerald-500/[0.06]'
+                      : isCurrent
+                        ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-900/70'
+                        : 'border-zinc-200 dark:border-zinc-800/80 opacity-70'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full shrink-0 mt-0.5 flex items-center justify-center text-[11px] font-bold font-mono ${
+                      step.done
+                        ? 'bg-emerald-600 text-white'
+                        : isCurrent
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                          : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    {step.done ? <Check className="w-3 h-3" /> : step.num}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {step.title}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 leading-snug mt-0.5">{step.desc}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {/* Success Banner when a Diff is Captured */}
         {lastCaptured && (
           <div
             role="status"
             className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3"
           >
-            <div className="flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-200">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span>
-                <strong>Saved to IndexedDB ({lastCaptured.orderId}):</strong>{' '}
-                {Math.round(lastCaptured.diff.changeRatio * 100)}% diff captured (
-                {lastCaptured.diff.redactionReport.totalRedacted} PII tokens redacted).
-              </span>
+            <div className="flex items-start gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-semibold">
+                  Edit captured for {lastCaptured.orderId} ({Math.round(lastCaptured.diff.changeRatio * 100)}% changed ·{' '}
+                  {lastCaptured.diff.redactionReport.totalRedacted} personal details hidden)
+                </div>
+                <div className="text-[11px] opacity-85 mt-0.5">
+                  Next: open the Workbench to see the side-by-side diff, tag the mistake, and turn
+                  it into a reusable test case.
+                </div>
+              </div>
             </div>
             <a
               href="./dashboard.html"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3.5 py-2 text-xs font-semibold shrink-0"
             >
-              Inspect in Workbench
+              Review in Workbench
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
         )}
 
         {notice && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-            {notice}
+          <div
+            role="alert"
+            className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{notice}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Ticket Queue */}
           <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
             <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
               <span className="text-xs font-semibold flex items-center gap-1.5">
-                <Inbox className="w-3.5 h-3.5" />
-                Open Tickets ({DEMO_TICKETS.length})
+                <Inbox className="w-3.5 h-3.5 text-zinc-500" />
+                Sample Tickets ({DEMO_TICKETS.length})
               </span>
-              <span className="text-[11px] text-zinc-500">Synthetic PII fixtures</span>
+              <span className="text-[11px] text-zinc-500">Pick any ticket</span>
             </div>
 
             <div className="divide-y divide-zinc-100 dark:divide-zinc-900">
@@ -210,19 +300,19 @@ export function DemoApp() {
                     onClick={() => selectTicket(t.id)}
                     className={`w-full text-left p-3.5 transition cursor-pointer ${
                       active
-                        ? 'bg-zinc-100 dark:bg-zinc-900 border-l-2 border-l-emerald-500'
+                        ? 'bg-zinc-100 dark:bg-zinc-900 border-l-2 border-l-zinc-900 dark:border-l-zinc-100'
                         : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/40'
                     }`}
                   >
                     <div className="flex items-center justify-between text-[11px] mb-1">
                       <span className="font-mono text-zinc-500">{t.orderId}</span>
-                      <span className="rounded bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px]">
+                      <span className="rounded bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-700 dark:text-zinc-300">
                         {t.category}
                       </span>
                     </div>
                     <div className="text-xs font-semibold">{t.title}</div>
                     <div className="text-[11px] text-zinc-500 mt-0.5">
-                      {t.customerName} • {t.customerEmail}
+                      {t.customerName} · {t.customerEmail}
                     </div>
                   </button>
                 );
@@ -232,17 +322,14 @@ export function DemoApp() {
 
           {/* Right Helpdesk Composer */}
           <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-              <div>
-                <h1 className="text-base font-bold">{ticket.title}</h1>
-                <p className="text-xs text-zinc-500">
-                  Customer: {ticket.customerName} ({ticket.customerEmail} • {ticket.customerPhone})
-                </p>
+            <div className="pb-3.5 border-b border-zinc-200 dark:border-zinc-800 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold">{ticket.title}</h2>
+                <span className="font-mono text-[11px] text-zinc-500">{ticket.orderId}</span>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                PII Redactor Active
-              </span>
+              <p className="text-xs text-zinc-500">
+                From {ticket.customerName} · {ticket.customerEmail} · {ticket.customerPhone}
+              </p>
             </div>
 
             {/* Incoming Customer Message */}
@@ -258,77 +345,99 @@ export function DemoApp() {
               </p>
             </div>
 
-            {/* AI Copilot Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleGenerateAiDraft}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+            {/* Composer Toolbar & Reply Box */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="demo-reply-box"
+                  className="text-xs font-semibold text-zinc-800 dark:text-zinc-200"
                 >
-                  <Bot className="w-3.5 h-3.5" />
-                  Generate AI Draft
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApplySuggestedFix}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
-                >
-                  <Wand2 className="w-3.5 h-3.5 text-emerald-500" />
-                  Apply Suggested SOP Fix
-                </button>
+                  Your Reply
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiDraft}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      !hasDraft
+                        ? 'bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950'
+                        : 'border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <Bot className="w-3.5 h-3.5" />
+                    1. Generate AI Draft
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApplySuggestedFix}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      hasDraft && !hasEdited
+                        ? 'bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950'
+                        : 'border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <Wand2 className="w-3.5 h-3.5" />
+                    2. Fill Sample Fix
+                  </button>
+                </div>
               </div>
 
-              {aiDraftSnapshot &&
-                (replyText.trim() !== aiDraftSnapshot.trim() ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Edited: click Send Reply to capture diff &amp; redact PII
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
-                    <Clock className="w-3.5 h-3.5" />
-                    Draft snapshotted: edit below, then click Send Reply
-                  </span>
-                ))}
-            </div>
+              {/* Contextual Guidance Callout */}
+              {hasDraft && (
+                <div
+                  className={`rounded-lg border px-3.5 py-2.5 text-xs flex items-start gap-2 ${
+                    hasEdited
+                      ? 'border-emerald-500/30 bg-emerald-500/[0.07] text-emerald-800 dark:text-emerald-200'
+                      : 'border-amber-500/30 bg-amber-500/[0.07] text-amber-900 dark:text-amber-200'
+                  }`}
+                >
+                  {hasEdited ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    {hasEdited ? (
+                      <span>
+                        <strong>Ready to capture.</strong> Click <strong>Send Reply</strong> below
+                        to save the edit and automatically mask the email, phone, and order number.
+                      </span>
+                    ) : (
+                      <span>
+                        <strong>What the AI got wrong:</strong> {ticket.flawHint} Edit the text
+                        below or click <strong>2. Fill Sample Fix</strong>.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
-            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 px-3 py-2 text-[11px] text-zinc-500">
-              <strong>Fixture flaw:</strong> {ticket.flawHint}
-            </div>
-
-            {/* Reply Textarea */}
-            <div className="space-y-2">
-              <label
-                htmlFor="demo-reply-box"
-                className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400"
-              >
-                Agent Reply Box (keep fake email/phone/order ID in text to see PII redaction)
-              </label>
               <textarea
                 id="demo-reply-box"
-                rows={6}
+                rows={5}
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Click 'Generate AI Draft' above, fix the mistake, and click 'Send Reply'..."
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                placeholder='Click "1. Generate AI Draft" above to see a flawed AI reply, then fix it before sending...'
+                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-zinc-400/50"
               />
-            </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-zinc-500 font-mono">
-                Writes to browser IndexedDB (diffloop_db)
-              </span>
-              <button
-                type="button"
-                data-diffloop-send="true"
-                disabled={!replyText.trim()}
-                onClick={() => void handleSendReply()}
-                className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
-              >
-                <Send className="w-3.5 h-3.5" />
-                Send Reply
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span className="text-[11px] text-zinc-500">
+                  Tip: leave the sample email, phone, or order ID in the text to watch DiffLoop mask
+                  them automatically.
+                </span>
+                <button
+                  type="button"
+                  data-diffloop-send="true"
+                  disabled={!replyText.trim()}
+                  onClick={() => void handleSendReply()}
+                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-40 shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  3. Send Reply
+                </button>
+              </div>
             </div>
           </section>
         </div>

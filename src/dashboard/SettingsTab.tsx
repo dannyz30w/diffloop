@@ -4,6 +4,8 @@ import {
   AlertCircle,
   Download,
   GitMerge,
+  Globe,
+  HardDrive,
   KeyRound,
   Save,
   Shield,
@@ -115,7 +117,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     });
     setStatusMsg({
       kind: 'success',
-      text: 'Settings saved locally to IndexedDB + chrome.storage.local.',
+      text: 'Settings saved locally in your browser.',
     });
     await onRefresh();
   }
@@ -129,7 +131,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     );
     setStatusMsg({
       kind: 'success',
-      text: 'Exported workspace JSON (API keys excluded for safe sharing).',
+      text: 'Backup exported (your API keys were automatically left out).',
     });
   }
 
@@ -140,19 +142,19 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       if (mode === 'merge') {
         setStatusMsg({
           kind: 'success',
-          text: `Merged ${result.summary.addedCaptures} new capture(s) (${result.summary.totalCaptures} total captures, ${result.summary.totalDatasets} dataset(s)). Existing data & keys preserved.`,
+          text: `Merged ${result.summary.addedCaptures} new edit(s) (${result.summary.totalCaptures} total edits, ${result.summary.totalDatasets} test set(s)). Existing items & keys kept safe.`,
         });
       } else {
         setStatusMsg({
           kind: 'success',
-          text: `Restored full backup (${result.summary.totalCaptures} capture(s), ${result.summary.totalDatasets} dataset(s)).`,
+          text: `Restored backup (${result.summary.totalCaptures} edit(s), ${result.summary.totalDatasets} test set(s)).`,
         });
       }
       await onRefresh();
     } catch (err) {
       setStatusMsg({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Failed to import JSON.',
+        text: err instanceof Error ? err.message : 'Failed to import JSON file.',
       });
     }
   }
@@ -162,13 +164,40 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     setConfirmWipe(false);
     setStatusMsg({
       kind: 'success',
-      text: 'All local workspace data and extension badge state reset to defaults.',
+      text: 'All local edits, test sets, and settings were reset to defaults.',
     });
     await onRefresh();
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Page Header + Persistent Save Button */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-base font-semibold tracking-tight">Settings</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Choose which websites DiffLoop watches, what personal info gets hidden, optional AI
+            keys, and backups.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {isDirty && (
+            <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+              Unsaved changes
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer transition"
+          >
+            <Save className="w-3.5 h-3.5" />
+            Save Settings
+          </button>
+        </div>
+      </div>
+
       {statusMsg && (
         <div
           role={statusMsg.kind === 'error' ? 'alert' : 'status'}
@@ -182,10 +211,14 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         </div>
       )}
 
+      {/* Row 1: Capture Websites + Privacy Auto-Redaction */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Domain Allowlist & Capture Rules */}
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
-          <h3 className="text-sm font-semibold">Capture &amp; Domain Allowlist</h3>
+        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-zinc-500" />
+            <h2 className="text-sm font-semibold">Auto-Capture &amp; Allowed Websites</h2>
+          </div>
+
           <label className="flex items-center gap-2.5 text-xs cursor-pointer">
             <input
               type="checkbox"
@@ -193,12 +226,12 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               onChange={(e) => setCaptureEnabled(e.target.checked)}
               className="rounded"
             />
-            <span>Enable passive capture on allowlisted domains</span>
+            <span>Automatically watch for edited AI drafts on allowed websites</span>
           </label>
 
           <div>
             <label className="block text-xs text-zinc-500 mb-1">
-              Minimum Diff Change Ratio (0.00 – 1.00, default 0.05; set 0 to capture every edit)
+              Minimum edit size to record (0.05 = 5% changed; set 0 to record any edit)
             </label>
             <input
               type="number"
@@ -213,7 +246,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
 
           <div>
             <label className="block text-xs text-zinc-500 mb-1">
-              Allowlisted Hostnames (one per line)
+              Allowed websites (one domain per line)
             </label>
             <textarea
               rows={7}
@@ -222,18 +255,17 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono"
             />
           </div>
-        </div>
+        </section>
 
-        {/* On-Device PII Shield */}
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
           <div>
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-500" />
-              <h3 className="text-sm font-semibold">Structured PII Redaction</h3>
+              <h2 className="text-sm font-semibold">Privacy &amp; Auto-Redaction</h2>
             </div>
             <p className="text-[11px] text-zinc-500 mt-1">
-              Redacts structured identifiers below before storage. Use Manual Redaction in Review
-              Queue or Custom Terms below for personal names.
+              Selected personal details are replaced with safe placeholders before anything is saved
+              to your browser.
             </p>
           </div>
 
@@ -243,9 +275,9 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 ['email', 'Emails'],
                 ['phone', 'Phone Numbers'],
                 ['ssn', 'US SSNs'],
-                ['creditCard', 'Luhn Credit Cards'],
+                ['creditCard', 'Credit Cards'],
                 ['orderId', 'Order / Ticket IDs'],
-                ['customTerm', 'Custom Terms'],
+                ['customTerm', 'Custom Words'],
               ] as Array<[keyof PiiToggles, string]>
             ).map(([key, label]) => (
               <label key={key} className="flex items-center gap-2 cursor-pointer">
@@ -263,20 +295,20 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
 
           <div>
             <label className="block text-xs text-zinc-500 mb-1">
-              Custom Org Blocklist Terms (comma-separated, case-insensitive)
+              Custom words to always hide (comma-separated)
             </label>
             <input
               type="text"
               value={customTermsText}
               onChange={(e) => setCustomTermsText(e.target.value)}
-              placeholder="e.g., ProjectApollo, InternalCodename, VIPClientName"
+              placeholder="e.g., ProjectApollo, InternalCodename, ClientName"
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs"
             />
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-medium text-zinc-500">
-              Live Redaction Sandbox
+              Try redaction live
             </label>
             <input
               type="text"
@@ -286,30 +318,30 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
             />
             <div className="rounded-lg bg-zinc-100 dark:bg-zinc-900 p-2.5 text-xs font-mono text-emerald-700 dark:text-emerald-300">
               {previewResult.redactedText || '(empty)'} ({previewResult.report.totalRedacted}{' '}
-              scrubbed)
+              hidden)
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* BYOK Local Key Vault + 1-Click Test Connection */}
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+      {/* Card 3: Optional AI Providers */}
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
-            <h3 className="text-sm font-semibold">Model Providers &amp; API Keys</h3>
+            <h2 className="text-sm font-semibold">AI Providers (Optional — for Live Prompt Tests)</h2>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
             <AlertCircle className="w-3.5 h-3.5" />
-            Stored in local IndexedDB only; excluded from JSON workspace exports.
+            Saved only in this browser and excluded from backup exports.
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           {/* Ollama */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">Ollama Endpoint</label>
+              <label className="text-[11px] font-medium text-zinc-500">Local Ollama</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -317,7 +349,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
               >
                 <Activity className="w-2.5 h-2.5 text-emerald-500" />
-                {testingProvider === 'ollama' ? 'Pinging...' : 'Test Connection'}
+                {testingProvider === 'ollama' ? 'Checking...' : 'Test'}
               </button>
             </div>
             <input
@@ -334,10 +366,8 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 font-mono"
             />
             <p className="text-[10px] text-zinc-500 leading-snug">
-              CORS tip: start with{' '}
-              <code className="font-mono text-zinc-700 dark:text-zinc-300">
-                OLLAMA_ORIGINS=&quot;*&quot; ollama serve
-              </code>
+              Run <code className="font-mono">OLLAMA_ORIGINS=&quot;*&quot; ollama serve</code> for
+              browser access.
             </p>
             {pingResults.ollama && (
               <p
@@ -355,7 +385,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* OpenAI */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">OpenAI API Key</label>
+              <label className="text-[11px] font-medium text-zinc-500">OpenAI API Key</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -363,7 +393,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
               >
                 <Activity className="w-2.5 h-2.5 text-emerald-500" />
-                {testingProvider === 'openai' ? 'Pinging...' : 'Test Connection'}
+                {testingProvider === 'openai' ? 'Checking...' : 'Test'}
               </button>
             </div>
             <input
@@ -395,7 +425,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* Anthropic */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">Anthropic API Key</label>
+              <label className="text-[11px] font-medium text-zinc-500">Anthropic API Key</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -403,7 +433,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
               >
                 <Activity className="w-2.5 h-2.5 text-emerald-500" />
-                {testingProvider === 'anthropic' ? 'Pinging...' : 'Test Connection'}
+                {testingProvider === 'anthropic' ? 'Checking...' : 'Test'}
               </button>
             </div>
             <input
@@ -435,7 +465,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           {/* Gemini */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-zinc-500">Gemini API Key</label>
+              <label className="text-[11px] font-medium text-zinc-500">Gemini API Key</label>
               <button
                 type="button"
                 disabled={testingProvider !== null}
@@ -443,7 +473,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
               >
                 <Activity className="w-2.5 h-2.5 text-emerald-500" />
-                {testingProvider === 'gemini' ? 'Pinging...' : 'Test Connection'}
+                {testingProvider === 'gemini' ? 'Checking...' : 'Test'}
               </button>
             </div>
             <input
@@ -472,8 +502,22 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
             )}
           </div>
         </div>
+      </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+      {/* Card 4: Dedicated Backup, Share & Reset Card */}
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-3.5">
+        <div>
+          <div className="flex items-center gap-2">
+            <HardDrive className="w-4 h-4 text-zinc-500" />
+            <h2 className="text-sm font-semibold">Backup, Share &amp; Reset</h2>
+          </div>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            Export a JSON file to back up your workspace or share captured edits with a teammate
+            (API keys are never included).
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -481,7 +525,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Workspace JSON (no keys)
+              Export Backup (No Keys)
             </button>
 
             <input
@@ -501,7 +545,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 px-3 py-2 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5" />
-              Merge Captures JSON
+              Merge Teammate File
             </button>
 
             <input
@@ -523,54 +567,40 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
               <Upload className="w-3.5 h-3.5" />
               Restore Backup (Replace)
             </button>
-
-            {!confirmWipe ? (
-              <button
-                type="button"
-                onClick={() => setConfirmWipe(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Reset Database
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
-                <span className="text-rose-700 dark:text-rose-300 font-medium">Wipe all local data?</span>
-                <button
-                  type="button"
-                  onClick={() => void handleConfirmedWipe()}
-                  className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
-                >
-                  Confirm
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmWipe(false)}
-                  className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {isDirty && (
-              <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                Unsaved changes
-              </span>
-            )}
+          {!confirmWipe ? (
             <button
               type="button"
-              onClick={() => void handleSave()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer transition"
+              onClick={() => setConfirmWipe(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
             >
-              <Save className="w-3.5 h-3.5" />
-              Save Settings
+              <Trash2 className="w-3.5 h-3.5" />
+              Reset All Data
             </button>
-          </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
+              <span className="text-rose-700 dark:text-rose-300 font-medium">
+                Erase all local data?
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleConfirmedWipe()}
+                className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmWipe(false)}
+                className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

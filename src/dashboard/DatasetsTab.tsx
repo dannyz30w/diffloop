@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronRight,
   Copy,
   DatabaseZap,
   Download,
@@ -137,7 +139,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
       } else {
         throw new Error('Clipboard API unavailable');
       }
-      setCopiedMsg('Copied SOP Rules Markdown to clipboard.');
+      setCopiedMsg('Copied!');
     } catch {
       try {
         const ta = document.createElement('textarea');
@@ -148,9 +150,9 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        setCopiedMsg('Copied SOP Rules Markdown to clipboard.');
+        setCopiedMsg('Copied!');
       } catch {
-        setCopiedMsg('Clipboard access blocked — select text in preview to copy.');
+        setCopiedMsg('Select text to copy');
       }
     }
     window.setTimeout(() => setCopiedMsg(null), 2500);
@@ -160,204 +162,213 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     ? `${activeDataset.name.toLowerCase().replace(/\s+/g, '-')}-${activeDataset.version}`
     : 'dataset';
 
+  const canExport = Boolean(activeDataset && activeDataset.cases.length > 0);
+
   return (
-    <div className="space-y-6">
-      {/* Top Dataset Selector & Version Controls */}
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
-            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium min-w-[220px]"
-          >
-            {datasets.length === 0 && <option value="">No datasets yet</option>}
-            {datasets.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.version}) · {d.cases.length} cases
-              </option>
-            ))}
-          </select>
+    <div className="space-y-5">
+      {/* Clean Page Header */}
+      <div>
+        <h1 className="text-base font-semibold tracking-tight">Test Sets &amp; Export</h1>
+        <p className="text-xs text-zinc-500 mt-0.5">
+          Manage your saved examples, tune automatic pass/fail checks, copy prompt instructions, or
+          export files for spreadsheets and AI tools.
+        </p>
+      </div>
 
-          <button
-            type="button"
-            disabled={!activeDataset}
-            onClick={() => void handleBumpVersion()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
-          >
-            <GitBranchPlus className="w-3.5 h-3.5" />
-            Snapshot Next Version
-          </button>
+      {/* Unified Test Set Bar & Compact Export Strip */}
+      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Select test set"
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium min-w-[220px]"
+            >
+              {datasets.length === 0 && <option value="">No test sets yet</option>}
+              {datasets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.version}) · {d.cases.length} cases
+                </option>
+              ))}
+            </select>
 
-          {activeDataset &&
-            (!confirmDeleteDs ? (
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteDs(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                title="Delete dataset"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
-                <span className="text-rose-700 dark:text-rose-300 font-medium">
-                  Delete dataset?
-                </span>
+            <button
+              type="button"
+              disabled={!activeDataset}
+              onClick={() => void handleBumpVersion()}
+              title="Duplicate this test set under the next version number (e.g., v1.1)"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+            >
+              <GitBranchPlus className="w-3.5 h-3.5" />
+              Save New Version
+            </button>
+
+            {activeDataset &&
+              (!confirmDeleteDs ? (
                 <button
                   type="button"
-                  onClick={() => void handleDeleteDataset()}
-                  className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                  onClick={() => setConfirmDeleteDs(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  title="Delete dataset"
                 >
-                  Confirm
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteDs(false)}
-                  className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            ))}
+              ) : (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs">
+                  <span className="text-rose-700 dark:text-rose-300 font-medium">
+                    Delete dataset?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteDataset()}
+                    className="rounded bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 font-semibold cursor-pointer"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteDs(false)}
+                    className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newName.trim()) {
+                  e.preventDefault();
+                  void handleCreateDataset();
+                }
+              }}
+              placeholder="New dataset name..."
+              className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs w-44"
+            />
+            <button
+              type="button"
+              disabled={!newName.trim()}
+              onClick={() => void handleCreateDataset()}
+              className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-40"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Create
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && newName.trim()) {
-                e.preventDefault();
-                void handleCreateDataset();
-              }
-            }}
-            placeholder="New dataset name..."
-            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent px-3 py-2 text-xs w-44"
-          />
-          <button
-            type="button"
-            onClick={() => void handleCreateDataset()}
-            className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-2 text-xs font-semibold cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Create
-          </button>
+        {/* Compact Single-Row Export Bar */}
+        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-zinc-500">Download or copy:</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void handleCopySop()}
+              title="Copy formatted system prompt rules to paste into ChatGPT, Claude, or your AI config"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+            >
+              <Copy className="w-3 h-3" />
+              {copiedMsg || 'Copy Prompt Rules'}
+            </button>
+
+            <button
+              type="button"
+              disabled={!canExport}
+              title="Download spreadsheet-safe CSV (Excel & Google Sheets compatible)"
+              onClick={() => {
+                if (!activeDataset) return;
+                downloadTextFile(
+                  `${slugBase}.csv`,
+                  exportCSV(activeDataset),
+                  'text/csv;charset=utf-8',
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+            >
+              <Download className="w-3 h-3 text-zinc-500" />
+              Spreadsheet (.csv)
+            </button>
+
+            <button
+              type="button"
+              disabled={!canExport}
+              title="Download OpenAI / SFT chat training JSONL"
+              onClick={() => {
+                if (!activeDataset) return;
+                downloadTextFile(
+                  `${slugBase}.jsonl`,
+                  exportJSONL(activeDataset),
+                  'application/x-ndjson',
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+            >
+              <Download className="w-3 h-3 text-zinc-500" />
+              Chat JSONL
+            </button>
+
+            <button
+              type="button"
+              disabled={!canExport}
+              title="Download preference pairs (prompt, chosen, rejected) for DPO fine-tuning"
+              onClick={() => {
+                if (!activeDataset) return;
+                downloadTextFile(
+                  `${slugBase}-dpo.jsonl`,
+                  exportDpoJSONL(activeDataset),
+                  'application/x-ndjson',
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+            >
+              <Download className="w-3 h-3 text-zinc-500" />
+              DPO Pairs
+            </button>
+
+            <button
+              type="button"
+              disabled={!canExport}
+              title="Download drop-in Promptfoo CI test config (promptfooconfig.yaml)"
+              onClick={() => {
+                if (!activeDataset) return;
+                downloadTextFile(
+                  `${slugBase}-promptfoo.yaml`,
+                  exportPromptfooYAML(activeDataset),
+                  'text/yaml;charset=utf-8',
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+            >
+              <Download className="w-3 h-3 text-zinc-500" />
+              Promptfoo YAML
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 5-Format Export Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <button
-          type="button"
-          disabled={!activeDataset || activeDataset.cases.length === 0}
-          onClick={() => {
-            if (!activeDataset) return;
-            downloadTextFile(`${slugBase}.jsonl`, exportJSONL(activeDataset), 'application/x-ndjson');
-          }}
-          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer disabled:opacity-40"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold">Chat JSONL</span>
-            <Download className="w-3.5 h-3.5 text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-500">
-            SFT / OpenAI Evals messages + rejected metadata.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          disabled={!activeDataset || activeDataset.cases.length === 0}
-          onClick={() => {
-            if (!activeDataset) return;
-            downloadTextFile(
-              `${slugBase}-dpo.jsonl`,
-              exportDpoJSONL(activeDataset),
-              'application/x-ndjson',
-            );
-          }}
-          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer disabled:opacity-40"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold">DPO Pairs JSONL</span>
-            <Download className="w-3.5 h-3.5 text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-500">
-            Preference pairs (prompt, chosen, rejected) for TRL.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          disabled={!activeDataset || activeDataset.cases.length === 0}
-          onClick={() => {
-            if (!activeDataset) return;
-            downloadTextFile(
-              `${slugBase}-promptfoo.yaml`,
-              exportPromptfooYAML(activeDataset),
-              'text/yaml;charset=utf-8',
-            );
-          }}
-          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer disabled:opacity-40"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold">Promptfoo YAML</span>
-            <Download className="w-3.5 h-3.5 text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-500">
-            Drop-in CI suite with icontains / regex assertions.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          disabled={!activeDataset || activeDataset.cases.length === 0}
-          onClick={() => {
-            if (!activeDataset) return;
-            downloadTextFile(
-              `${slugBase}.csv`,
-              exportCSV(activeDataset),
-              'text/csv;charset=utf-8',
-            );
-          }}
-          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer disabled:opacity-40"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold">Safe CSV</span>
-            <Download className="w-3.5 h-3.5 text-zinc-500" />
-          </div>
-          <p className="text-[11px] text-zinc-500">
-            RFC-4180 escaped &amp; formula-injection neutralized.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void handleCopySop()}
-          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold">Copy SOP Markdown</span>
-            <Copy className="w-3.5 h-3.5 text-emerald-500" />
-          </div>
-          <p className="text-[11px] text-zinc-500">
-            {copiedMsg || 'Paste-ready system prompt guardrails.'}
-          </p>
-        </button>
-      </div>
-
-      {/* Cases & Rubric Editor + Scoped SOP Preview */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Cases & Rules Editor + Generated Prompt Rules */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Dataset Cases &amp; Deterministic Rubrics
-          </h3>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              Saved Test Cases ({activeDataset?.cases.length ?? 0})
+            </h2>
+            <span className="text-[11px] text-zinc-500">
+              Check rules auto-derived from your edits
+            </span>
+          </div>
+
           {!activeDataset || activeDataset.cases.length === 0 ? (
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center space-y-3">
               <p className="text-xs text-zinc-500">
-                No cases in this dataset yet. Approve diffs from the Review Queue or load the sample
-                suite below.
+                No test cases in this set yet. Approve edits in <strong>1. Review Edits</strong> or
+                load the 5-ticket sample workspace below.
               </p>
               {datasets.length === 0 && (
                 <button
@@ -385,17 +396,17 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
           )}
         </div>
 
-        {/* Live Dataset-Scoped SOP Rules Markdown Preview */}
-        <div className="lg:col-span-5 space-y-3">
+        {/* Right Pane: Ready-to-Paste Prompt Rules */}
+        <div className="lg:col-span-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
-              <FileCode2 className="w-3.5 h-3.5" />
-              Compiled SOP Prompt Rules
-            </h3>
+            <h2 className="text-xs font-semibold flex items-center gap-1.5">
+              <FileCode2 className="w-3.5 h-3.5 text-zinc-500" />
+              Generated Prompt Rules
+            </h2>
 
             <div
               role="group"
-              aria-label="SOP compilation scope"
+              aria-label="Rule scope"
               className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 p-0.5 text-[11px]"
             >
               <button
@@ -407,7 +418,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                     : 'text-zinc-500'
                 }`}
               >
-                Selected Dataset
+                This Set
               </button>
               <button
                 type="button"
@@ -418,12 +429,17 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                     : 'text-zinc-500'
                 }`}
               >
-                All Approved
+                All Saved
               </button>
             </div>
           </div>
 
-          <pre className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4 text-[11px] font-mono whitespace-pre-wrap leading-relaxed max-h-[560px] overflow-y-auto text-zinc-700 dark:text-zinc-300">
+          <p className="text-[11px] text-zinc-500 leading-relaxed">
+            Copy and paste these guidelines into your AI tool&apos;s system prompt so it stops
+            repeating the mistakes you corrected.
+          </p>
+
+          <pre className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 text-[11px] font-mono whitespace-pre-wrap leading-relaxed max-h-[520px] overflow-y-auto text-zinc-700 dark:text-zinc-300">
             {sopMarkdown}
           </pre>
         </div>
@@ -451,12 +467,18 @@ function CaseRubricCard({
   const [maxWords, setMaxWords] = useState(
     evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '',
   );
+  const [advancedOpen, setAdvancedOpen] = useState(
+    Boolean(evalCase.rubric.regexMustMatch || evalCase.rubric.maxWords),
+  );
 
   useEffect(() => {
     setMustContain(evalCase.rubric.mustContain.join(', '));
     setMustNotContain(evalCase.rubric.mustNotContain.join(', '));
     setRegexMustMatch(evalCase.rubric.regexMustMatch ?? '');
     setMaxWords(evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '');
+    if (evalCase.rubric.regexMustMatch || evalCase.rubric.maxWords) {
+      setAdvancedOpen(true);
+    }
   }, [evalCase]);
 
   const regexError = useMemo(() => {
@@ -484,7 +506,7 @@ function CaseRubricCard({
           {evalCase.tags.map((t) => (
             <span
               key={t}
-              className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-mono"
+              className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600 dark:text-zinc-400"
             >
               {t}
             </span>
@@ -510,12 +532,12 @@ function CaseRubricCard({
             className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
           >
             <Save className="w-3 h-3" />
-            {justSaved ? 'Saved' : 'Save Rubric'}
+            {justSaved ? 'Saved' : 'Save Rules'}
           </button>
 
           <button
             type="button"
-            title="Remove case from dataset"
+            title="Remove case from test set"
             aria-label={`Remove case ${index + 1} from dataset`}
             onClick={onRemove}
             className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 p-1 text-zinc-400 hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
@@ -526,20 +548,20 @@ function CaseRubricCard({
       </div>
 
       <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2">
-        <strong className="text-zinc-800 dark:text-zinc-200">Context:</strong>{' '}
+        <strong className="text-zinc-800 dark:text-zinc-200">Customer asked:</strong>{' '}
         {evalCase.inputContext}
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
         <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-2.5">
           <div className="font-semibold text-rose-600 dark:text-rose-400 mb-1">
-            Rejected AI Draft
+            AI Draft (Avoid)
           </div>
           <p className="text-zinc-700 dark:text-zinc-300 line-clamp-3">{evalCase.badAiOutput}</p>
         </div>
         <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-2.5">
-          <div className="font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
-            Expected Human Final
+          <div className="font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
+            Approved Reply (Target)
           </div>
           <p className="text-zinc-700 dark:text-zinc-300 line-clamp-3">
             {evalCase.expectedHumanOutput}
@@ -550,7 +572,7 @@ function CaseRubricCard({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
           <label className="block text-[11px] text-zinc-500 mb-1">
-            mustContain (comma-separated)
+            Must include phrases (comma-separated)
           </label>
           <input
             type="text"
@@ -561,7 +583,7 @@ function CaseRubricCard({
         </div>
         <div>
           <label className="block text-[11px] text-zinc-500 mb-1">
-            mustNotContain (comma-separated)
+            Must avoid phrases (comma-separated)
           </label>
           <input
             type="text"
@@ -570,34 +592,58 @@ function CaseRubricCard({
             className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
           />
         </div>
-        <div>
-          <label className="block text-[11px] text-zinc-500 mb-1">regexMustMatch (optional)</label>
-          <input
-            type="text"
-            value={regexMustMatch}
-            onChange={(e) => setRegexMustMatch(e.target.value)}
-            placeholder="e.g. 3-5 business days"
-            className={`w-full rounded-md border bg-transparent px-2.5 py-1.5 text-xs font-mono ${
-              regexError
-                ? 'border-rose-500 text-rose-600 dark:text-rose-400'
-                : 'border-zinc-200 dark:border-zinc-800'
-            }`}
-          />
-          {regexError && (
-            <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">{regexError}</p>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((prev) => !prev)}
+          className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+        >
+          {advancedOpen ? (
+            <ChevronDown className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5" />
           )}
-        </div>
-        <div>
-          <label className="block text-[11px] text-zinc-500 mb-1">maxWords (optional)</label>
-          <input
-            type="number"
-            min={1}
-            value={maxWords}
-            onChange={(e) => setMaxWords(e.target.value)}
-            placeholder="e.g. 120"
-            className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
-          />
-        </div>
+          Advanced checks (regex pattern &amp; word limit)
+        </button>
+
+        {advancedOpen && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
+            <div>
+              <label className="block text-[11px] text-zinc-500 mb-1">
+                Regex pattern (optional)
+              </label>
+              <input
+                type="text"
+                value={regexMustMatch}
+                onChange={(e) => setRegexMustMatch(e.target.value)}
+                placeholder="e.g. 3-5 business days"
+                className={`w-full rounded-md border bg-transparent px-2.5 py-1.5 text-xs font-mono ${
+                  regexError
+                    ? 'border-rose-500 text-rose-600 dark:text-rose-400'
+                    : 'border-zinc-200 dark:border-zinc-800'
+                }`}
+              />
+              {regexError && (
+                <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">{regexError}</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-[11px] text-zinc-500 mb-1">
+                Max word count (optional)
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={maxWords}
+                onChange={(e) => setMaxWords(e.target.value)}
+                placeholder="e.g. 120"
+                className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-transparent px-2.5 py-1.5 text-xs font-mono"
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
