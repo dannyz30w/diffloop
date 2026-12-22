@@ -6,16 +6,20 @@ import {
   Code2,
   Copy,
   Download,
+  Eraser,
+  Eye,
   GitMerge,
   Globe,
   HardDrive,
   KeyRound,
   RefreshCw,
   Save,
+  Send,
   Shield,
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react';
 import {
   testProviderConnection,
@@ -32,13 +36,54 @@ import {
   saveSettings,
 } from '../core/storage';
 import {
+  dropLineFromCapture,
   GOOGLE_APPS_SCRIPT_TEMPLATE,
   isTeamSyncConfigured,
+  maskTermInCapturePreview,
   pullCapturesFromTeam,
+  pushCaptureToTeam,
+  sanitizeCaptureForTeamPush,
   testTeamSyncConnection,
 } from '../core/teamSync';
-import type { PiiToggles, TeamSyncConfig, TeamSyncMode, WorkspaceSettings } from '../core/types';
+import type {
+  CapturedDiff,
+  PiiToggles,
+  TeamSyncConfig,
+  TeamSyncMode,
+  WorkspaceSettings,
+} from '../core/types';
 import { copyTextToClipboard, downloadTextFile } from '../shared/uiUtils';
+
+function buildFallbackSyncPreviewCapture(): CapturedDiff {
+  return {
+    id: 'cap_preview_sample',
+    createdAt: new Date().toISOString(),
+    sourceDomain: 'acme.zendesk.com',
+    sourceUrlRedacted: 'https://acme.zendesk.com/tickets/sample',
+    customerContext:
+      'Customer [EMAIL_1] on Account 482910 asked for a refund on [ORDER_1].\nInternal account note: Customer ID 482910 is on annual billing.',
+    aiDraft:
+      'Hi there, all sales are final after 14 days for [ORDER_1].\nAccount ref: 482910.',
+    humanFinal:
+      'Hi there, under our 30-day return policy I have refunded [ORDER_1] (3-5 business days).\nAccount ref: 482910.',
+    diffHunks: [
+      { value: 'Hi there, ' },
+      { value: 'all sales are final after 14 days for', removed: true },
+      { value: 'under our 30-day return policy I have refunded', added: true },
+      { value: ' [ORDER_1]' },
+      { value: ' (3-5 business days)', added: true },
+      { value: '.\nAccount ref: 482910.' },
+    ],
+    changeRatio: 0.64,
+    redactionReport: {
+      totalRedacted: 2,
+      counts: { email: 1, phone: 0, ssn: 0, creditCard: 0, orderId: 1, customTerm: 0 },
+    },
+    status: 'pending',
+    tags: [],
+    captureSource: 'passive_copilot',
+  };
+}
 
 interface SettingsTabProps {
   settings: WorkspaceSettings;
@@ -62,6 +107,10 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     kind: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [previewCapture, setPreviewCapture] = useState<CapturedDiff | null>(null);
+  const [previewIsSample, setPreviewIsSample] = useState(false);
+  const [previewMaskTerm, setPreviewMaskTerm] = useState('');
+  const [showUploadPreview, setShowUploadPreview] = useState(false);
   const [piiSample, setPiiSample] = useState(
     'Hi sarah.chen@example.com, refund for ORD-88421 (phone 555-019-2834) is ready.',
   );
@@ -113,6 +162,101 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
       setPingResults((prev) => ({ ...prev, [provider]: res }));
     } finally {
       setTestingProvider(null);
+    }
+  }
+
+  useEffect(() => {
+    if (teamSync.mode === 'off') return;
+    if (!teamSync.previewConfirmed) {
+      setShowUploadPreview(true);
+    }
+    void listCaptures().then((caps) => {
+      if (caps.length > 0) {
+        setPreviewCapture(sanitizeCaptureForTeamPush(caps[0], teamSync.repLabel));
+        setPreviewIsSample(false);
+      } else {
+        setPreviewCapture(
+          sanitizeCaptureForTeamPush(buildFallbackSyncPreviewCapture(), teamSync.repLabel),
+        );
+        setPreviewIsSample(true);
+      }
+    });
+  }, [teamSync.mode, teamSync.repLabel]);
+
+  async function handleReloadUploadPreview(): Promise<void> {
+    const caps = await listCaptures();
+    if (caps.length > 0) {
+      setPreviewCapture(sanitizeCaptureForTeamPush(caps[0], teamSync.repLabel));
+      setPreviewIsSample(false);
+    } else {
+      setPreviewCapture(
+        sanitizeCaptureForTeamPush(buildFallbackSyncPreviewCapture(), teamSync.repLabel),
+      );
+      setPreviewIsSample(true);
+    }
+  }
+
+  function handleDropPreviewLine(line: string): void {
+    if (!previewCapture) return;
+    setPreviewCapture(dropLineFromCapture(previewCapture, line));
+  }
+
+  function handleMaskPreviewTerm(termOverride?: string, addToBlocklist = false): void {
+    if (!previewCapture) return;
+    const raw = (termOverride ?? previewMaskTerm).trim();
+    if (!raw) return;
+    const { capture: next, replacements } = maskTermInCapturePreview(previewCapture, raw, '[ID_1]');
+    if (replacements === 0) {
+      setTeamSyncFeedback({ kind: 'error', text: `No occurrences of "${raw}" found in preview.` });
+      return;
+    }
+    setPreviewCapture(next);
+    setPreviewMaskTerm('');
+    if (addToBlocklist) {
+      const existing = customTermsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!existing.some((t) => t.toLowerCase() === raw.toLowerCase())) {
+        setCustomTermsText([...existing, raw].join(', '));
+      }
+    }
+    setTeamSyncFeedback({
+      kind: 'success',
+      text: `Masked "${raw}" (${replacements} match${replacements === 1 ? '' : 'es'}) in preview payload.`,
+    });
+  }
+
+  async function handleConfirmPreviewAndUpload(sendNow: boolean): Promise<void> {
+    if (teamSyncBusy) return;
+    const nextTeam: TeamSyncConfig = {
+      ...teamSync,
+      previewConfirmed: true,
+      autoPush: true,
+    };
+    setTeamSync(nextTeam);
+    await saveSettings({
+      teamSync: nextTeam,
+      customRedactionTerms: customTermsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    });
+    await onRefresh();
+
+    if (sendNow && previewCapture && isTeamSyncConfigured(nextTeam)) {
+      setTeamSyncBusy(true);
+      try {
+        const res = await pushCaptureToTeam(previewCapture, nextTeam);
+        setTeamSyncFeedback({ kind: res.ok ? 'success' : 'error', text: res.message });
+      } finally {
+        setTeamSyncBusy(false);
+      }
+    } else {
+      setTeamSyncFeedback({
+        kind: 'success',
+        text: 'Preview confirmed. Redacted edits will now sync automatically on Send.',
+      });
     }
   }
 
@@ -455,9 +599,17 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                   <input
                     type="checkbox"
                     checked={teamSync.autoPush}
+                    disabled={!teamSync.previewConfirmed}
                     onChange={(e) => setTeamSync({ ...teamSync, autoPush: e.target.checked })}
                   />
-                  <span>Auto-push redacted edits when reps hit Send</span>
+                  <span>
+                    Auto-push redacted edits on Send
+                    {!teamSync.previewConfirmed && (
+                      <span className="text-amber-600 dark:text-amber-400 ml-1">
+                        (confirm preview below first)
+                      </span>
+                    )}
+                  </span>
                 </label>
               </div>
             </div>
@@ -588,6 +740,163 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                 </div>
               </div>
             )}
+
+            {/* Pre-Upload Redacted Diff Preview & Line Drop Gate */}
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <Eye className="w-3.5 h-3.5 text-emerald-500" />
+                  <span className="font-semibold">
+                    Pre-Upload Redacted Diff Preview
+                  </span>
+                  {previewIsSample && (
+                    <span className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+                      Sample diff
+                    </span>
+                  )}
+                  {teamSync.previewConfirmed ? (
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      Confirmed
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                      Review before first upload
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleReloadUploadPreview()}
+                    className="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                  >
+                    Reset preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadPreview((prev) => !prev)}
+                    className="rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-0.5 text-[11px] cursor-pointer"
+                  >
+                    {showUploadPreview ? 'Hide preview' : 'Inspect payload'}
+                  </button>
+                </div>
+              </div>
+
+              {showUploadPreview && previewCapture && (
+                <div className="space-y-3">
+                  <p className="text-[11px] text-zinc-500">
+                    Check the exact lines that will upload. Drop any line containing an internal
+                    note or mask plain numbers like a 6-digit customer ID before enabling auto-push.
+                  </p>
+
+                  {/* Line-by-line interactive drop view */}
+                  <div className="space-y-2 text-xs font-mono">
+                    {(
+                      [
+                        { label: 'Context', text: previewCapture.customerContext },
+                        { label: 'AI Draft', text: previewCapture.aiDraft },
+                        { label: 'Final Sent', text: previewCapture.humanFinal },
+                      ] as const
+                    ).map((section) => {
+                      const lines = section.text
+                        .split(/\r?\n/)
+                        .map((l) => l.trim())
+                        .filter(Boolean);
+                      return (
+                        <div
+                          key={section.label}
+                          className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2 space-y-1"
+                        >
+                          <div className="text-[10px] font-sans font-semibold uppercase tracking-wider text-zinc-500">
+                            {section.label}
+                          </div>
+                          {lines.length === 0 ? (
+                            <div className="text-[11px] italic text-zinc-400">(all lines dropped)</div>
+                          ) : (
+                            lines.map((line, idx) => (
+                              <div
+                                key={`${section.label}-${idx}`}
+                                className="flex items-start justify-between gap-2 rounded bg-zinc-50 dark:bg-zinc-900/70 px-2 py-1 text-[11px]"
+                              >
+                                <span className="break-words text-zinc-800 dark:text-zinc-200">
+                                  {line}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDropPreviewLine(line)}
+                                  title="Drop this line from the upload payload"
+                                  className="inline-flex items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 font-sans text-[10px] text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                                >
+                                  <X className="w-3 h-3" />
+                                  Drop
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Quick 6-digit ID / custom word scrubber right inside the preview */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={previewMaskTerm}
+                      onChange={(e) => setPreviewMaskTerm(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && previewMaskTerm.trim()) {
+                          e.preventDefault();
+                          handleMaskPreviewTerm(undefined, true);
+                        }
+                      }}
+                      placeholder="Mask plain ID or word (e.g., 482910)"
+                      className="flex-1 min-w-[200px] rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs font-mono"
+                    />
+                    {previewIsSample && previewCapture.customerContext.includes('482910') && (
+                      <button
+                        type="button"
+                        onClick={() => handleMaskPreviewTerm('482910', true)}
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-emerald-500/20 cursor-pointer"
+                      >
+                        <Eraser className="w-3 h-3" />
+                        Mask &quot;482910&quot;
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!previewMaskTerm.trim()}
+                      onClick={() => handleMaskPreviewTerm(undefined, true)}
+                      className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+                    >
+                      Mask &amp; Blocklist
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={teamSyncBusy}
+                      onClick={() => void handleConfirmPreviewAndUpload(false)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Confirm Preview &amp; Enable Auto-Push
+                    </button>
+                    <button
+                      type="button"
+                      disabled={teamSyncBusy || !isTeamSyncConfigured(teamSync)}
+                      onClick={() => void handleConfirmPreviewAndUpload(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Confirm &amp; Send Preview Now
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap items-center gap-2">

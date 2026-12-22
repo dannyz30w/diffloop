@@ -21,7 +21,11 @@ async function saveAndOptionalTeamPush(capture: CapturedDiff): Promise<void> {
 
   await saveCapture(stamped);
 
-  if (settings.teamSync.autoPush && isTeamSyncConfigured(settings.teamSync)) {
+  if (
+    settings.teamSync.autoPush &&
+    settings.teamSync.previewConfirmed !== false &&
+    isTeamSyncConfigured(settings.teamSync)
+  ) {
     void pushCaptureToTeam(stamped, settings.teamSync).catch(() => {
       // Never block local capture if team endpoint is temporarily offline.
     });

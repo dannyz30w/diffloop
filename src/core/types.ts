@@ -139,6 +139,7 @@ export interface TeamSyncConfig {
   githubBranch: string;
   githubPath: string;
   githubToken: string;
+  previewConfirmed?: boolean;
   lastSyncedAt?: string;
 }
 

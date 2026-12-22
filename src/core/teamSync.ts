@@ -1,3 +1,4 @@
+import { computeDiff } from './diffEngine';
 import type { CapturedDiff, TeamSyncConfig } from './types';
 
 export interface TeamSyncPushResult {
@@ -20,7 +21,7 @@ export interface TeamSyncTestResult {
 export function createDefaultTeamSync(): TeamSyncConfig {
   return {
     mode: 'off',
-    autoPush: true,
+    autoPush: false,
     repLabel: '',
     webhookUrl: '',
     webhookSecret: '',
@@ -28,6 +29,85 @@ export function createDefaultTeamSync(): TeamSyncConfig {
     githubBranch: 'main',
     githubPath: 'diffloop-inbox',
     githubToken: '',
+    previewConfirmed: false,
+  };
+}
+
+/**
+ * Removes a specific line from a capture's context, AI draft, and human final reply
+ * before a Team Sync upload, then recomputes word-level diff hunks cleanly.
+ */
+export function dropLineFromCapture(capture: CapturedDiff, targetLine: string): CapturedDiff {
+  const needle = targetLine.trim();
+  if (!needle) return capture;
+
+  const strip = (text: string): string =>
+    text
+      .split(/\r?\n/)
+      .filter((line) => line.trim() !== needle)
+      .join('\n')
+      .trim();
+
+  const nextContext = strip(capture.customerContext);
+  const nextDraft = strip(capture.aiDraft);
+  const nextFinal = strip(capture.humanFinal);
+  const { diffHunks, changeRatio } = computeDiff(nextDraft, nextFinal);
+
+  return {
+    ...capture,
+    customerContext: nextContext,
+    aiDraft: nextDraft,
+    humanFinal: nextFinal,
+    diffHunks,
+    changeRatio,
+  };
+}
+
+/**
+ * Masks an arbitrary substring (such as a 6-digit customer ID like "482910") across
+ * a capture's fields before Team Sync upload and updates redaction counts.
+ */
+export function maskTermInCapturePreview(
+  capture: CapturedDiff,
+  rawTerm: string,
+  placeholder = '[ID_1]',
+): { capture: CapturedDiff; replacements: number } {
+  const term = rawTerm.trim();
+  if (!term) return { capture, replacements: 0 };
+
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(escaped, 'gi');
+  let replacements = 0;
+
+  const scrub = (text: string): string =>
+    text.replace(re, () => {
+      replacements += 1;
+      return placeholder;
+    });
+
+  const nextContext = scrub(capture.customerContext);
+  const nextDraft = scrub(capture.aiDraft);
+  const nextFinal = scrub(capture.humanFinal);
+  if (replacements === 0) return { capture, replacements: 0 };
+
+  const { diffHunks, changeRatio } = computeDiff(nextDraft, nextFinal);
+  return {
+    replacements,
+    capture: {
+      ...capture,
+      customerContext: nextContext,
+      aiDraft: nextDraft,
+      humanFinal: nextFinal,
+      diffHunks,
+      changeRatio,
+      redactionReport: {
+        totalRedacted: capture.redactionReport.totalRedacted + replacements,
+        counts: {
+          ...capture.redactionReport.counts,
+          customTerm: capture.redactionReport.counts.customTerm + replacements,
+        },
+      },
+    },
   };
 }
 

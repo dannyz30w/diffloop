@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
     <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
     <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/Tests-38%20passing-18181b?style=flat-square" alt="38 tests passing" />
+    <img src="https://img.shields.io/badge/Tests-39%20passing-18181b?style=flat-square" alt="39 tests passing" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
@@ -215,7 +215,7 @@ Auto-deriving rules from raw word-diff fragments creates high false-negative rat
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # 10 Vitest suites (38 tests: unit, jsdom UI, fake-indexeddb)
+npm test            # 10 Vitest suites (39 tests: unit, jsdom UI, fake-indexeddb)
 npm run build       # Pass 1: HTML views -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```

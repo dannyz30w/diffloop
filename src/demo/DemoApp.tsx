@@ -16,6 +16,7 @@ import { buildCapturedDiff } from '../core/capturePipeline';
 import { getSettings, saveCapture, saveSettings } from '../core/storage';
 import type { CapturedDiff } from '../core/types';
 import { applyThemeClass } from '../shared/uiUtils';
+import { InstantLoopPreview } from './InstantLoopPreview';
 import { DEMO_TICKETS } from './tickets';
 
 export function DemoApp() {
@@ -182,6 +183,9 @@ export function DemoApp() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Instant First-Screen Proof of the Full Loop (Zero Clicks Required) */}
+        <InstantLoopPreview />
+
         {/* Guided 3-Step Walkthrough Bar */}
         <section
           aria-label="How to try the sandbox"
@@ -189,10 +193,10 @@ export function DemoApp() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h1 className="text-sm font-semibold">Try DiffLoop in 3 quick steps</h1>
+              <h2 className="text-sm font-semibold">Now try editing a ticket yourself (3 steps)</h2>
               <p className="text-xs text-zinc-500">
-                Pretend you are a support agent fixing a flawed AI reply. DiffLoop records your edit
-                and masks personal details automatically.
+                Pick any sample helpdesk ticket below, fix the flawed AI reply, and watch DiffLoop
+                capture the diff and mask personal details automatically.
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">

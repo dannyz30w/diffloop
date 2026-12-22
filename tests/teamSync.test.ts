@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createDefaultTeamSync,
+  dropLineFromCapture,
   isTeamSyncConfigured,
+  maskTermInCapturePreview,
   pullCapturesFromTeam,
   pushCaptureToTeam,
   testTeamSyncConnection,
@@ -196,5 +198,23 @@ describe('teamSync (Free BYO Google Sheet / Webhook & Private GitHub Repo)', () 
     expect(pulled.captures).toHaveLength(1);
     expect(pulled.captures[0].capturedBy).toBe('Jordan (SaaS Pod)');
     expect(pulled.captures[0].humanFinal).toContain('🎉');
+  });
+
+  it('supports pre-upload line dropping and 6-digit customer ID masking in Team Sync preview', () => {
+    const cap = makeRedactedCapture('cap_preview_1');
+    cap.customerContext = 'Refund request for [ORDER_1]\nInternal ID: 482910';
+    cap.aiDraft = 'No refunds after 14 days.\nCustomer ID: 482910';
+    cap.humanFinal = 'Full refund issued for [ORDER_1].\nCustomer ID: 482910';
+
+    const dropped = dropLineFromCapture(cap, 'Internal ID: 482910');
+    expect(dropped.customerContext).toBe('Refund request for [ORDER_1]');
+    expect(dropped.customerContext).not.toContain('482910');
+
+    const masked = maskTermInCapturePreview(dropped, '482910', '[ID_1]');
+    expect(masked.replacements).toBe(2);
+    expect(masked.capture.aiDraft).toContain('[ID_1]');
+    expect(masked.capture.humanFinal).toContain('[ID_1]');
+    expect(masked.capture.aiDraft).not.toContain('482910');
+    expect(masked.capture.humanFinal).not.toContain('482910');
   });
 });
