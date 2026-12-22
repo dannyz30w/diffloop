@@ -2,7 +2,7 @@
   "name": "diffloop",
   "private": true,
   "version": "1.3.0",
-  "description": "Chrome MV3 extension and local workbench for capturing LLM draft edits, redacting PII client-side, and running prompt regression tests",
+  "description": "Chrome MV3 extension and local AI QA workbench across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, and Front with client-side PII redaction, free BYO team sync, and prompt regression tests",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",

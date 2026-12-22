@@ -83,10 +83,12 @@ export function DemoApp() {
       customerContext: ticket.customerMessage,
       aiDraft: baselineDraft,
       humanFinal: replyText,
-      sourceDomain: window.location.hostname || 'localhost',
-      sourceUrl: window.location.href,
+      sourceDomain: ticket.sourceDesk,
+      sourceUrl: `https://${ticket.sourceDesk}/tickets/${ticket.id}`,
       settings,
       forcePin: false,
+      capturedBy: settings.teamSync.repLabel.trim() || ticket.repLabel,
+      captureSource: ticket.captureSource,
     });
 
     if (!captured) {
@@ -132,7 +134,7 @@ export function DemoApp() {
                 DiffLoop Sandbox
               </span>
               <span className="ml-2 text-xs text-zinc-500 hidden md:inline">
-                Interactive practice desk
+                v1.3 · Multi-desk practice sandbox
               </span>
             </div>
           </div>
@@ -323,8 +325,9 @@ export function DemoApp() {
                       </span>
                     </div>
                     <div className="text-xs font-semibold">{t.title}</div>
-                    <div className="text-[11px] text-zinc-500 mt-0.5">
-                      {t.customerName} · {t.customerEmail}
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 mt-1">
+                      <span className="truncate">{t.customerName}</span>
+                      <span className="font-mono text-[10px] shrink-0">{t.sourceDesk}</span>
                     </div>
                   </button>
                 );
@@ -337,7 +340,12 @@ export function DemoApp() {
             <div className="pb-3.5 border-b border-zinc-200 dark:border-zinc-800 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold">{ticket.title}</h2>
-                <span className="font-mono text-[11px] text-zinc-500">{ticket.orderId}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+                    {ticket.sourceDesk}
+                  </span>
+                  <span className="font-mono text-[11px] text-zinc-500">{ticket.orderId}</span>
+                </div>
               </div>
               <p className="text-xs text-zinc-500">
                 From {ticket.customerName} · {ticket.customerEmail} · {ticket.customerPhone}

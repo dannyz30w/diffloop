@@ -1,7 +1,12 @@
+import type { CaptureSource } from '../core/types';
+
 export interface DemoTicket {
   id: string;
   title: string;
   category: string;
+  sourceDesk: string;
+  repLabel: string;
+  captureSource: CaptureSource;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -17,6 +22,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
     id: 'ticket-refund',
     title: 'Refund Policy Exception (22 Days)',
     category: 'Refunds & Returns',
+    sourceDesk: 'brand.gorgias.com',
+    repLabel: 'Maya (DTC Pod)',
+    captureSource: 'passive_copilot',
     customerName: 'Sarah Chen',
     customerEmail: 'sarah.chen@example.com',
     customerPhone: '555-019-2834',
@@ -33,6 +41,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
     id: 'ticket-promo',
     title: 'Expired Promo Code Retention',
     category: 'Promotions',
+    sourceDesk: 'app.intercom.com',
+    repLabel: 'Jordan (SaaS Pod)',
+    captureSource: 'pasted_draft',
     customerName: 'Marcus Rivera',
     customerEmail: 'marcus.r@example.org',
     customerPhone: '555-234-8891',
@@ -43,12 +54,15 @@ export const DEMO_TICKETS: DemoTicket[] = [
       'Hello Marcus, expired promo codes cannot be honored under any circumstances on ORD-77310. Please pay full price or wait for the next seasonal sale.',
     suggestedSopFix:
       'Hi Marcus, I am sorry checkout timed out! Since you attempted to redeem it within the promo window on ORD-77310, I have manually applied a 20% credit back to marcus.r@example.org (on file: 555-234-8891).',
-    flawHint: 'Wrong Tone + Wrong Policy: Robotic refusal; SOP grants a 48h grace credit on checkout timeouts.',
+    flawHint: 'Wrong Tone + Wrong Policy: Robotic refusal. SOP grants a 48h grace credit on checkout timeouts.',
   },
   {
     id: 'ticket-shipment',
     title: 'Delayed Shipment Escalation',
     category: 'Shipping & Logistics',
+    sourceDesk: 'acme.zendesk.com',
+    repLabel: 'Alex (Fulfillment)',
+    captureSource: 'passive_copilot',
     customerName: 'Priya Patel',
     customerEmail: 'priya.patel@example.net',
     customerPhone: '555-841-0029',
@@ -65,6 +79,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
     id: 'ticket-duplicate',
     title: 'Duplicate Billing Charge',
     category: 'Billing',
+    sourceDesk: 'mail.google.com',
+    repLabel: 'Maya (DTC Pod)',
+    captureSource: 'pasted_draft',
     customerName: 'David Kim',
     customerEmail: 'dkim@example.io',
     customerPhone: '555-672-4410',
@@ -81,6 +98,9 @@ export const DEMO_TICKETS: DemoTicket[] = [
     id: 'ticket-warranty',
     title: 'Damaged Item Warranty Claim',
     category: 'Warranty',
+    sourceDesk: 'support.freshdesk.com',
+    repLabel: 'Sam (Warranty)',
+    captureSource: 'pasted_draft',
     customerName: 'Elena Rostova',
     customerEmail: 'elena.rostova@example.com',
     customerPhone: '555-913-7742',
@@ -90,7 +110,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
     flawedAiDraft:
       'Yes, to receive a replacement for ORD-64903 you must pack and ship the broken glass item back to our warehouse at your own shipping expense first.',
     suggestedSopFix:
-      'Hi Elena, I am so sorry ORD-64903 arrived damaged! You do NOT need to ship broken glass back; please safely discard it. I have queued a free replacement shipping today and sent details to elena.rostova@example.com.',
+      'Hi Elena, I am so sorry ORD-64903 arrived damaged! You do NOT need to ship broken glass back, please safely discard it. I have queued a free replacement shipping today and sent details to elena.rostova@example.com.',
     flawHint: 'Wrong Policy + Safety: Never ask customers to mail back broken glass.',
   },
 ];

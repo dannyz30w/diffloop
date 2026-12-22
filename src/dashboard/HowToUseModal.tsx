@@ -175,7 +175,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
         <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>Private by default: everything is stored locally in your browser.</span>
+            <span>Private by default: stored locally, with optional free Team Sync in Settings.</span>
           </div>
           <button
             type="button"
