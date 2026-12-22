@@ -12,7 +12,7 @@ if (typeof window !== 'undefined' && (window.location.protocol === 'https:' || w
       name: 'DiffLoop',
       applicationCategory: 'DeveloperApplication',
       operatingSystem: 'Chrome, Web',
-      softwareVersion: '1.3.0',
+      softwareVersion: '1.4.0',
       url: 'https://diffloop.vercel.app/',
       downloadUrl: 'https://github.com/dannyz30w/diffloop/releases/latest',
       codeRepository: 'https://github.com/dannyz30w/diffloop',
@@ -26,7 +26,8 @@ if (typeof window !== 'undefined' && (window.location.protocol === 'https:' || w
         'Client-side idempotent PII redaction with Luhn credit-card validation before persistence',
         'Free BYO team sync via private Google Sheet Apps Script, webhook, or private GitHub repository',
         'Exports to Chat JSONL, DPO preference pairs, Promptfoo YAML, formula-safe CSV, and compiled prompt rules',
-        'Offline deterministic checks and live Ollama, OpenAI, Anthropic, and Gemini regression runs with optional 1 to 5 LLM grading',
+        'Rule conflict and golden regression checks before approving edits, plus One-Off negative controls and 30-day stale rule pruning',
+        'Batch check multiple pasted AI drafts with client-side PII redaction alongside offline checks and live Ollama, OpenAI, Anthropic, and Gemini runs',
       ],
       offers: {
         '@type': 'Offer',

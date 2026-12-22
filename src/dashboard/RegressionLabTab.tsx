@@ -1,23 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Copy,
   DatabaseZap,
   FileText,
   GitCompareArrows,
   History,
   Info,
+  Layers,
   Play,
   Scale,
+  ShieldCheck,
+  Sparkles,
   Square,
   Trash2,
   TrendingUp,
+  XCircle,
 } from 'lucide-react';
 import { runEvalSuite } from '../core/evalRunner';
 import { exportSopRulesMarkdown } from '../core/exporters';
+import {
+  runBatchDraftCheck,
+  SAMPLE_BATCH_DRAFTS,
+  splitBatchDraftsInput,
+  type BatchDraftCheckSummary,
+} from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
-import { deleteEvalRun, saveEvalRun } from '../core/storage';
+import { deleteEvalRun, recordRuleMatchActivity, saveEvalRun } from '../core/storage';
 import type {
   CapturedDiff,
   EvalDataset,
@@ -25,7 +37,7 @@ import type {
   EvalRunResult,
   WorkspaceSettings,
 } from '../core/types';
-import { formatRelativeTime } from '../shared/uiUtils';
+import { copyTextToClipboard, formatRelativeTime } from '../shared/uiUtils';
 
 interface RegressionLabTabProps {
   datasets: EvalDataset[];
@@ -52,6 +64,7 @@ export function RegressionLabTab({
   onRefresh,
   onJumpToSettings,
 }: RegressionLabTabProps) {
+  const [labMode, setLabMode] = useState<'suite' | 'batch'>('suite');
   const [datasetId, setDatasetId] = useState<string>('');
   const [mode, setMode] = useState<EvalRunResult['mode']>('offline_rubric');
   const [useLlmJudge, setUseLlmJudge] = useState(true);
@@ -63,6 +76,9 @@ export function RegressionLabTab({
   );
   const [customDraftsOpen, setCustomDraftsOpen] = useState(false);
   const [offlineCandidateDrafts, setOfflineCandidateDrafts] = useState<Record<string, string>>({});
+  const [batchInput, setBatchInput] = useState('');
+  const [batchSummary, setBatchSummary] = useState<BatchDraftCheckSummary | null>(null);
+  const [batchCopied, setBatchCopied] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<EvalProgressUpdate | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
@@ -108,6 +124,8 @@ export function RegressionLabTab({
     () => datasets.find((d) => d.id === datasetId) ?? null,
     [datasets, datasetId],
   );
+
+  const parsedBatchDrafts = useMemo(() => splitBatchDraftsInput(batchInput), [batchInput]);
 
   const activeRun = useMemo(
     () => evalRuns.find((r) => r.id === selectedRunId) ?? null,
@@ -218,6 +236,10 @@ export function RegressionLabTab({
 
       if (result.candidateResults.length > 0) {
         await saveEvalRun(result);
+        await recordRuleMatchActivity(
+          activeDataset.id,
+          result.candidateResults.map((r) => r.caseId),
+        );
         pendingRunIdRef.current = result.id;
         await onRefresh();
       }
@@ -243,17 +265,309 @@ export function RegressionLabTab({
     setCandidatePrompt(sop);
   }
 
+  async function handleRunBatchCheck(): Promise<void> {
+    if (!activeDataset || activeDataset.cases.length === 0 || parsedBatchDrafts.length === 0) {
+      return;
+    }
+    const summary = runBatchDraftCheck(parsedBatchDrafts, activeDataset, {
+      customTerms: settings.customRedactionTerms,
+      piiToggles: settings.piiToggles,
+    });
+    setBatchSummary(summary);
+    if (summary.matchedCaseIds.length > 0) {
+      await recordRuleMatchActivity(activeDataset.id, summary.matchedCaseIds);
+      await onRefresh();
+    }
+  }
+
+  async function handleCopyBatchReport(): Promise<void> {
+    if (!batchSummary || !activeDataset) return;
+    const lines: string[] = [
+      `# DiffLoop Batch Draft Check (${activeDataset.name} ${activeDataset.version})`,
+      `Passed: ${batchSummary.passedDrafts}/${batchSummary.totalDrafts} (${batchSummary.passRate}%)`,
+      `PII Masked Locally: ${batchSummary.totalPiiRedacted}`,
+      '',
+    ];
+    for (const item of batchSummary.results) {
+      lines.push(`## Draft #${item.index + 1}: ${item.passed ? 'PASS' : 'FAIL'}`);
+      lines.push(item.redactedDraft);
+      if (item.violations.length > 0) {
+        for (const v of item.violations) {
+          lines.push(`- Violation (Case #${v.caseNumber}): ${v.reason}`);
+        }
+      }
+      lines.push('');
+    }
+    const ok = await copyTextToClipboard(lines.join('\n').trim());
+    if (ok) {
+      setBatchCopied(true);
+      window.setTimeout(() => setBatchCopied(false), 2000);
+    }
+  }
+
   return (
     <div className="space-y-5">
-      {/* Clean Page Header */}
-      <div>
-        <h1 className="text-base font-semibold tracking-tight">Test Prompts</h1>
-        <p className="text-xs text-zinc-500 mt-0.5">
-          Verify your saved rules offline or compare an old vs. updated AI system prompt to make
-          sure past mistakes stay fixed.
-        </p>
+      {/* Clean Page Header + Mode Switcher */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-base font-semibold tracking-tight">Test Prompts</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            {labMode === 'suite'
+              ? 'Verify your saved rules offline or compare an old vs. updated AI system prompt to make sure past mistakes stay fixed.'
+              : 'Paste multiple AI drafts at once to mask PII locally and check every draft against your compiled policy guardrails in one shot.'}
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Test mode"
+          className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 p-0.5 text-xs shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={labMode === 'suite'}
+            onClick={() => setLabMode('suite')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition cursor-pointer ${
+              labMode === 'suite'
+                ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            <Play className="w-3 h-3" />
+            Prompt Regression Suite
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={labMode === 'batch'}
+            onClick={() => setLabMode('batch')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition cursor-pointer ${
+              labMode === 'batch'
+                ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            <Layers className="w-3 h-3" />
+            Batch Check Drafts
+          </button>
+        </div>
       </div>
 
+      {labMode === 'batch' ? (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                  Check Against Test Set
+                </label>
+                <select
+                  aria-label="Select test set for batch check"
+                  value={datasetId}
+                  onChange={(e) => {
+                    setDatasetId(e.target.value);
+                    setBatchSummary(null);
+                  }}
+                  className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs min-w-[240px]"
+                >
+                  {datasets.length === 0 && <option value="">No test sets available</option>}
+                  {datasets.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.version}) · {d.cases.length} rules
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBatchInput(SAMPLE_BATCH_DRAFTS);
+                    setBatchSummary(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-zinc-500" />
+                  Load 3 Sample Drafts
+                </button>
+
+                <button
+                  type="button"
+                  disabled={
+                    !activeDataset ||
+                    activeDataset.cases.length === 0 ||
+                    parsedBatchDrafts.length === 0
+                  }
+                  onClick={() => void handleRunBatchCheck()}
+                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Check {parsedBatchDrafts.length > 0 ? `${parsedBatchDrafts.length} ` : 'All '}
+                  Draft{parsedBatchDrafts.length === 1 ? '' : 's'}
+                </button>
+              </div>
+            </div>
+
+            {datasets.length === 0 ? (
+              <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-6 text-center space-y-3">
+                <p className="text-xs text-zinc-500">
+                  No test sets yet. Load the 5-ticket sample workspace first to test batch checking.
+                </p>
+                <button
+                  type="button"
+                  disabled={seeding}
+                  onClick={() => void handleSeedSample()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  <DatabaseZap className="w-4 h-4" />
+                  Load Sample Dataset (5 cases)
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+                  <span>
+                    Paste multiple AI drafts separated by{' '}
+                    <code className="font-mono text-zinc-700 dark:text-zinc-300">---</code> on its
+                    own line (or blank lines). PII is masked locally before checking.
+                  </span>
+                  <span className="font-mono">
+                    {parsedBatchDrafts.length} draft{parsedBatchDrafts.length === 1 ? '' : 's'} ready
+                  </span>
+                </div>
+                <textarea
+                  rows={7}
+                  value={batchInput}
+                  onChange={(e) => setBatchInput(e.target.value)}
+                  placeholder={`Paste Draft #1 here...\n---\nPaste Draft #2 here...\n---\nPaste Draft #3 here...`}
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-transparent p-3 text-xs font-mono leading-relaxed"
+                />
+              </div>
+            )}
+          </div>
+
+          {batchSummary && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
+                  <div className="text-xs text-zinc-500 mb-1">Drafts Passed</div>
+                  <div className="text-3xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                    {batchSummary.passedDrafts}/{batchSummary.totalDrafts}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-1">
+                    {batchSummary.passRate}% clean against compiled guardrails
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
+                  <div className="text-xs text-zinc-500 mb-1">Flagged Violations</div>
+                  <div
+                    className={`text-3xl font-bold font-mono ${
+                      batchSummary.failedDrafts > 0
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {batchSummary.failedDrafts}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-1">
+                    draft{batchSummary.failedDrafts === 1 ? '' : 's'} need revision before sending
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
+                  <div className="text-xs text-zinc-500 mb-1 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                    PII Masked Locally
+                  </div>
+                  <div className="text-3xl font-bold font-mono">
+                    {batchSummary.totalPiiRedacted}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-1">
+                    item{batchSummary.totalPiiRedacted === 1 ? '' : 's'} scrubbed on-device
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
+                <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-900 flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Per-Draft Guardrail Report ({batchSummary.results.length})
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyBatchReport()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    {batchCopied ? 'Copied!' : 'Copy Batch Report'}
+                  </button>
+                </div>
+
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-900">
+                  {batchSummary.results.map((item) => (
+                    <div key={item.index} className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono font-semibold">
+                            Draft #{item.index + 1}
+                          </span>
+                          {item.passed ? (
+                            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="w-3 h-3" />
+                              PASS
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                              <XCircle className="w-3 h-3" />
+                              FAIL ({item.violations.length}{' '}
+                              {item.violations.length === 1 ? 'rule' : 'rules'})
+                            </span>
+                          )}
+                          {item.redactedCount > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                              <ShieldCheck className="w-3 h-3" />
+                              {item.redactedCount} PII hidden
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap leading-relaxed">
+                        {item.redactedDraft}
+                      </p>
+
+                      {item.violations.length > 0 ? (
+                        <ul className="space-y-1 text-xs">
+                          {item.violations.map((v, vi) => (
+                            <li
+                              key={`${v.caseId}-${vi}`}
+                              className="rounded-md border border-rose-500/25 bg-rose-500/5 px-2.5 py-1.5 text-rose-700 dark:text-rose-300"
+                            >
+                              <strong className="font-mono">Case #{v.caseNumber}:</strong>{' '}
+                              {v.reason}{' '}
+                              <span className="text-zinc-500 dark:text-zinc-400">
+                                ({v.ruleLabel})
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                          Clean against all guardrails in {activeDataset?.name}.
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-5">
       {/* Config Panel */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -838,6 +1152,8 @@ export function RegressionLabTab({
               );
             })}
           </div>
+        </div>
+      )}
         </div>
       )}
     </div>

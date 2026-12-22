@@ -42,7 +42,7 @@ export interface CapturedDiff {
   diffHunks: DiffHunk[];
   changeRatio: number; // 0.0 to 1.0
   redactionReport: PiiRedactionReport;
-  status: 'pending' | 'approved' | 'archived';
+  status: 'pending' | 'approved' | 'one_off' | 'archived';
   tags: ErrorTag[];
   customTag?: string;
   qaNote?: string;
@@ -68,6 +68,9 @@ export interface EvalCase {
   tags: ErrorTag[];
   qaNote?: string;
   rubric: DeterministicRubric;
+  createdAt?: string;
+  lastMatchedAt?: string;
+  matchCount?: number;
 }
 
 export interface EvalDataset {

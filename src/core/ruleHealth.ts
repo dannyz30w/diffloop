@@ -1,0 +1,363 @@
+import { gradeDeterministic } from './evalRunner';
+import { redactPii } from './piiRedactor';
+import type {
+  CapturedDiff,
+  DeterministicRubric,
+  EvalCase,
+  EvalDataset,
+  PiiToggles,
+} from './types';
+
+export interface RuleContradiction {
+  existingCaseId: string;
+  existingCaseIndex: number;
+  phrase: string;
+  direction: 'new_requires_existing_forbids' | 'new_forbids_existing_requires';
+  summary: string;
+}
+
+export interface GoldenRegression {
+  existingCaseId: string;
+  existingCaseIndex: number;
+  failedChecks: string[];
+  summary: string;
+}
+
+export interface OneOffOverlapWarning {
+  captureId: string;
+  failedChecks: string[];
+  summary: string;
+}
+
+export interface ApproveConflictReport {
+  hasIssues: boolean;
+  checkedCasesCount: number;
+  contradictions: RuleContradiction[];
+  goldenRegressions: GoldenRegression[];
+  oneOffWarnings: OneOffOverlapWarning[];
+}
+
+function phrasesOverlap(a: string, b: string): boolean {
+  const cleanA = a.trim().toLowerCase();
+  const cleanB = b.trim().toLowerCase();
+  if (!cleanA || !cleanB) return false;
+  if (cleanA === cleanB) return true;
+  if (cleanA.length >= 4 && cleanB.includes(cleanA)) return true;
+  if (cleanB.length >= 4 && cleanA.includes(cleanB)) return true;
+  return false;
+}
+
+/**
+ * Checks whether approving a new capture and derived rubric into a target dataset
+ * contradicts any existing rule, breaks an existing golden expected reply, or
+ * overfits against marked "one_off" (Do Not Learn) negative controls.
+ */
+export function checkApproveConflicts(
+  candidateCapture: CapturedDiff,
+  candidateRubric: DeterministicRubric,
+  targetDataset: EvalDataset | null,
+  oneOffCaptures: CapturedDiff[] = [],
+): ApproveConflictReport {
+  const contradictions: RuleContradiction[] = [];
+  const goldenRegressions: GoldenRegression[] = [];
+  const oneOffWarnings: OneOffOverlapWarning[] = [];
+
+  const existingCases = targetDataset
+    ? targetDataset.cases.filter((c) => c.sourceCaptureId !== candidateCapture.id)
+    : [];
+
+  existingCases.forEach((existing, idx) => {
+    const caseNum = idx + 1;
+
+    // 1. Direct phrase contradiction: new mustContain vs existing mustNotContain
+    for (const reqTerm of candidateRubric.mustContain) {
+      for (const bannedTerm of existing.rubric.mustNotContain) {
+        if (phrasesOverlap(reqTerm, bannedTerm)) {
+          contradictions.push({
+            existingCaseId: existing.id,
+            existingCaseIndex: caseNum,
+            phrase: reqTerm,
+            direction: 'new_requires_existing_forbids',
+            summary: `Case #${caseNum} forbids "${bannedTerm}", while this edit would require "${reqTerm}".`,
+          });
+        }
+      }
+    }
+
+    // 2. Direct phrase contradiction: new mustNotContain vs existing mustContain
+    for (const newBan of candidateRubric.mustNotContain) {
+      for (const existingReq of existing.rubric.mustContain) {
+        if (phrasesOverlap(newBan, existingReq)) {
+          contradictions.push({
+            existingCaseId: existing.id,
+            existingCaseIndex: caseNum,
+            phrase: newBan,
+            direction: 'new_forbids_existing_requires',
+            summary: `Case #${caseNum} requires "${existingReq}", while this edit would forbid "${newBan}".`,
+          });
+        }
+      }
+    }
+
+    // 3. Golden regression: check if the new hard guardrails (mustNotContain / maxWords) break an existing approved golden reply
+    const hardOnlyCandidateRubric: DeterministicRubric = {
+      mustContain: [],
+      mustNotContain: candidateRubric.mustNotContain,
+      maxWords: candidateRubric.maxWords,
+    };
+    if (
+      hardOnlyCandidateRubric.mustNotContain.length > 0 ||
+      (hardOnlyCandidateRubric.maxWords && hardOnlyCandidateRubric.maxWords > 0)
+    ) {
+      const goldenGrade = gradeDeterministic(
+        existing.expectedHumanOutput,
+        existing.expectedHumanOutput,
+        hardOnlyCandidateRubric,
+      );
+      if (!goldenGrade.passed) {
+        goldenRegressions.push({
+          existingCaseId: existing.id,
+          existingCaseIndex: caseNum,
+          failedChecks: goldenGrade.failedChecks,
+          summary: `Existing golden reply in Case #${caseNum} would fail the new guardrail (${goldenGrade.failedChecks[0]}).`,
+        });
+      }
+    }
+
+    // 4. Reverse golden check: does the new candidate's humanFinal itself violate an existing hard guardrail?
+    const existingHardRubric: DeterministicRubric = {
+      mustContain: [],
+      mustNotContain: existing.rubric.mustNotContain,
+      maxWords: existing.rubric.maxWords,
+    };
+    if (
+      existingHardRubric.mustNotContain.length > 0 ||
+      (existingHardRubric.maxWords && existingHardRubric.maxWords > 0)
+    ) {
+      const candidateGrade = gradeDeterministic(
+        candidateCapture.humanFinal,
+        candidateCapture.humanFinal,
+        existingHardRubric,
+      );
+      if (!candidateGrade.passed) {
+        goldenRegressions.push({
+          existingCaseId: existing.id,
+          existingCaseIndex: caseNum,
+          failedChecks: candidateGrade.failedChecks,
+          summary: `Your new reply violates Case #${caseNum}'s existing rule (${candidateGrade.failedChecks[0]}).`,
+        });
+      }
+    }
+  });
+
+  // 5. Negative control check against One-Off (Do Not Learn) captures
+  const hardOnlyRubric: DeterministicRubric = {
+    mustContain: [],
+    mustNotContain: candidateRubric.mustNotContain,
+  };
+  if (hardOnlyRubric.mustNotContain.length > 0) {
+    for (const oneOff of oneOffCaptures) {
+      if (oneOff.id === candidateCapture.id) continue;
+      const grade = gradeDeterministic(oneOff.humanFinal, oneOff.humanFinal, hardOnlyRubric);
+      if (!grade.passed) {
+        oneOffWarnings.push({
+          captureId: oneOff.id,
+          failedChecks: grade.failedChecks,
+          summary: `Overlaps a saved One-Off exception on ${oneOff.sourceDomain} (${grade.failedChecks[0]}).`,
+        });
+      }
+    }
+  }
+
+  return {
+    hasIssues:
+      contradictions.length > 0 || goldenRegressions.length > 0 || oneOffWarnings.length > 0,
+    checkedCasesCount: existingCases.length,
+    contradictions,
+    goldenRegressions,
+    oneOffWarnings,
+  };
+}
+
+export interface RuleFreshnessInfo {
+  isStale: boolean;
+  daysSinceActivity: number;
+  lastActiveIso: string;
+}
+
+export function getRuleFreshness(
+  evalCase: EvalCase,
+  datasetCreatedAt: string,
+  staleThresholdDays = 30,
+  nowMs = Date.now(),
+): RuleFreshnessInfo {
+  const lastActiveIso = evalCase.lastMatchedAt || evalCase.createdAt || datasetCreatedAt;
+  const parsed = Date.parse(lastActiveIso);
+  const diffMs = Number.isFinite(parsed) ? Math.max(0, nowMs - parsed) : 0;
+  const daysSinceActivity = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  return {
+    isStale: daysSinceActivity >= staleThresholdDays,
+    daysSinceActivity,
+    lastActiveIso,
+  };
+}
+
+export function listStaleCases(
+  dataset: EvalDataset,
+  staleThresholdDays = 30,
+  nowMs = Date.now(),
+): Array<{ evalCase: EvalCase; index: number; freshness: RuleFreshnessInfo }> {
+  const results: Array<{ evalCase: EvalCase; index: number; freshness: RuleFreshnessInfo }> = [];
+  dataset.cases.forEach((evalCase, index) => {
+    const freshness = getRuleFreshness(evalCase, dataset.createdAt, staleThresholdDays, nowMs);
+    if (freshness.isStale) {
+      results.push({ evalCase, index, freshness });
+    }
+  });
+  return results;
+}
+
+export interface BatchDraftViolation {
+  caseId: string;
+  caseNumber: number;
+  ruleLabel: string;
+  reason: string;
+}
+
+export interface BatchDraftItemResult {
+  index: number;
+  redactedDraft: string;
+  redactedCount: number;
+  passed: boolean;
+  violations: BatchDraftViolation[];
+  matchedRuleIds: string[];
+}
+
+export interface BatchDraftCheckSummary {
+  totalDrafts: number;
+  passedDrafts: number;
+  failedDrafts: number;
+  passRate: number;
+  totalPiiRedacted: number;
+  matchedCaseIds: string[];
+  results: BatchDraftItemResult[];
+}
+
+/**
+ * Splits pasted batch input into individual drafts using "---" separators (or blank-line
+ * separation when "---" is not used).
+ */
+export function splitBatchDraftsInput(rawInput: string): string[] {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return [];
+
+  if (/^\s*---\s*$/m.test(trimmed)) {
+    return trimmed
+      .split(/^\s*---\s*$/m)
+      .map((part) => part.trim())
+      .filter(Boolean);
+  }
+
+  return trimmed
+    .split(/\r?\n\s*\r?\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Runs client-side PII redaction + all dataset guardrails (mustNotContain, maxWords,
+ * regexMustMatch, plus contextual mustContain cues) across multiple pasted drafts in one shot.
+ */
+export function runBatchDraftCheck(
+  drafts: string[],
+  dataset: EvalDataset,
+  options?: { customTerms?: string[]; piiToggles?: PiiToggles },
+): BatchDraftCheckSummary {
+  const results: BatchDraftItemResult[] = [];
+  const matchedSet = new Set<string>();
+  let totalPiiRedacted = 0;
+
+  drafts.forEach((rawDraft, index) => {
+    const { redactedText, report } = redactPii(
+      rawDraft,
+      options?.customTerms ?? [],
+      options?.piiToggles,
+    );
+    totalPiiRedacted += report.totalRedacted;
+
+    const violations: BatchDraftViolation[] = [];
+    const matchedRuleIds: string[] = [];
+
+    dataset.cases.forEach((evalCase, caseIdx) => {
+      const caseNumber = caseIdx + 1;
+      const ruleLabel = evalCase.qaNote?.trim() || `Case #${caseNumber}`;
+      const lowerDraft = redactedText.toLowerCase();
+
+      // Check global hard guardrails (mustNotContain, maxWords, regexMustMatch)
+      const hardRubric: DeterministicRubric = {
+        mustContain: [],
+        mustNotContain: evalCase.rubric.mustNotContain,
+        maxWords: evalCase.rubric.maxWords,
+        regexMustMatch: evalCase.rubric.regexMustMatch,
+      };
+      const hasHard =
+        hardRubric.mustNotContain.length > 0 ||
+        Boolean(hardRubric.maxWords && hardRubric.maxWords > 0) ||
+        Boolean(hardRubric.regexMustMatch?.trim());
+
+      if (hasHard) {
+        const grade = gradeDeterministic(redactedText, evalCase.expectedHumanOutput, hardRubric);
+        if (!grade.passed) {
+          matchedRuleIds.push(evalCase.id);
+          matchedSet.add(evalCase.id);
+          for (const check of grade.failedChecks) {
+            violations.push({
+              caseId: evalCase.id,
+              caseNumber,
+              ruleLabel,
+              reason: check,
+            });
+          }
+        }
+      }
+
+      // Track positive rule hits so active rules stay marked fresh
+      const matchedPositive = evalCase.rubric.mustContain.some(
+        (term) => term.trim().length > 0 && lowerDraft.includes(term.trim().toLowerCase()),
+      );
+      if (matchedPositive) {
+        matchedRuleIds.push(evalCase.id);
+        matchedSet.add(evalCase.id);
+      }
+    });
+
+    results.push({
+      index,
+      redactedDraft: redactedText,
+      redactedCount: report.totalRedacted,
+      passed: violations.length === 0,
+      violations,
+      matchedRuleIds: Array.from(new Set(matchedRuleIds)),
+    });
+  });
+
+  const passedDrafts = results.filter((r) => r.passed).length;
+  const totalDrafts = results.length;
+  const passRate = totalDrafts > 0 ? Math.round((passedDrafts / totalDrafts) * 100) : 0;
+
+  return {
+    totalDrafts,
+    passedDrafts,
+    failedDrafts: totalDrafts - passedDrafts,
+    passRate,
+    totalPiiRedacted,
+    matchedCaseIds: Array.from(matchedSet),
+    results,
+  };
+}
+
+export const SAMPLE_BATCH_DRAFTS = `Hi Sarah, unfortunately all sales are final after 14 days on order ORD-88421. Reach us at sarah.chen@example.com if you need anything else.
+---
+Hi Marcus, thanks for reaching out on ORD-77310! Since checkout timed out inside the window, I applied a 20% credit and confirmed it to marcus.r@example.org.
+---
+Hi David, duplicate charges on INV-90214 are usually pending. Please contact your bank directly to dispute the charge.`;

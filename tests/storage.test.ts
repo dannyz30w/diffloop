@@ -18,6 +18,8 @@ import {
   listEvalRuns,
   manualScrubCaptureTerm,
   mergeIncomingCaptures,
+  pruneStaleCasesFromDataset,
+  recordRuleMatchActivity,
   removeCaseFromDataset,
   saveCapture,
   saveDataset,
@@ -284,5 +286,33 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     const dupMerge = await mergeIncomingCaptures([c1]);
     expect(dupMerge.added).toBe(0);
     expect(dupMerge.total).toBe(1);
+  });
+
+  it('tracks rule match activity and prunes rules inactive for 30+ days', async () => {
+    const seeded = await seedSampleWorkspace();
+    const datasets = await listDatasets();
+    const ds = datasets.find((d) => d.id === seeded.datasetId)!;
+    expect(ds.cases).toHaveLength(3);
+    expect(ds.cases[0].matchCount).toBe(1);
+    expect(ds.cases[0].lastMatchedAt).toBeTruthy();
+
+    // Mark case #1 as active again via recordRuleMatchActivity
+    const refreshed = await recordRuleMatchActivity(ds.id, [ds.cases[0].id]);
+    expect(refreshed?.cases[0].matchCount).toBe(2);
+
+    // Backdate case #2 by 45 days so it becomes stale while case #1 and #3 remain fresh
+    const oldIso = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+    await saveDataset({
+      ...refreshed!,
+      cases: refreshed!.cases.map((c, idx) =>
+        idx === 1 ? { ...c, createdAt: oldIso, lastMatchedAt: oldIso } : c,
+      ),
+    });
+
+    const pruned = await pruneStaleCasesFromDataset(ds.id, 30);
+    expect(pruned.removedCount).toBe(1);
+    expect(pruned.dataset.cases).toHaveLength(2);
+    expect(pruned.dataset.cases.some((c) => c.id === ds.cases[1].id)).toBe(false);
+    expect(pruned.dataset.cases.some((c) => c.id === ds.cases[0].id)).toBe(true);
   });
 });

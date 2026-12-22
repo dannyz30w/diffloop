@@ -6,6 +6,7 @@ import {
   DEFAULT_PII_TOGGLES,
 } from './defaults';
 import { createDefaultTeamSync } from './teamSync';
+import { getRuleFreshness } from './ruleHealth';
 import type {
   CapturedDiff,
   DeterministicRubric,
@@ -754,8 +755,10 @@ export async function approveCaptureToDataset(
 
   const rubric = deriveRubricFromCapture(updatedCapture);
   const existingCaseIdx = dataset.cases.findIndex((c) => c.sourceCaptureId === updatedCapture.id);
+  const prevCase = existingCaseIdx >= 0 ? dataset.cases[existingCaseIdx] : null;
+  const nowIso = new Date().toISOString();
   const evalCase: EvalCase = {
-    id: existingCaseIdx >= 0 ? dataset.cases[existingCaseIdx].id : createId('case'),
+    id: prevCase ? prevCase.id : createId('case'),
     sourceCaptureId: updatedCapture.id,
     inputContext: updatedCapture.customerContext,
     badAiOutput: updatedCapture.aiDraft,
@@ -763,6 +766,9 @@ export async function approveCaptureToDataset(
     tags: [...updatedCapture.tags],
     qaNote: updatedCapture.qaNote,
     rubric,
+    createdAt: prevCase?.createdAt || nowIso,
+    lastMatchedAt: nowIso,
+    matchCount: (prevCase?.matchCount ?? 0) + 1,
   };
 
   const nextCases = [...dataset.cases];
@@ -778,6 +784,53 @@ export async function approveCaptureToDataset(
   });
 
   return { capture: updatedCapture, dataset: updatedDataset, evalCase };
+}
+
+export async function recordRuleMatchActivity(
+  datasetId: string,
+  matchedCaseIds: string[],
+): Promise<EvalDataset | null> {
+  if (matchedCaseIds.length === 0) return null;
+  const dataset = await getDataset(datasetId);
+  if (!dataset) return null;
+
+  const matchedSet = new Set(matchedCaseIds);
+  const nowIso = new Date().toISOString();
+  let changed = false;
+
+  const nextCases = dataset.cases.map((c) => {
+    if (!matchedSet.has(c.id)) return c;
+    changed = true;
+    return {
+      ...c,
+      createdAt: c.createdAt || dataset.createdAt,
+      lastMatchedAt: nowIso,
+      matchCount: (c.matchCount ?? 0) + 1,
+    };
+  });
+
+  if (!changed) return dataset;
+  return saveDataset({ ...dataset, cases: nextCases });
+}
+
+export async function pruneStaleCasesFromDataset(
+  datasetId: string,
+  staleThresholdDays = 30,
+  nowMs = Date.now(),
+): Promise<{ dataset: EvalDataset; removedCount: number }> {
+  const dataset = await getDataset(datasetId);
+  if (!dataset) {
+    throw new Error(`Dataset not found: ${datasetId}`);
+  }
+  const kept = dataset.cases.filter(
+    (c) => !getRuleFreshness(c, dataset.createdAt, staleThresholdDays, nowMs).isStale,
+  );
+  const removedCount = dataset.cases.length - kept.length;
+  if (removedCount === 0) {
+    return { dataset, removedCount: 0 };
+  }
+  const updated = await saveDataset({ ...dataset, cases: kept });
+  return { dataset: updated, removedCount };
 }
 
 // --- Eval Runs ---

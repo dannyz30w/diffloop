@@ -138,7 +138,7 @@ export function DemoApp() {
                 DiffLoop Sandbox
               </span>
               <span className="ml-2 text-xs text-zinc-500 hidden md:inline">
-                v1.3 · Multi-desk practice sandbox
+                v1.4 · Multi-desk practice sandbox
               </span>
             </div>
           </div>

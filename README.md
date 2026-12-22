@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
     <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
     <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/Tests-39%20passing-18181b?style=flat-square" alt="39 tests passing" />
+    <img src="https://img.shields.io/badge/Tests-43%20passing-18181b?style=flat-square" alt="43 tests passing" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
@@ -53,7 +53,7 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
         <img src="./docs/screenshots/review-queue.png" alt="1. Review Edits" width="100%" />
       </a>
       <br />
-      <strong>1. Review Edits:</strong> Side-by-side word diff, automatic PII masking, 1-click name hiding, and keyboard triage (<code>J/K</code>, <code>1-6</code>, <code>Enter</code>).
+      <strong>1. Review Edits:</strong> Side-by-side word diff, automatic PII masking, 1-click name hiding, live rule conflict checks before saving, One-Off (No Rule) tagging, and keyboard triage (<code>J/K</code>, <code>1-6</code>, <code>Enter</code>).
     </td>
   </tr>
   <tr>
@@ -62,14 +62,14 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
         <img src="./docs/screenshots/datasets-exports.png" alt="2. Test Sets and Export" width="100%" />
       </a>
       <br />
-      <strong>2. Test Sets &amp; Export:</strong> Auto-derived pass/fail phrase checks, paste-ready prompt rules, CSV, Chat JSONL, DPO pairs, and Promptfoo YAML.
+      <strong>2. Test Sets &amp; Export:</strong> Auto-derived pass/fail phrase checks, 30-day stale rule pruning, paste-ready prompt rules, CSV, Chat JSONL, DPO pairs, and Promptfoo YAML.
     </td>
     <td width="50%" valign="top">
       <a href="https://diffloop.vercel.app/workbench">
         <img src="./docs/screenshots/regression-lab.png" alt="3. Test Prompts" width="100%" />
       </a>
       <br />
-      <strong>3. Test Prompts:</strong> Offline quick checks or live before-vs-after prompt regressions via local Ollama, OpenAI, Anthropic, or Gemini with optional 1 to 5 AI grading.
+      <strong>3. Test Prompts:</strong> Offline quick checks, batch multi-draft guardrail checking with local PII masking, and live before-vs-after prompt regressions via local Ollama, OpenAI, Anthropic, or Gemini with optional 1 to 5 AI grading.
     </td>
   </tr>
 </table>
@@ -112,7 +112,7 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
 | **Passive DOM &amp; Shadow AI Capture** | Authoritative site adapters for **Gmail**, **Zendesk**, **Gorgias**, **Intercom**, **Freshdesk**, **Front**, **ChatGPT**, and **Claude** (`src/content/siteAdapters.ts`) plus bulk/pasted draft detection (`src/content/captureAgent.ts`) |
 | **Client-Side Privacy** | Deterministic, idempotent regex + Luhn checksum redaction for emails, phones, SSNs, credit cards, order IDs, and custom words (`src/core/piiRedactor.ts`), plus 1-click manual `[NAME_*]` / `[ADDRESS_*]` scrubbing |
 | **Local Storage &amp; Free Team Sync** | Browser `IndexedDB` (`diffloop_db`) via `idb` with key-stripped JSON backup/merge (`src/core/storage.ts`) plus optional BYO Team Sync (`src/core/teamSync.ts`) pushing/pulling already-redacted diffs via a free Google Sheet Apps Script, webhook, or private GitHub repo |
-| **Exports &amp; Evaluation** | Chat JSONL, DPO preference pairs, Promptfoo CI YAML, formula-safe RFC-4180 CSV, compiled SOP Markdown (`src/core/exporters.ts`), plus offline deterministic checks and live Ollama / OpenAI / Anthropic / Gemini runs with optional 1 to 5 LLM-as-a-Judge grading (`src/core/evalRunner.ts`) |
+| **Exports, Rule Health &amp; Evaluation** | Rule conflict &amp; golden regression checks before approving, One-Off negative controls, 30-day stale rule pruning, batch multi-draft checking (`src/core/ruleHealth.ts`), Chat JSONL, DPO preference pairs, Promptfoo CI YAML, formula-safe RFC-4180 CSV, compiled SOP Markdown (`src/core/exporters.ts`), plus offline checks and live Ollama / OpenAI / Anthropic / Gemini runs with optional 1 to 5 LLM grading (`src/core/evalRunner.ts`) |
 
 ---
 
@@ -164,7 +164,8 @@ src/
 │   ├── piiRedactor.ts       # Idempotent regex + Luhn checksum PII redaction with sentinel masking
 │   ├── diffEngine.ts        # CRLF-normalized word-level diffing and change-ratio thresholding
 │   ├── capturePipeline.ts   # Shared redaction + diff builder used by content.js and sandbox
-│   ├── storage.ts           # IndexedDB schema (idb), rubric derivation, key-safe export & merge import
+│   ├── storage.ts           # IndexedDB schema (idb), rubric derivation, activity tracking, stale pruning, key-safe export & merge import
+│   ├── ruleHealth.ts        # Approve-time conflict & golden checks, 30-day rule freshness, batch multi-draft checker
 │   ├── teamSync.ts          # Free BYO Team Sync (Google Apps Script Sheet, Slack/Webhook, private GitHub repo)
 │   ├── evalRunner.ts        # Deterministic assertion grader, live API/Ollama runner, 1-5 LLM judge
 │   ├── exporters.ts         # Chat JSONL, DPO JSONL, Promptfoo YAML, formula-safe CSV, SOP Markdown
@@ -173,7 +174,7 @@ src/
 ├── sidepanel/               # Chrome Side Panel companion for per-origin permission grants & status
 ├── demo/                    # Guided 3-step practice sandbox with synthetic PII fixtures
 └── shared/                  # Inline / Side-by-Side DiffViewer and shared UI utilities
-tests/                       # 10 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
+tests/                       # 11 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
 ```
 
 </details>
@@ -215,7 +216,7 @@ Auto-deriving rules from raw word-diff fragments creates high false-negative rat
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # 10 Vitest suites (39 tests: unit, jsdom UI, fake-indexeddb)
+npm test            # 11 Vitest suites (43 tests: unit, jsdom UI, fake-indexeddb)
 npm run build       # Pass 1: HTML views -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```

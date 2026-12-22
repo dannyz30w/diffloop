@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
+  Ban,
   BookOpen,
   Check,
   CheckCircle2,
@@ -17,10 +19,12 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { checkApproveConflicts } from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
   approveCaptureToDataset,
   deleteCapture,
+  deriveRubricFromCapture,
   detectCandidateNamesInCapture,
   manualScrubCaptureTerm,
   mergeIncomingCaptures,
@@ -51,9 +55,9 @@ export function ReviewQueueTab({
   onJumpToSettings,
   onOpenGuide,
 }: ReviewQueueTabProps) {
-  const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'archived' | 'all'>(
-    'pending',
-  );
+  const [statusFilter, setStatusFilter] = useState<
+    'pending' | 'approved' | 'one_off' | 'archived' | 'all'
+  >('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState('all');
   const [tagFilter, setTagFilter] = useState<'all' | ErrorTag>('all');
@@ -124,6 +128,30 @@ export function ReviewQueueTab({
     () => (activeCapture ? detectCandidateNamesInCapture(activeCapture) : []),
     [activeCapture],
   );
+
+  const oneOffCaptures = useMemo(
+    () => captures.filter((c) => c.status === 'one_off'),
+    [captures],
+  );
+
+  const selectedTargetDataset = useMemo(
+    () =>
+      targetDatasetId && targetDatasetId !== '__new__'
+        ? datasets.find((d) => d.id === targetDatasetId) ?? null
+        : null,
+    [datasets, targetDatasetId],
+  );
+
+  const conflictReport = useMemo(() => {
+    if (!activeCapture || !selectedTargetDataset) return null;
+    const proposedRubric = deriveRubricFromCapture(activeCapture);
+    return checkApproveConflicts(
+      activeCapture,
+      proposedRubric,
+      selectedTargetDataset,
+      oneOffCaptures,
+    );
+  }, [activeCapture, selectedTargetDataset, oneOffCaptures]);
 
   useEffect(() => {
     setCustomRedactOpen(false);
@@ -249,6 +277,24 @@ export function ReviewQueueTab({
     }
   }
 
+  async function handleMarkOneOff(): Promise<void> {
+    if (!activeCapture || busy) return;
+    setBusy(true);
+    try {
+      await saveCapture({
+        ...activeCapture,
+        status: 'one_off',
+        qaNote: qaNote.trim() || activeCapture.qaNote,
+      });
+      setFeedback(
+        'Saved as One-Off exception (kept out of prompt rules to avoid overfitting).',
+      );
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDelete(): Promise<void> {
     if (!activeCapture || busy) return;
     setBusy(true);
@@ -310,6 +356,7 @@ export function ReviewQueueTab({
     () => ({
       pending: captures.filter((c) => c.status === 'pending').length,
       approved: captures.filter((c) => c.status === 'approved').length,
+      one_off: captures.filter((c) => c.status === 'one_off').length,
       archived: captures.filter((c) => c.status === 'archived').length,
       all: captures.length,
     }),
@@ -494,11 +541,12 @@ export function ReviewQueueTab({
         {/* Left Queue Sidebar */}
         <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col overflow-hidden">
           <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5">
-            <div className="grid grid-cols-4 gap-1 bg-zinc-100 dark:bg-zinc-900 p-1 rounded-lg">
+            <div className="grid grid-cols-5 gap-1 bg-zinc-100 dark:bg-zinc-900 p-1 rounded-lg">
               {(
                 [
                   { id: 'pending', label: 'Inbox' },
                   { id: 'approved', label: 'Saved' },
+                  { id: 'one_off', label: 'One-Off' },
                   { id: 'archived', label: 'Archive' },
                   { id: 'all', label: 'All' },
                 ] as const
@@ -507,7 +555,7 @@ export function ReviewQueueTab({
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer text-center ${
+                  className={`px-1 py-1 rounded-md text-[10px] font-medium transition cursor-pointer text-center truncate ${
                     statusFilter === tab.id
                       ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -873,8 +921,71 @@ export function ReviewQueueTab({
                   </div>
                 </div>
 
+                {/* Live Rule Conflict & Golden Regression Check */}
+                {conflictReport && conflictReport.checkedCasesCount > 0 && (
+                  <div
+                    className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
+                      conflictReport.hasIssues
+                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                        : 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
+                    }`}
+                  >
+                    {!conflictReport.hasIssues ? (
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>
+                          Rule conflict check passed against {conflictReport.checkedCasesCount}{' '}
+                          existing rule{conflictReport.checkedCasesCount === 1 ? '' : 's'} in{' '}
+                          {selectedTargetDataset?.name}.
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-1.5 font-semibold text-[11px]">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                          <span>
+                            Potential conflict detected before approving (
+                            {conflictReport.contradictions.length +
+                              conflictReport.goldenRegressions.length +
+                              conflictReport.oneOffWarnings.length}{' '}
+                            flag
+                            {conflictReport.contradictions.length +
+                              conflictReport.goldenRegressions.length +
+                              conflictReport.oneOffWarnings.length ===
+                            1
+                              ? ''
+                              : 's'}
+                            )
+                          </span>
+                        </div>
+                        <ul className="space-y-0.5 pl-5 list-disc text-[11px] opacity-90">
+                          {conflictReport.contradictions.map((item, idx) => (
+                            <li key={`c-${idx}`}>{item.summary}</li>
+                          ))}
+                          {conflictReport.goldenRegressions.map((item, idx) => (
+                            <li key={`g-${idx}`}>{item.summary}</li>
+                          ))}
+                          {conflictReport.oneOffWarnings.map((item, idx) => (
+                            <li key={`o-${idx}`}>{item.summary}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleMarkOneOff()}
+                      disabled={busy}
+                      title="Keep as a one-off exception without turning it into a prompt rule (prevents overfitting)"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+                    >
+                      <Ban className="w-3.5 h-3.5 text-zinc-500" />
+                      One-Off (No Rule)
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleArchive()}

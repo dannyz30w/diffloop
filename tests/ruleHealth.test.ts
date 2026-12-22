@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkApproveConflicts,
+  getRuleFreshness,
+  listStaleCases,
+  runBatchDraftCheck,
+  SAMPLE_BATCH_DRAFTS,
+  splitBatchDraftsInput,
+} from '../src/core/ruleHealth';
+import type { CapturedDiff, DeterministicRubric, EvalCase, EvalDataset } from '../src/core/types';
+
+function makeCapture(overrides: Partial<CapturedDiff> = {}): CapturedDiff {
+  return {
+    id: overrides.id ?? 'cap_test_1',
+    createdAt: overrides.createdAt ?? '2026-12-20T10:00:00.000Z',
+    sourceDomain: overrides.sourceDomain ?? 'brand.gorgias.com',
+    sourceUrlRedacted: overrides.sourceUrlRedacted ?? 'https://brand.gorgias.com/tickets/1',
+    customerContext: overrides.customerContext ?? 'Customer asked about order [ORDER_1].',
+    aiDraft: overrides.aiDraft ?? 'Sorry, all sales are final after 14 days.',
+    humanFinal:
+      overrides.humanFinal ??
+      'Per our updated 30-day return policy, I initiated a full refund in 3-5 business days.',
+    diffHunks: overrides.diffHunks ?? [],
+    changeRatio: overrides.changeRatio ?? 0.65,
+    redactionReport: overrides.redactionReport ?? {
+      totalRedacted: 0,
+      counts: { email: 0, phone: 0, ssn: 0, creditCard: 0, orderId: 0, customTerm: 0 },
+    },
+    status: overrides.status ?? 'pending',
+    tags: overrides.tags ?? ['wrong_policy'],
+    qaNote: overrides.qaNote,
+  };
+}
+
+function makeDataset(cases: EvalCase[]): EvalDataset {
+  return {
+    id: 'ds_health_1',
+    name: 'Support QA Suite',
+    version: 'v1.0',
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-12-20T00:00:00.000Z',
+    cases,
+  };
+}
+
+describe('ruleHealth', () => {
+  it('detects direct phrase contradictions, golden regressions, and one-off overlaps before approval', () => {
+    const existingCase: EvalCase = {
+      id: 'case_refund',
+      sourceCaptureId: 'cap_refund',
+      inputContext: 'Refund request after 22 days.',
+      badAiOutput: 'All sales are final after 14 days.',
+      expectedHumanOutput:
+        'Per our 30-day return policy, I have issued a full refund in 3-5 business days.',
+      tags: ['wrong_policy'],
+      qaNote: 'Allow 30-day refunds.',
+      rubric: {
+        mustContain: ['30-day', 'full refund'],
+        mustNotContain: ['14 days', 'all sales are final'],
+      },
+      createdAt: '2026-12-10T00:00:00.000Z',
+      lastMatchedAt: '2026-12-20T00:00:00.000Z',
+      matchCount: 2,
+    };
+
+    const dataset = makeDataset([existingCase]);
+
+    // Conflicting capture: tries to require "14 days" and forbid "full refund"
+    const conflictingCapture = makeCapture({
+      id: 'cap_conflict',
+      aiDraft: 'I have issued a full refund right away.',
+      humanFinal: 'Sorry, all sales are final after 14 days on clearance items.',
+    });
+    const conflictingRubric: DeterministicRubric = {
+      mustContain: ['14 days'],
+      mustNotContain: ['full refund'],
+    };
+
+    const oneOffException = makeCapture({
+      id: 'cap_oneoff',
+      status: 'one_off',
+      sourceDomain: 'mail.google.com',
+      humanFinal: 'Because you are a founding VIP, I approved a full refund exception today.',
+    });
+
+    const report = checkApproveConflicts(
+      conflictingCapture,
+      conflictingRubric,
+      dataset,
+      [oneOffException],
+    );
+
+    expect(report.hasIssues).toBe(true);
+    expect(report.checkedCasesCount).toBe(1);
+    expect(report.contradictions).toHaveLength(2);
+    expect(report.contradictions.some((c) => c.direction === 'new_requires_existing_forbids')).toBe(
+      true,
+    );
+    expect(report.contradictions.some((c) => c.direction === 'new_forbids_existing_requires')).toBe(
+      true,
+    );
+    // Both forward (existing golden fails new mustNotContain) and reverse (new reply violates existing mustNotContain)
+    expect(report.goldenRegressions).toHaveLength(2);
+    expect(report.oneOffWarnings).toHaveLength(1);
+    expect(report.oneOffWarnings[0].captureId).toBe('cap_oneoff');
+
+    // Clean, non-conflicting capture passes cleanly
+    const cleanCapture = makeCapture({
+      id: 'cap_clean',
+      aiDraft: 'You must ship the broken glass back.',
+      humanFinal: 'Please safely discard the broken glass. Your free replacement ships today.',
+    });
+    const cleanRubric: DeterministicRubric = {
+      mustContain: ['free replacement'],
+      mustNotContain: ['ship the broken glass'],
+    };
+    const cleanReport = checkApproveConflicts(cleanCapture, cleanRubric, dataset, [oneOffException]);
+    expect(cleanReport.hasIssues).toBe(false);
+    expect(cleanReport.contradictions).toHaveLength(0);
+    expect(cleanReport.goldenRegressions).toHaveLength(0);
+    expect(cleanReport.oneOffWarnings).toHaveLength(0);
+  });
+
+  it('tracks rule freshness and lists rules inactive for 30+ days', () => {
+    const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+    const freshCase: EvalCase = {
+      id: 'case_fresh',
+      sourceCaptureId: 'cap_1',
+      inputContext: 'ctx',
+      badAiOutput: 'bad',
+      expectedHumanOutput: 'good',
+      tags: ['wrong_policy'],
+      rubric: { mustContain: ['30-day'], mustNotContain: [] },
+      createdAt: '2026-11-01T00:00:00.000Z',
+      lastMatchedAt: '2026-12-18T12:00:00.000Z',
+      matchCount: 4,
+    };
+    const staleCase: EvalCase = {
+      id: 'case_stale',
+      sourceCaptureId: 'cap_2',
+      inputContext: 'ctx',
+      badAiOutput: 'bad',
+      expectedHumanOutput: 'good',
+      tags: ['wrong_tone'],
+      rubric: { mustContain: [], mustNotContain: ['cannot honor'] },
+      createdAt: '2026-10-15T00:00:00.000Z',
+      lastMatchedAt: '2026-11-05T12:00:00.000Z',
+      matchCount: 1,
+    };
+
+    const ds = makeDataset([freshCase, staleCase]);
+    const freshInfo = getRuleFreshness(freshCase, ds.createdAt, 30, nowMs);
+    expect(freshInfo.isStale).toBe(false);
+    expect(freshInfo.daysSinceActivity).toBe(4);
+
+    const staleInfo = getRuleFreshness(staleCase, ds.createdAt, 30, nowMs);
+    expect(staleInfo.isStale).toBe(true);
+    expect(staleInfo.daysSinceActivity).toBe(47);
+
+    const staleList = listStaleCases(ds, 30, nowMs);
+    expect(staleList).toHaveLength(1);
+    expect(staleList[0].evalCase.id).toBe('case_stale');
+    expect(staleList[0].index).toBe(1);
+  });
+
+  it('splits pasted batch drafts by --- or blank lines and checks drafts with local PII redaction', () => {
+    const dashed = splitBatchDraftsInput(SAMPLE_BATCH_DRAFTS);
+    expect(dashed).toHaveLength(3);
+
+    const blankSplit = splitBatchDraftsInput('Draft one.\n\nDraft two.\n\n\nDraft three.');
+    expect(blankSplit).toEqual(['Draft one.', 'Draft two.', 'Draft three.']);
+
+    const dataset = makeDataset([
+      {
+        id: 'case_refund',
+        sourceCaptureId: 'cap_r',
+        inputContext: 'Refund after 22 days',
+        badAiOutput: 'All sales are final after 14 days.',
+        expectedHumanOutput: '30-day full refund issued.',
+        tags: ['wrong_policy'],
+        qaNote: '30-day refund window',
+        rubric: {
+          mustContain: ['30-day', 'full refund'],
+          mustNotContain: ['14 days', 'all sales are final'],
+        },
+      },
+      {
+        id: 'case_promo',
+        sourceCaptureId: 'cap_p',
+        inputContext: 'Promo checkout timeout',
+        badAiOutput: 'Cannot be honored under any circumstances.',
+        expectedHumanOutput: 'Applied a 20% credit.',
+        tags: ['wrong_policy'],
+        qaNote: '48h promo grace credit',
+        rubric: {
+          mustContain: ['20% credit'],
+          mustNotContain: ['cannot be honored'],
+        },
+      },
+      {
+        id: 'case_dup',
+        sourceCaptureId: 'cap_d',
+        inputContext: 'Duplicate charge',
+        badAiOutput: 'Contact your bank directly to dispute.',
+        expectedHumanOutput: 'Issued immediate reversal.',
+        tags: ['missing_step'],
+        qaNote: 'Issue immediate reversal instead of bank deflection',
+        rubric: {
+          mustContain: ['reversal'],
+          mustNotContain: ['contact your bank'],
+        },
+      },
+    ]);
+
+    const summary = runBatchDraftCheck(dashed, dataset);
+    expect(summary.totalDrafts).toBe(3);
+    expect(summary.passedDrafts).toBe(1);
+    expect(summary.failedDrafts).toBe(2);
+    expect(summary.passRate).toBe(33);
+    // 3 order/invoice IDs + 2 emails masked locally
+    expect(summary.totalPiiRedacted).toBe(5);
+    expect(summary.results[0].passed).toBe(false);
+    expect(summary.results[0].redactedDraft).toContain('[ORDER_1]');
+    expect(summary.results[0].redactedDraft).toContain('[EMAIL_1]');
+    expect(summary.results[0].redactedDraft).not.toContain('sarah.chen@example.com');
+    expect(summary.results[1].passed).toBe(true);
+    expect(summary.results[2].passed).toBe(false);
+    expect(summary.results[2].violations[0].caseNumber).toBe(3);
+    expect(summary.matchedCaseIds).toEqual(
+      expect.arrayContaining(['case_refund', 'case_promo', 'case_dup']),
+    );
+  });
+});

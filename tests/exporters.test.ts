@@ -116,6 +116,7 @@ describe('exporters', () => {
       makeCapture('c2', 'approved', ['wrong_policy']),
       makeCapture('c3', 'approved', ['wrong_tone']),
       makeCapture('c4', 'pending', ['hallucinated_fact']), // should be excluded
+      makeCapture('c5', 'one_off', ['formatting']), // one-off negative controls must stay excluded
     ];
 
     const md = exportSopRulesMarkdown(captures);
@@ -125,6 +126,7 @@ describe('exporters', () => {
     expect(policyIdx).toBeGreaterThan(-1);
     expect(toneIdx).toBeGreaterThan(policyIdx);
     expect(md).not.toContain('hallucinated_fact');
+    expect(md).not.toContain('formatting');
     expect(md).toContain('**Avoid:** "Bad AI draft"');
     expect(md).toContain('**Prefer:** "Good Human reply"');
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
+  Clock,
   Copy,
   DatabaseZap,
   Download,
@@ -18,11 +19,17 @@ import {
   exportPromptfooYAML,
   exportSopRulesMarkdown,
 } from '../core/exporters';
+import {
+  getRuleFreshness,
+  listStaleCases,
+  type RuleFreshnessInfo,
+} from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
   bumpDatasetVersion,
   createDataset,
   deleteDataset,
+  pruneStaleCasesFromDataset,
   removeCaseFromDataset,
   saveDataset,
 } from '../core/storage';
@@ -42,6 +49,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
   const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [pruning, setPruning] = useState(false);
+  const [pruneNotice, setPruneNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
 
@@ -66,6 +75,16 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     [datasets, selectedId],
   );
   const confirmDeleteDs = Boolean(activeDataset && confirmDeleteId === activeDataset.id);
+
+  const staleCases = useMemo(
+    () => (activeDataset ? listStaleCases(activeDataset, 30) : []),
+    [activeDataset],
+  );
+
+  const oneOffCount = useMemo(
+    () => captures.filter((c) => c.status === 'one_off').length,
+    [captures],
+  );
 
   const sopMarkdown = useMemo(
     () =>
@@ -113,6 +132,23 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     if (!activeDataset) return;
     await removeCaseFromDataset(activeDataset.id, caseId);
     await onRefresh();
+  }
+
+  async function handlePruneStale(): Promise<void> {
+    if (!activeDataset || staleCases.length === 0 || pruning) return;
+    setPruning(true);
+    try {
+      const { removedCount } = await pruneStaleCasesFromDataset(activeDataset.id, 30);
+      setPruneNotice(
+        removedCount > 0
+          ? `Pruned ${removedCount} unused rule${removedCount === 1 ? '' : 's'} (inactive 30+ days).`
+          : 'No stale rules found.',
+      );
+      window.setTimeout(() => setPruneNotice(null), 4000);
+      await onRefresh();
+    } finally {
+      setPruning(false);
+    }
   }
 
   async function handleUpdateCaseRubric(
@@ -352,14 +388,47 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
       {/* Cases & Rules Editor + Generated Prompt Rules */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
               Saved Test Cases ({activeDataset?.cases.length ?? 0})
             </h2>
-            <span className="text-[11px] text-zinc-500">
-              Check rules auto-derived from your edits
-            </span>
+
+            {activeDataset && activeDataset.cases.length > 0 ? (
+              staleCases.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    <Clock className="w-3 h-3" />
+                    {staleCases.length} stale (&gt;30d)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pruning}
+                    onClick={() => void handlePruneStale()}
+                    title="Remove rules that have not matched any draft or test run in 30+ days"
+                    className="inline-flex items-center gap-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    {pruning ? 'Pruning...' : 'Prune Stale'}
+                  </button>
+                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                  <Clock className="w-3 h-3" />
+                  All active (0 stale &gt;30d)
+                </span>
+              )
+            ) : (
+              <span className="text-[11px] text-zinc-500">
+                Check rules auto-derived from your edits
+              </span>
+            )}
           </div>
+
+          {pruneNotice && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+              {pruneNotice}
+            </div>
+          )}
 
           {!activeDataset || activeDataset.cases.length === 0 ? (
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center space-y-3">
@@ -385,6 +454,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                 key={evalCase.id}
                 evalCase={evalCase}
                 index={index}
+                freshness={getRuleFreshness(evalCase, activeDataset.createdAt, 30)}
                 justSaved={savedCaseId === evalCase.id}
                 onSave={(patch) => void handleUpdateCaseRubric(evalCase.id, patch)}
                 onRemove={() => void handleRemoveCase(evalCase.id)}
@@ -431,10 +501,20 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             </div>
           </div>
 
-          <p className="text-[11px] text-zinc-500 leading-relaxed">
-            Copy and paste these guidelines into your AI tool&apos;s system prompt so it stops
-            repeating the mistakes you corrected.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-zinc-500 leading-relaxed">
+              Copy and paste these guidelines into your AI tool&apos;s system prompt so it stops
+              repeating the mistakes you corrected.
+            </p>
+            {oneOffCount > 0 && (
+              <span
+                title="Edits marked One-Off (No Rule) are excluded so rare edge cases do not overfit your prompt."
+                className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400"
+              >
+                {oneOffCount} one-off edit{oneOffCount === 1 ? '' : 's'} excluded
+              </span>
+            )}
+          </div>
 
           <pre className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 text-[11px] font-mono whitespace-pre-wrap leading-relaxed max-h-[520px] overflow-y-auto text-zinc-700 dark:text-zinc-300">
             {sopMarkdown}
@@ -448,12 +528,14 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
 function CaseRubricCard({
   evalCase,
   index,
+  freshness,
   justSaved,
   onSave,
   onRemove,
 }: {
   evalCase: EvalCase;
   index: number;
+  freshness: RuleFreshnessInfo;
   justSaved: boolean;
   onSave: (patch: Partial<EvalCase['rubric']>) => void;
   onRemove: () => void;
@@ -500,6 +582,21 @@ function CaseRubricCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono font-semibold">Case #{index + 1}</span>
+          {freshness.isStale ? (
+            <span
+              title="Unused for 30+ days. Consider pruning if this policy no longer applies."
+              className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300"
+            >
+              Stale · {freshness.daysSinceActivity}d
+            </span>
+          ) : (
+            <span
+              title="Rule has been active within the last 30 days."
+              className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-400"
+            >
+              Active{evalCase.matchCount && evalCase.matchCount > 1 ? ` · ${evalCase.matchCount}x` : ''}
+            </span>
+          )}
           {evalCase.tags.map((t) => (
             <span
               key={t}
