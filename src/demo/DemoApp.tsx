@@ -108,6 +108,9 @@ export function DemoApp() {
     setLastCaptured({ diff: captured, orderId: ticket.orderId });
     setAiDraftSnapshot('');
     setReplyText('');
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   const hasDraft = Boolean(aiDraftSnapshot);
