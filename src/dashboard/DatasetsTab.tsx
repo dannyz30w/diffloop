@@ -42,12 +42,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
   const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
-  const [confirmDeleteDs, setConfirmDeleteDs] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    setConfirmDeleteDs(false);
-  }, [selectedId]);
 
   useEffect(() => {
     if (datasets.length === 0) {
@@ -69,6 +65,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     () => datasets.find((d) => d.id === selectedId) ?? null,
     [datasets, selectedId],
   );
+  const confirmDeleteDs = Boolean(activeDataset && confirmDeleteId === activeDataset.id);
 
   const sopMarkdown = useMemo(
     () =>
@@ -108,7 +105,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   async function handleDeleteDataset(): Promise<void> {
     if (!activeDataset) return;
     await deleteDataset(activeDataset.id);
-    setConfirmDeleteDs(false);
+    setConfirmDeleteId(null);
     await onRefresh();
   }
 
@@ -208,7 +205,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
               (!confirmDeleteDs ? (
                 <button
                   type="button"
-                  onClick={() => setConfirmDeleteDs(true)}
+                  onClick={() => setConfirmDeleteId(activeDataset.id)}
                   className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                   title="Delete dataset"
                 >
@@ -228,7 +225,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                   </button>
                   <button
                     type="button"
-                    onClick={() => setConfirmDeleteDs(false)}
+                    onClick={() => setConfirmDeleteId(null)}
                     className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
                   >
                     Cancel

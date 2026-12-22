@@ -73,7 +73,7 @@ export function ReviewQueueTab({
   const [busy, setBusy] = useState(false);
   const [syncingTeam, setSyncingTeam] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [confirmDeleteCap, setConfirmDeleteCap] = useState(false);
+  const [confirmDeleteCapId, setConfirmDeleteCapId] = useState<string | null>(null);
 
   const teamSyncReady = isTeamSyncConfigured(settings.teamSync);
 
@@ -118,6 +118,7 @@ export function ReviewQueueTab({
     () => filtered.find((c) => c.id === selectedId) ?? null,
     [filtered, selectedId],
   );
+  const confirmDeleteCap = Boolean(activeCapture && confirmDeleteCapId === activeCapture.id);
 
   const detectedNames = useMemo(
     () => (activeCapture ? detectCandidateNamesInCapture(activeCapture) : []),
@@ -125,7 +126,6 @@ export function ReviewQueueTab({
   );
 
   useEffect(() => {
-    setConfirmDeleteCap(false);
     setCustomRedactOpen(false);
     if (!activeCapture) return;
     setSelectedTags(activeCapture.tags.length > 0 ? activeCapture.tags : ['wrong_policy']);
@@ -254,7 +254,7 @@ export function ReviewQueueTab({
     setBusy(true);
     try {
       await deleteCapture(activeCapture.id);
-      setConfirmDeleteCap(false);
+      setConfirmDeleteCapId(null);
       setFeedback('Deleted captured edit.');
       await onRefresh();
     } finally {
@@ -887,7 +887,7 @@ export function ReviewQueueTab({
                     {!confirmDeleteCap ? (
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteCap(true)}
+                        onClick={() => setConfirmDeleteCapId(activeCapture.id)}
                         disabled={busy}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
                       >
@@ -907,7 +907,7 @@ export function ReviewQueueTab({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteCap(false)}
+                          onClick={() => setConfirmDeleteCapId(null)}
                           className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 cursor-pointer"
                         >
                           Cancel
