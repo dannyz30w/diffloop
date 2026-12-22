@@ -53,6 +53,16 @@ export function computeNgramSimilarity(output: string, expected: string): number
   return Number((intersection / union).toFixed(4));
 }
 
+const MAX_RUBRIC_REGEX_LENGTH = 200;
+// Rejects common catastrophic backtracking (ReDoS) nested quantifier groups such as (.+)+ or (\w+)*
+const NESTED_QUANTIFIER_RE = /\([^()]*[+*][^()]*\)[+*{]/;
+
+export function isSafeRegexPattern(pattern: string): boolean {
+  if (pattern.length > MAX_RUBRIC_REGEX_LENGTH) return false;
+  if (NESTED_QUANTIFIER_RE.test(pattern)) return false;
+  return true;
+}
+
 export function gradeDeterministic(
   output: string,
   expected: string,
@@ -90,15 +100,20 @@ export function gradeDeterministic(
 
   if (rubric.regexMustMatch && rubric.regexMustMatch.trim().length > 0) {
     totalChecks += 1;
-    try {
-      const re = new RegExp(rubric.regexMustMatch, 'i');
-      if (re.test(output)) {
-        passedChecks += 1;
-      } else {
-        failedChecks.push(`Failed regex match: /${rubric.regexMustMatch}/i`);
+    const rawPattern = rubric.regexMustMatch.trim();
+    if (!isSafeRegexPattern(rawPattern)) {
+      failedChecks.push('Rejected unsafe or overly long regex in rubric.');
+    } else {
+      try {
+        const re = new RegExp(rawPattern, 'i');
+        if (re.test(output)) {
+          passedChecks += 1;
+        } else {
+          failedChecks.push(`Failed regex match: /${rawPattern}/i`);
+        }
+      } catch {
+        failedChecks.push(`Invalid regex in rubric: "${rawPattern}"`);
       }
-    } catch {
-      failedChecks.push(`Invalid regex in rubric: "${rubric.regexMustMatch}"`);
     }
   }
 

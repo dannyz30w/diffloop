@@ -45,6 +45,23 @@ describe('teamSync (Free BYO Google Sheet / Webhook & Private GitHub Repo)', () 
       }),
     ).toBe(true);
 
+    // Enforce HTTPS for remote webhooks while permitting http:// on localhost
+    expect(
+      isTeamSyncConfigured({
+        ...off,
+        mode: 'webhook',
+        webhookUrl: 'http://evil.example.com/hook',
+      }),
+    ).toBe(false);
+
+    expect(
+      isTeamSyncConfigured({
+        ...off,
+        mode: 'webhook',
+        webhookUrl: 'http://localhost:8787/sync',
+      }),
+    ).toBe(true);
+
     expect(
       isTeamSyncConfigured({
         ...off,

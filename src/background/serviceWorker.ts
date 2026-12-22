@@ -1,6 +1,11 @@
 import { buildCapturedDiff } from '../core/capturePipeline';
 import { getSettings, listCaptures, saveCapture } from '../core/storage';
-import { isTeamSyncConfigured, pushCaptureToTeam } from '../core/teamSync';
+import {
+  isTeamSyncConfigured,
+  isValidCapturedDiff,
+  pushCaptureToTeam,
+  sanitizeCaptureForTeamPush,
+} from '../core/teamSync';
 import type { CapturedDiff } from '../core/types';
 
 const CONTEXT_MENU_ID = 'diffloop-log-selection';
@@ -194,7 +199,12 @@ if (chrome.contextMenus?.onClicked) {
   });
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Enforce extension-origin sender boundary.
+  if (sender.id && chrome.runtime?.id && sender.id !== chrome.runtime.id) {
+    return false;
+  }
+
   if (message?.type === 'DIFFLOOP_GET_CONFIG') {
     void (async () => {
       const settings = await getSettings();
@@ -213,8 +223,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === 'DIFFLOOP_SAVE_CAPTURE' && message.payload) {
+    if (!isValidCapturedDiff(message.payload)) {
+      sendResponse({ ok: false, error: 'Malformed capture payload rejected.' });
+      return false;
+    }
+    const cleanPayload = sanitizeCaptureForTeamPush(message.payload);
     void (async () => {
-      await saveAndOptionalTeamPush(message.payload as CapturedDiff);
+      await saveAndOptionalTeamPush(cleanPayload);
       await syncPendingBadge();
       sendResponse({ ok: true });
     })();
@@ -226,12 +241,21 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  // Privileged script registration and injection are restricted strictly to extension pages (Side Panel / Workbench), never host-page content scripts.
   if (message?.type === 'DIFFLOOP_SYNC_SCRIPTS') {
+    if (sender.tab) {
+      sendResponse({ ok: false, error: 'Unauthorized sender for script sync.' });
+      return false;
+    }
     void syncRegisteredContentScripts().then(() => sendResponse({ ok: true }));
     return true;
   }
 
   if (message?.type === 'DIFFLOOP_INJECT_ACTIVE_TAB' && typeof message.tabId === 'number') {
+    if (sender.tab) {
+      sendResponse({ ok: false, error: 'Unauthorized sender for script injection.' });
+      return false;
+    }
     void (async () => {
       try {
         await syncRegisteredContentScripts();

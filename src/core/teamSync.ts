@@ -31,10 +31,28 @@ export function createDefaultTeamSync(): TeamSyncConfig {
   };
 }
 
+export function isSafeTeamWebhookUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') return true;
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function isTeamSyncConfigured(config?: TeamSyncConfig | null): boolean {
   if (!config || config.mode === 'off') return false;
   if (config.mode === 'webhook') {
-    return /^https?:\/\/.+/i.test(config.webhookUrl.trim());
+    return isSafeTeamWebhookUrl(config.webhookUrl);
   }
   if (config.mode === 'github') {
     return (
@@ -426,6 +444,12 @@ export async function testTeamSyncConnection(
   config: TeamSyncConfig,
   fetchImpl: typeof fetch = fetch,
 ): Promise<TeamSyncTestResult> {
+  if (config.mode === 'webhook' && config.webhookUrl.trim() && !isSafeTeamWebhookUrl(config.webhookUrl)) {
+    return {
+      ok: false,
+      message: 'Remote Team Sync endpoints must use HTTPS (http:// is allowed only for localhost).',
+    };
+  }
   if (!isTeamSyncConfigured(config)) {
     return { ok: false, message: 'Fill in the required Team Sync fields first.' };
   }

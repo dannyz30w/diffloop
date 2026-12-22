@@ -208,5 +208,14 @@ describe('evalRunner', () => {
     expect(
       parseJudgeJsonResponse('Case 1 addressed the 14-day issue well \u2014 4 out of 5.').score,
     ).toBe(4);
+
+    // Unsafe ReDoS nested quantifier regex must be rejected safely without hanging
+    const redosResult = gradeDeterministic(
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!',
+      'expected',
+      { mustContain: [], mustNotContain: [], regexMustMatch: '(a+)+$' },
+    );
+    expect(redosResult.passed).toBe(false);
+    expect(redosResult.failedChecks[0]).toContain('Rejected unsafe');
   });
 });

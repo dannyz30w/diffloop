@@ -102,7 +102,7 @@ export function exportPromptfooYAML(dataset: EvalDataset): string {
   return lines.join('\n');
 }
 
-const FORMULA_PREFIX_RE = /^[=+\-@]/;
+const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
 
 export function escapeCsvCell(value: string): string {
   const neutralized = FORMULA_PREFIX_RE.test(value) ? `'${value}` : value;

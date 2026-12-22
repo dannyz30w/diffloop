@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
+
+Sitemap: https://diffloop.vercel.app/sitemap.xml

@@ -81,6 +81,8 @@ describe('exporters', () => {
     expect(escapeCsvCell('+cmd')).toBe('"\'+cmd"');
     expect(escapeCsvCell('-100')).toBe('"\'-100"');
     expect(escapeCsvCell('@SUM')).toBe('"\'@SUM"');
+    expect(escapeCsvCell('\t=cmd|calc')).toBe('"\'\t=cmd|calc"');
+    expect(escapeCsvCell(' =HYPERLINK("x")')).toBe('"\' =HYPERLINK(""x"")"');
     expect(escapeCsvCell('say "hi"')).toBe('"say ""hi"""');
 
     const csv = exportCSV(sampleDataset);

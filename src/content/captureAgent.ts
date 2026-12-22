@@ -60,7 +60,11 @@ export function isSensitiveField(el: Element | null): boolean {
     const type = (el.type || 'text').toLowerCase();
     if (type === 'password' || type === 'hidden') return true;
     const ac = (el.autocomplete || '').toLowerCase();
-    if (ac.includes('password') || ac.includes('cc-')) return true;
+    if (ac.includes('password') || ac.includes('cc-') || ac.includes('one-time-code')) return true;
+    const labelHint = `${el.name || ''} ${el.getAttribute('aria-label') || ''}`.toLowerCase();
+    if (/(password|passcode|cvv|cvc|credit.?card|\bssn\b|social.?security)/i.test(labelHint)) {
+      return true;
+    }
   }
   return false;
 }
