@@ -117,8 +117,8 @@ describe('exporters', () => {
     ];
 
     const md = exportSopRulesMarkdown(captures);
-    const policyIdx = md.indexOf('`wrong_policy` — 2 corrections');
-    const toneIdx = md.indexOf('`wrong_tone` — 1 correction');
+    const policyIdx = md.indexOf('`wrong_policy`: 2 corrections');
+    const toneIdx = md.indexOf('`wrong_tone`: 1 correction');
 
     expect(policyIdx).toBeGreaterThan(-1);
     expect(toneIdx).toBeGreaterThan(policyIdx);
@@ -134,7 +134,7 @@ describe('exporters', () => {
       },
     });
     expect(scopedMd).toContain('dataset **support-refunds (v1.0)**');
-    expect(scopedMd).toContain('`wrong_policy` — 1 correction');
+    expect(scopedMd).toContain('`wrong_policy`: 1 correction');
     expect(scopedMd).not.toContain('`wrong_tone`');
   });
 
@@ -149,7 +149,7 @@ describe('exporters', () => {
     });
 
     const yaml = exportPromptfooYAML(sampleDataset);
-    expect(yaml).toContain('description: "support-refunds (v1.0) — DiffLoop Regression Suite"');
+    expect(yaml).toContain('description: "support-refunds (v1.0) - DiffLoop Regression Suite"');
     expect(yaml).toContain('DiffLoop SOP Rules & System Prompt Guardrails');
     expect(yaml).toContain('type: icontains');
     expect(yaml).toContain('value: "30-day"');

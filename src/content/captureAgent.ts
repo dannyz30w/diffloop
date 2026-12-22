@@ -300,7 +300,7 @@ function updateFloatingPill(): void {
   if (pillLabelEl) {
     pillLabelEl.textContent =
       lastAiDraftMode === 'passive'
-        ? 'DiffLoop: AI draft detected passively — edit & send'
+        ? 'DiffLoop: AI draft detected passively (edit & send)'
         : 'DiffLoop: AI draft armed (Alt+Shift+S to capture)';
   }
   pillEl.style.display = 'flex';

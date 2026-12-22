@@ -27,7 +27,7 @@ describe('diffEngine', () => {
 
   it('handles unicode and emojis cleanly', () => {
     const ai = 'Sorry, all sales are final after 14 days.';
-    const human = 'Per our 30-day return policy, we processed your full refund 🎉 — café team';
+    const human = 'Per our 30-day return policy, we processed your full refund 🎉 (café team)';
 
     const diff = computeDiff(ai, human);
     expect(diff.changeRatio).toBeGreaterThan(0.5);

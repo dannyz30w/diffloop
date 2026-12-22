@@ -206,7 +206,7 @@ describe('evalRunner', () => {
       parseJudgeJsonResponse('Case 1 missed the 3-5 business days window. Score: 2/5').score,
     ).toBe(2);
     expect(
-      parseJudgeJsonResponse('Case 1 addressed the 14-day issue well — 4 out of 5.').score,
+      parseJudgeJsonResponse('Case 1 addressed the 14-day issue well \u2014 4 out of 5.').score,
     ).toBe(4);
   });
 });

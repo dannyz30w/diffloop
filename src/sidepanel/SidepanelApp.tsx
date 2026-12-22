@@ -326,7 +326,7 @@ export function SidepanelApp() {
           {tabStatus.isSystemPage ? (
             <div className="text-[11px] text-zinc-500 flex items-center gap-2">
               <Globe className="w-3.5 h-3.5 shrink-0" />
-              <span>Open a support desk or AI chat tab (Gmail, Zendesk, ChatGPT, Claude) to capture.</span>
+              <span>Open a support desk or AI chat tab (Gmail, Zendesk, Gorgias, Intercom, ChatGPT, Claude) to capture.</span>
             </div>
           ) : tabStatus.hasPermission && tabStatus.isAllowlisted && tabStatus.agentInjected ? (
             <div className="flex items-center justify-between gap-2 text-xs">

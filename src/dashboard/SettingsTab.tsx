@@ -329,7 +329,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
-            <h2 className="text-sm font-semibold">AI Providers (Optional — for Live Prompt Tests)</h2>
+            <h2 className="text-sm font-semibold">AI Providers (Optional, for Live Prompt Tests)</h2>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
             <AlertCircle className="w-3.5 h-3.5" />

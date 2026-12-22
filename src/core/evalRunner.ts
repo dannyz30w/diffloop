@@ -454,7 +454,7 @@ export async function testProviderConnection(
     return {
       ok: true,
       latencyMs,
-      message: `Connected to ${mode} (${modelName}) in ${latencyMs}ms — response: "${reply.trim().slice(0, 24) || 'OK'}"`,
+      message: `Connected to ${mode} (${modelName}) in ${latencyMs}ms. Response: "${reply.trim().slice(0, 24) || 'OK'}"`,
     };
   } catch (err) {
     const latencyMs = Math.round(performance.now() - start);

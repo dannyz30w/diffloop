@@ -159,7 +159,7 @@ if (chrome.contextMenus?.onClicked) {
 
       const capture = buildCapturedDiff({
         customerContext: `Logged from right-click selection on ${tab?.title || hostname}`,
-        aiDraft: '[Manual Selection — No AI Draft Captured]',
+        aiDraft: '[Manual Selection - No AI Draft Captured]',
         humanFinal: selection,
         sourceDomain: hostname,
         sourceUrl: url,

@@ -283,7 +283,7 @@ export function RegressionLabTab({
                 onChange={(e) => setMode(e.target.value as EvalRunResult['mode'])}
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
               >
-                <option value="offline_rubric">Quick Check (Offline — no AI key needed)</option>
+                <option value="offline_rubric">Quick Check (Offline, no AI key needed)</option>
                 <option value="ollama">Local AI (Ollama on this computer)</option>
                 <option value="openai">OpenAI API</option>
                 <option value="anthropic">Anthropic API</option>

@@ -8,10 +8,10 @@
       content="Chrome Manifest V3 extension and browser workbench that turns human edits to AI drafts into reusable prompt rules and local regression tests."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="DiffLoop — Turn AI Draft Fixes Into Prompt Rules &amp; Tests" />
+    <meta property="og:title" content="DiffLoop | Turn AI Draft Fixes Into Prompt Rules &amp; Tests" />
     <meta
       property="og:description"
-      content="Capture word-level diffs when you edit AI drafts in Gmail, Zendesk, Intercom, or ChatGPT, hide PII locally, and run regression checks in your browser."
+      content="Capture word-level diffs when you edit AI drafts in Gmail, Zendesk, Gorgias, Intercom, or ChatGPT, hide PII locally, and run regression checks in your browser."
     />
     <meta property="og:image" content="https://diffloop.vercel.app/og-preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -386,7 +386,7 @@
       <div class="intro">
         <h1>Turn AI draft fixes into reusable prompt rules and tests.</h1>
         <p class="lead">
-          When you fix a flawed AI reply in Gmail, Zendesk, Intercom, or ChatGPT, DiffLoop saves
+          When you fix a flawed AI reply in Gmail, Zendesk, Gorgias, Intercom, or ChatGPT, DiffLoop saves
           what you changed privately in your browser, hides personal details before storage, and
           turns your edits into prompt guidelines and regression checks.
         </p>
@@ -499,14 +499,14 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
 
           <div class="panel">
             <div class="panel-title">
-              <span>Option B · Use daily on Gmail, Zendesk &amp; ChatGPT</span>
+              <span>Option B · Use daily on Gmail, Zendesk, Gorgias &amp; ChatGPT</span>
             </div>
             <ol style="margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 8px;">
               <li>
-                Build the extension below and load <code>dist/</code> at <code>chrome://extensions</code> (enable <strong style="color: var(--text);">Developer mode</strong> -> <strong style="color: var(--text);">Load unpacked</strong>).
+                Download the ready-to-load <a href="https://github.com/dannyz30w/diffloop/releases/latest" target="_blank" rel="noreferrer" style="color: var(--text); text-decoration: underline;">Chrome extension .zip</a> (or build <code>dist/</code> below), unzip it, and load it at <code>chrome://extensions</code> (enable <strong style="color: var(--text);">Developer mode</strong> -> <strong style="color: var(--text);">Load unpacked</strong>).
               </li>
               <li>
-                Open Gmail, Zendesk, Intercom, ChatGPT, or Claude, click the <strong style="color: var(--text);">DiffLoop</strong> toolbar icon, and click <strong style="color: var(--text);">Enable DiffLoop on this site</strong> once.
+                Open Gmail, Zendesk, Gorgias, Intercom, ChatGPT, or Claude, click the <strong style="color: var(--text);">DiffLoop</strong> toolbar icon, and click <strong style="color: var(--text);">Enable DiffLoop on this site</strong> once.
               </li>
               <li>
                 Work normally: whenever an AI draft is inserted or pasted and you edit it before hitting Send, DiffLoop silently masks emails, phones, cards, and order IDs and saves the diff locally.
@@ -525,7 +525,7 @@ Hi [NAME_1], thanks for reaching out about [ORDER_1].
           <div class="arch-item">
             <h3>DOM Adapters &amp; Heuristics</h3>
             <p>
-              Self-contained IIFE content script with selectors for Gmail, Zendesk, Intercom,
+              Self-contained IIFE content script with selectors for Gmail, Zendesk, Gorgias, Intercom,
               ChatGPT, and Claude. Detects bulk draft insertions without intercepting normal typing.
             </p>
           </div>

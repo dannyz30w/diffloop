@@ -101,6 +101,60 @@ const INTERCOM_ADAPTER: SiteAdapter = {
   },
 };
 
+const GORGIAS_ADAPTER: SiteAdapter = {
+  id: 'gorgias',
+  matchesHost: (h) => h === 'gorgias.com' || h.endsWith('.gorgias.com'),
+  composerSelectors: [
+    '[data-testid*="composer" i] [contenteditable="true"]',
+    '[data-testid*="editor" i] [contenteditable="true"]',
+    'div.ProseMirror[contenteditable="true"]',
+    'div.public-DraftEditor-content[contenteditable="true"]',
+    '[role="textbox"][contenteditable="true"]',
+    'textarea[data-testid*="reply" i]',
+  ],
+  customerMessageSelectors: [
+    '[data-testid="ticket-message-body"]',
+    '[data-testid*="message-body" i]',
+    '[data-testid*="customer-message" i]',
+    '[class*="message-body" i]',
+    '[class*="ticket-message" i]',
+  ],
+  isSendButton(btn) {
+    const testId = (btn.getAttribute('data-testid') || '').toLowerCase();
+    const label = getButtonLabel(btn);
+    const lowerLabel = label.toLowerCase();
+
+    // Never capture internal teammate notes or dropdown/menu triggers as sent customer replies.
+    if (
+      testId.includes('internal-note') ||
+      testId.includes('dropdown') ||
+      testId.includes('menu') ||
+      testId.includes('options') ||
+      lowerLabel.includes('internal note') ||
+      lowerLabel.includes('more send') ||
+      lowerLabel.includes('send options') ||
+      lowerLabel.includes('schedule') ||
+      lowerLabel.includes('feedback')
+    ) {
+      return false;
+    }
+
+    if (
+      testId === 'send-button' ||
+      testId === 'ticket-send-button' ||
+      testId === 'send-and-close-button' ||
+      testId.includes('composer-send')
+    ) {
+      return true;
+    }
+
+    // Matches "Send", "Send & Close", "Send and close", "Send & Snooze", "Send reply", with optional shortcut hints
+    return /^send(\s*(&|and)\s*(close|snooze|open)|\s+(reply|message|email))?(\s*\([^)]*\))?$/i.test(
+      label,
+    );
+  },
+};
+
 const AI_CHAT_ADAPTER: SiteAdapter = {
   id: 'ai-chat',
   matchesHost: (h) =>
@@ -161,6 +215,7 @@ const REGISTERED_ADAPTERS: SiteAdapter[] = [
   GMAIL_ADAPTER,
   ZENDESK_ADAPTER,
   INTERCOM_ADAPTER,
+  GORGIAS_ADAPTER,
   AI_CHAT_ADAPTER,
 ];
 

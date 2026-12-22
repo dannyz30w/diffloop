@@ -5,7 +5,7 @@ import {
   resolveSiteAdapter,
 } from '../src/content/siteAdapters';
 
-describe('siteAdapters (Gmail, Zendesk, Intercom, ChatGPT/Claude, Generic)', () => {
+describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, ChatGPT/Claude, Generic)', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
   });
@@ -67,6 +67,50 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, ChatGPT/Claude, Generic)', () 
     const icBtn = document.createElement('button');
     icBtn.textContent = 'Send and close';
     expect(isAdapterSendTrigger(icBtn, 'app.intercom.com')).toBe(true);
+  });
+
+  it('matches Gorgias Send / Send & Close buttons, excludes internal notes, and extracts latest ticket body', () => {
+    expect(resolveSiteAdapter('brand.gorgias.com').id).toBe('gorgias');
+    expect(resolveSiteAdapter('gorgias.com').id).toBe('gorgias');
+
+    const sendBtn = document.createElement('button');
+    sendBtn.textContent = 'Send';
+    expect(isAdapterSendTrigger(sendBtn, 'brand.gorgias.com')).toBe(true);
+
+    const sendCloseBtn = document.createElement('button');
+    sendCloseBtn.textContent = 'Send & Close (⌘⇧Enter)';
+    expect(isAdapterSendTrigger(sendCloseBtn, 'brand.gorgias.com')).toBe(true);
+
+    const sendTestIdBtn = document.createElement('button');
+    sendTestIdBtn.setAttribute('data-testid', 'send-and-close-button');
+    sendTestIdBtn.textContent = 'Confirm';
+    expect(isAdapterSendTrigger(sendTestIdBtn, 'brand.gorgias.com')).toBe(true);
+
+    // Internal note buttons must NOT trigger customer reply capture even with type="submit"
+    const internalNoteBtn = document.createElement('button');
+    internalNoteBtn.type = 'submit';
+    internalNoteBtn.textContent = 'Send internal note';
+    expect(isAdapterSendTrigger(internalNoteBtn, 'brand.gorgias.com')).toBe(false);
+
+    const addInternalNoteBtn = document.createElement('button');
+    addInternalNoteBtn.type = 'submit';
+    addInternalNoteBtn.textContent = 'Add internal note';
+    expect(isAdapterSendTrigger(addInternalNoteBtn, 'brand.gorgias.com')).toBe(false);
+
+    const optionsBtn = document.createElement('button');
+    optionsBtn.setAttribute('aria-label', 'More send options');
+    expect(isAdapterSendTrigger(optionsBtn, 'brand.gorgias.com')).toBe(false);
+
+    document.body.innerHTML = `
+      <div data-testid="ticket-message-body">Initial order question from yesterday</div>
+      <div data-testid="ticket-message-body">Follow-up: Can I exchange order ORD-99214 for a medium?</div>
+      <div data-testid="ticket-composer">
+        <div role="textbox" contenteditable="true">Draft reply</div>
+      </div>
+    `;
+    const composer = document.querySelector('[role="textbox"]') as HTMLElement;
+    const ctx = extractCustomerContextForSite(document, 'brand.gorgias.com', composer);
+    expect(ctx).toBe('Follow-up: Can I exchange order ORD-99214 for a medium?');
   });
 
   it('selects the most recent message preceding the composer on generic multi-article threads', () => {

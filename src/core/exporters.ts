@@ -51,8 +51,8 @@ export function exportPromptfooYAML(dataset: EvalDataset): string {
   ].join('\n');
 
   const lines: string[] = [
-    '# Generated locally by DiffLoop — run with: npx promptfoo@latest eval -c promptfooconfig.yaml',
-    `description: ${q(`${dataset.name} (${dataset.version}) — DiffLoop Regression Suite`)}`,
+    '# Generated locally by DiffLoop. Run with: npx promptfoo@latest eval -c promptfooconfig.yaml',
+    `description: ${q(`${dataset.name} (${dataset.version}) - DiffLoop Regression Suite`)}`,
     'prompts:',
     `  - ${q(fullPrompt)}`,
     'providers:',
@@ -233,7 +233,7 @@ export function exportSopRulesMarkdown(
   sortedClusters.forEach(([tag, clusterItems], idx) => {
     const title = TAG_TITLES[tag] ?? tag;
     lines.push(
-      `## ${idx + 1}. ${title} (\`${tag}\` — ${clusterItems.length} correction${
+      `## ${idx + 1}. ${title} (\`${tag}\`: ${clusterItems.length} correction${
         clusterItems.length === 1 ? '' : 's'
       })`,
     );
