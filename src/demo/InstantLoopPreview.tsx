@@ -100,7 +100,7 @@ export function InstantLoopPreview({ onFixSampleReply }: InstantLoopPreviewProps
                 1. Rep fixes a flawed Zendesk draft
               </span>
               <span className="font-mono text-stone-500 dark:text-zinc-400">
-                {PRELOADED_TICKET_1.desk} · {Math.round(diff.changeRatio * 100)}% edited
+                {`${PRELOADED_TICKET_1.desk} · Rewrote ${Math.round(diff.changeRatio * 100)}% of draft`}
               </span>
             </div>
 
@@ -136,20 +136,27 @@ export function InstantLoopPreview({ onFixSampleReply }: InstantLoopPreviewProps
                 <span className="font-semibold text-stone-800 dark:text-stone-200">
                   2. Proposed rule + test on Ticket #2
                 </span>
-                <span className="font-mono text-stone-500">missing_step</span>
+                <span className="text-[11px] font-medium text-stone-500 dark:text-zinc-400">
+                  Missing step
+                </span>
               </div>
 
               <div className="border-l-2 border-[#0071e3] bg-[#f5f5f7] dark:bg-zinc-900/60 px-4 py-3 space-y-2.5">
                 <p className="text-[13.5px] text-stone-900 dark:text-stone-100 leading-relaxed">
                   {PRELOADED_TICKET_1.proposedRule}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span className="rounded border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 text-emerald-800 dark:text-emerald-300">
-                    include: &quot;version&quot;, &quot;v1 or v2&quot;
-                  </span>
-                  <span className="rounded border border-rose-300 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-2 py-0.5 text-rose-800 dark:text-rose-300">
-                    avoid: &quot;v2 Settings&quot;
-                  </span>
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-stone-500 dark:text-zinc-400">
+                    Auto-checks for future AI replies:
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <span className="rounded border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 text-emerald-800 dark:text-emerald-300">
+                      Must ask: &quot;version&quot;, &quot;v1 or v2&quot;
+                    </span>
+                    <span className="rounded border border-rose-300 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-2 py-0.5 text-rose-800 dark:text-rose-300">
+                      Must not say: &quot;v2 Settings&quot;
+                    </span>
+                  </div>
                 </div>
               </div>
 

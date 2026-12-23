@@ -1,4 +1,5 @@
 import { computeDatasetHash, ENGINE_PIN_HASH, ENGINE_VERSIONS } from './determinism';
+import { filterDpoSafeCases } from './grounding';
 import { formatRuleScopeLabel } from './ruleHealth';
 import type { CapturedDiff, ErrorTag, EvalDataset, RuleScope } from './types';
 
@@ -26,9 +27,22 @@ export function exportJSONL(dataset: EvalDataset): string {
   return lines.join('\n');
 }
 
-export function exportDpoJSONL(dataset: EvalDataset): string {
+export interface ExportDpoOptions {
+  /**
+   * When true (default), excludes edits where the human introduced ungrounded external facts
+   * (such as tracking numbers, URLs, or lookup IDs absent from the original prompt) so DPO
+   * training does not reward hallucinations.
+   */
+  excludeUngrounded?: boolean;
+}
+
+export function exportDpoJSONL(dataset: EvalDataset, options?: ExportDpoOptions): string {
+  const excludeUngrounded = options?.excludeUngrounded ?? true;
   const datasetHash = dataset.datasetHash || computeDatasetHash(dataset);
-  const lines = dataset.cases.map((evalCase) =>
+  const casesToExport = excludeUngrounded
+    ? filterDpoSafeCases(dataset).safeCases
+    : dataset.cases;
+  const lines = casesToExport.map((evalCase) =>
     JSON.stringify({
       prompt: evalCase.inputContext,
       chosen: evalCase.expectedHumanOutput,

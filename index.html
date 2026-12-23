@@ -948,7 +948,7 @@
                   <div class="demo-col">
                     <div class="col-head">
                       <span>1. Rep edits a flawed Zendesk draft</span>
-                      <span class="meta-mono">90% changed</span>
+                      <span class="meta-mono">Rewrote 90% of draft</span>
                     </div>
 
                     <div class="context-line">
@@ -979,7 +979,7 @@
                   <div class="demo-col">
                     <div class="col-head">
                       <span>2. Proposed rule &amp; test on Ticket #2</span>
-                      <span class="meta-mono">tag: missing_step</span>
+                      <span class="meta-mono">Missing step</span>
                     </div>
 
                     <div class="rule-text">
@@ -987,9 +987,14 @@
                       they are running before sending troubleshooting steps.
                     </div>
 
-                    <div class="token-row">
-                      <span class="chip chip-pass">include: &quot;version&quot;, &quot;v1 or v2&quot;</span>
-                      <span class="chip chip-fail">avoid: &quot;v2 Settings&quot;</span>
+                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                      <span style="font-size: 11.5px; font-weight: 500; color: var(--ink-secondary);">
+                        Auto-checks for future AI replies:
+                      </span>
+                      <div class="token-row">
+                        <span class="chip chip-pass">Must ask: &quot;version&quot;, &quot;v1 or v2&quot;</span>
+                        <span class="chip chip-fail">Must not say: &quot;v2 Settings&quot;</span>
+                      </div>
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -1081,12 +1086,12 @@
               </div>
               <pre class="artifact-code">## Support Guardrails (v1.0)
 
-### 1. Return Policy Window (wrong_policy)
+### 1. Return Policy Window (Wrong Policy)
 - Always offer our 30-day full refund window.
 - State the 3-5 business day credit timeline.
 - Avoid: "all sales are final after 14 days"
 
-### 2. Confirm Product Version (missing_step)
+### 2. Confirm Product Version (Missing Step)
 - Ask whether the customer uses v1 or v2 before
   sending reset or export steps.
 - Avoid: "Open v2 Settings"</pre>
@@ -1326,7 +1331,7 @@
             <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # 12 Vitest suites (52 tests)
+npm test          # 13 Vitest suites (56 tests)
 npm run build     # builds MV3 extension into dist/</pre>
           </details>
         </div>

@@ -29,6 +29,7 @@ import {
   exportPromptfooYAML,
   exportSopRulesMarkdown,
 } from '../core/exporters';
+import { detectUngroundedFacts, filterDpoSafeCases } from '../core/grounding';
 import {
   auditDatasetRuleConflicts,
   checkOneOffNegativeControls,
@@ -48,8 +49,12 @@ import {
   repinDatasetEngineHash,
   saveDataset,
 } from '../core/storage';
-import type { CapturedDiff, EvalCase, EvalDataset, RuleScope } from '../core/types';
-import { downloadTextFile } from '../shared/uiUtils';
+import type { CapturedDiff, ErrorTag, EvalCase, EvalDataset, RuleScope } from '../core/types';
+import { downloadTextFile, ERROR_TAG_META } from '../shared/uiUtils';
+
+function formatErrorTagLabel(tag: ErrorTag): string {
+  return ERROR_TAG_META.find((t) => t.id === tag)?.label ?? tag;
+}
 
 interface DatasetsTabProps {
   datasets: EvalDataset[];
@@ -106,6 +111,14 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
 
   const datasetConflicts = useMemo(
     () => (activeDataset ? auditDatasetRuleConflicts(activeDataset) : []),
+    [activeDataset],
+  );
+
+  const dpoSafety = useMemo(
+    () =>
+      activeDataset
+        ? filterDpoSafeCases(activeDataset)
+        : { safeCases: [], excludedCases: [] },
     [activeDataset],
   );
 
@@ -438,20 +451,36 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
 
             <button
               type="button"
-              disabled={!canExport}
-              title="Download preference pairs (prompt, chosen, rejected) for DPO fine-tuning"
+              disabled={!canExport || dpoSafety.safeCases.length === 0}
+              title={
+                dpoSafety.excludedCases.length > 0
+                  ? `Download ${dpoSafety.safeCases.length} grounded DPO pair(s) and auto-skip ${dpoSafety.excludedCases.length} edit(s) that added ungrounded lookup facts (like tracking numbers)`
+                  : 'Download preference pairs (prompt, chosen, rejected) for DPO fine-tuning (auto-filters ungrounded lookup facts)'
+              }
               onClick={() => {
                 if (!activeDataset) return;
                 downloadTextFile(
                   `${slugBase}-dpo.jsonl`,
-                  exportDpoJSONL(activeDataset),
+                  exportDpoJSONL(activeDataset, { excludeUngrounded: true }),
                   'application/x-ndjson',
                 );
+                if (dpoSafety.excludedCases.length > 0) {
+                  setPruneNotice(
+                    `Exported ${dpoSafety.safeCases.length} grounded DPO pair${
+                      dpoSafety.safeCases.length === 1 ? '' : 's'
+                    } (auto-skipped ${dpoSafety.excludedCases.length} case${
+                      dpoSafety.excludedCases.length === 1 ? '' : 's'
+                    } with ungrounded lookup facts).`,
+                  );
+                  window.setTimeout(() => setPruneNotice(null), 4500);
+                }
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
             >
               <Download className="w-3 h-3 text-zinc-500" />
-              DPO Pairs
+              {dpoSafety.excludedCases.length > 0
+                ? `DPO Pairs (${dpoSafety.safeCases.length}/${activeDataset?.cases.length ?? 0} grounded)`
+                : 'DPO Pairs'}
             </button>
 
             <button
@@ -692,7 +721,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                               key={`req-${p}`}
                               className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-emerald-800 dark:text-emerald-300"
                             >
-                              {`include: "${p}"`}
+                              {`Must include: "${p}"`}
                             </span>
                           ))}
                           {evalCase.rubric.mustNotContain.map((p) => (
@@ -700,7 +729,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                               key={`ban-${p}`}
                               className="rounded border border-rose-500/25 bg-rose-500/10 px-1.5 py-0.5 text-rose-800 dark:text-rose-300"
                             >
-                              {`avoid: "${p}"`}
+                              {`Must not say: "${p}"`}
                             </span>
                           ))}
                         </div>
@@ -948,6 +977,16 @@ function CaseRubricCard({
     }
   }, [regexMustMatch]);
 
+  const groundingReport = useMemo(
+    () =>
+      detectUngroundedFacts(
+        evalCase.inputContext,
+        evalCase.badAiOutput,
+        evalCase.expectedHumanOutput,
+      ),
+    [evalCase.inputContext, evalCase.badAiOutput, evalCase.expectedHumanOutput],
+  );
+
   const splitCommaList = (raw: string): string[] =>
     raw
       .split(',')
@@ -1002,11 +1041,19 @@ function CaseRubricCard({
           {evalCase.tags.map((t) => (
             <span
               key={t}
-              className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600 dark:text-zinc-400"
+              className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400"
             >
-              {t}
+              {formatErrorTagLabel(t)}
             </span>
           ))}
+          {groundingReport.hasUngroundedFacts && (
+            <span
+              title={`${groundingReport.summary} Auto-skipped from DPO pairs so the model is not rewarded for guessing lookup facts.`}
+              className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300"
+            >
+              Ungrounded fact · skipped in DPO
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">

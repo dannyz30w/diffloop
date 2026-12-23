@@ -21,6 +21,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { detectUngroundedFacts } from '../core/grounding';
 import { checkApproveConflicts, RULE_SCOPE_OPTIONS } from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
@@ -165,6 +166,18 @@ export function ReviewQueueTab({
       selectedScope,
     );
   }, [activeCapture, selectedTargetDataset, oneOffCaptures, selectedScope]);
+
+  const groundingReport = useMemo(
+    () =>
+      activeCapture
+        ? detectUngroundedFacts(
+            activeCapture.customerContext,
+            activeCapture.aiDraft,
+            activeCapture.humanFinal,
+          )
+        : null,
+    [activeCapture],
+  );
 
   const isApprovalBlocked = Boolean(
     conflictReport?.hasBlockingConflicts && !overrideBlockingConflict,
@@ -691,7 +704,7 @@ export function ReviewQueueTab({
                         {item.sourceDomain}
                       </span>
                       <span className="text-[11px] font-mono text-zinc-500">
-                        {Math.round(item.changeRatio * 100)}% edited
+                        {`Rewrote ${Math.round(item.changeRatio * 100)}%`}
                       </span>
                     </div>
                     <p className="text-xs text-zinc-800 dark:text-zinc-200 line-clamp-2 font-medium">
@@ -842,7 +855,7 @@ export function ReviewQueueTab({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    What Changed ({Math.round(activeCapture.changeRatio * 100)}% edited)
+                    {`What Changed (Rewrote ${Math.round(activeCapture.changeRatio * 100)}% of draft)`}
                   </h2>
                 </div>
                 <DiffViewer
@@ -850,6 +863,25 @@ export function ReviewQueueTab({
                   changeRatio={activeCapture.changeRatio}
                   captureId={activeCapture.id}
                 />
+
+                {groundingReport?.hasUngroundedFacts && (
+                  <div
+                    role="status"
+                    className="rounded-lg border border-amber-500/35 bg-amber-50/70 dark:bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200 space-y-1"
+                  >
+                    <div className="font-semibold flex items-center gap-1.5 text-[11px]">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span>
+                        Ungrounded lookup fact added (auto-excluded from DPO training pairs)
+                      </span>
+                    </div>
+                    <p className="text-[11px] opacity-90 leading-relaxed">
+                      {groundingReport.summary} This edit still compiles into prompt rules, and
+                      DiffLoop skips it from DPO preference pairs by default so the model is never
+                      rewarded for making up external lookup values.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* 3. Classify & Save (Clean Hairline Section instead of heavy nested box) */}

@@ -58,6 +58,7 @@ export interface CapturedDiff {
   captureSource?: CaptureSource;
   enginePinHash?: string;
   diffHash?: string;
+  dpoEligible?: boolean;
 }
 
 export interface DeterministicRubric {
@@ -84,6 +85,7 @@ export interface EvalCase {
   matchCount?: number;
   enginePinHash?: string;
   diffHash?: string;
+  dpoEligible?: boolean;
 }
 
 export interface EvalDataset {
