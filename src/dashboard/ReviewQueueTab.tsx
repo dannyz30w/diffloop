@@ -512,7 +512,7 @@ export function ReviewQueueTab({
         {/* Left Queue Sidebar */}
         <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] flex flex-col overflow-hidden">
           <div className="p-3.5 border-b border-zinc-200/80 dark:border-white/[0.07] space-y-3">
-            <div className="grid grid-cols-5 gap-1 bg-zinc-100 dark:bg-white/[0.04] p-1 rounded-xl">
+            <div className="flex items-center gap-1 bg-zinc-100 dark:bg-white/[0.04] p-1 rounded-xl overflow-x-auto flex-nowrap">
               {(
                 [
                   { id: 'pending', label: 'Inbox' },
@@ -526,7 +526,7 @@ export function ReviewQueueTab({
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-1 py-1.5 rounded-lg text-[10.5px] font-medium transition cursor-pointer text-center truncate ${
+                  className={`flex-1 min-w-fit px-2 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer text-center whitespace-nowrap ${
                     statusFilter === tab.id
                       ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
