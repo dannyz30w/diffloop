@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -36,6 +36,7 @@ import {
   saveSettings,
 } from '../core/storage';
 import {
+  detectPlainNumericIds,
   dropLineFromCapture,
   GOOGLE_APPS_SCRIPT_TEMPLATE,
   isTeamSyncConfigured,
@@ -203,9 +204,17 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     }
   }
 
-  function handleDropPreviewLine(line: string): void {
+  const detectedPreviewIds = useMemo(
+    () => (previewCapture ? detectPlainNumericIds(previewCapture) : []),
+    [previewCapture],
+  );
+
+  function handleDropPreviewLine(
+    line: string,
+    section: 'customerContext' | 'aiDraft' | 'humanFinal',
+  ): void {
     if (!previewCapture) return;
-    setPreviewCapture(dropLineFromCapture(previewCapture, line));
+    setPreviewCapture(dropLineFromCapture(previewCapture, line, section));
   }
 
   function handleMaskPreviewTerm(termOverride?: string, addToBlocklist = false): void {
@@ -801,13 +810,61 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                     note or mask plain numbers like a 6-digit customer ID before enabling auto-push.
                   </p>
 
+                  {/* Compact Visual Red/Green Word-Level Diff Preview */}
+                  <div className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2.5 space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-sans font-semibold uppercase tracking-wider text-zinc-500">
+                      <span>Redacted Diff Preview ({Math.round(previewCapture.changeRatio * 100)}% edited)</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {previewCapture.redactionReport.totalRedacted} PII masked
+                      </span>
+                    </div>
+                    <div className="text-xs font-mono leading-relaxed whitespace-pre-wrap break-words">
+                      {previewCapture.diffHunks.map((hunk, i) =>
+                        hunk.removed ? (
+                          <span
+                            key={i}
+                            className="bg-rose-500/20 text-rose-700 dark:text-rose-300 line-through px-0.5 rounded"
+                          >
+                            {hunk.value}
+                          </span>
+                        ) : hunk.added ? (
+                          <span
+                            key={i}
+                            className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-0.5 rounded"
+                          >
+                            {hunk.value}
+                          </span>
+                        ) : (
+                          <span key={i} className="text-zinc-700 dark:text-zinc-300">
+                            {hunk.value}
+                          </span>
+                        ),
+                      )}
+                    </div>
+                  </div>
+
                   {/* Line-by-line interactive drop view */}
                   <div className="space-y-2 text-xs font-mono">
                     {(
                       [
-                        { label: 'Context', text: previewCapture.customerContext },
-                        { label: 'AI Draft', text: previewCapture.aiDraft },
-                        { label: 'Final Sent', text: previewCapture.humanFinal },
+                        {
+                          key: 'customerContext' as const,
+                          label: 'Context',
+                          text: previewCapture.customerContext,
+                          rowStyle: 'bg-zinc-50 dark:bg-zinc-900/70 text-zinc-800 dark:text-zinc-200',
+                        },
+                        {
+                          key: 'aiDraft' as const,
+                          label: 'AI Draft (Before)',
+                          text: previewCapture.aiDraft,
+                          rowStyle: 'bg-rose-500/[0.06] text-rose-900 dark:text-rose-200',
+                        },
+                        {
+                          key: 'humanFinal' as const,
+                          label: 'Final Sent (After)',
+                          text: previewCapture.humanFinal,
+                          rowStyle: 'bg-emerald-500/[0.06] text-emerald-950 dark:text-emerald-100',
+                        },
                       ] as const
                     ).map((section) => {
                       const lines = section.text
@@ -816,7 +873,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                         .filter(Boolean);
                       return (
                         <div
-                          key={section.label}
+                          key={section.key}
                           className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2 space-y-1"
                         >
                           <div className="text-[10px] font-sans font-semibold uppercase tracking-wider text-zinc-500">
@@ -827,17 +884,15 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                           ) : (
                             lines.map((line, idx) => (
                               <div
-                                key={`${section.label}-${idx}`}
-                                className="flex items-start justify-between gap-2 rounded bg-zinc-50 dark:bg-zinc-900/70 px-2 py-1 text-[11px]"
+                                key={`${section.key}-${idx}`}
+                                className={`flex items-start justify-between gap-2 rounded px-2 py-1 text-[11px] ${section.rowStyle}`}
                               >
-                                <span className="break-words text-zinc-800 dark:text-zinc-200">
-                                  {line}
-                                </span>
+                                <span className="break-words">{line}</span>
                                 <button
                                   type="button"
-                                  onClick={() => handleDropPreviewLine(line)}
+                                  onClick={() => handleDropPreviewLine(line, section.key)}
                                   title="Drop this line from the upload payload"
-                                  className="inline-flex items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 font-sans text-[10px] text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                                  className="inline-flex items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 px-1.5 py-0.5 font-sans text-[10px] text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
                                 >
                                   <X className="w-3 h-3" />
                                   Drop
@@ -850,7 +905,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                     })}
                   </div>
 
-                  {/* Quick 6-digit ID / custom word scrubber right inside the preview */}
+                  {/* Auto-detected 5-to-9 digit plain ID chips + custom scrubber right inside the preview */}
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
@@ -865,16 +920,18 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
                       placeholder="Mask plain ID or word (e.g., 482910)"
                       className="flex-1 min-w-[200px] rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs font-mono"
                     />
-                    {previewIsSample && previewCapture.customerContext.includes('482910') && (
+                    {detectedPreviewIds.map((numId) => (
                       <button
+                        key={numId}
                         type="button"
-                        onClick={() => handleMaskPreviewTerm('482910', true)}
+                        onClick={() => handleMaskPreviewTerm(numId, true)}
+                        title={`Detected plain numeric ID "${numId}". Click to mask it and add to your blocklist.`}
                         className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-emerald-500/20 cursor-pointer"
                       >
                         <Eraser className="w-3 h-3" />
-                        Mask &quot;482910&quot;
+                        Mask &quot;{numId}&quot;
                       </button>
-                    )}
+                    ))}
                     <button
                       type="button"
                       disabled={!previewMaskTerm.trim()}

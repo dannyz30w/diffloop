@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyOfflineBatchRuleFixes,
   auditDatasetRuleConflicts,
   checkApproveConflicts,
   checkOneOffNegativeControls,
@@ -288,5 +289,53 @@ describe('ruleHealth', () => {
     expect(overfitCheck.allUntouched).toBe(false);
     expect(overfitCheck.violations[0].captureId).toBe('cap_oneoff_flagged');
     expect(overfitCheck.violations[0].caseNumber).toBe(1);
+  });
+
+  it('catches opposite numeric policy rules on shared topics and batch-applies offline rule fixes cleanly', () => {
+    const existingRefundCase: EvalCase = {
+      id: 'case_refund_30',
+      sourceCaptureId: 'cap_r30',
+      inputContext: 'Customer requested a refund on an order.',
+      badAiOutput: 'No refund available.',
+      expectedHumanOutput: 'Hi Sarah, per our 30-day return policy I have issued a full refund.',
+      tags: ['wrong_policy'],
+      qaNote: '30-day refund window',
+      rubric: {
+        mustContain: ['30-day', 'full refund'],
+        mustNotContain: ['14 days', 'all sales are final'],
+      },
+    };
+
+    const ds = makeDataset([existingRefundCase]);
+
+    // New edit requires "14-day" on the same "refund" topic even with empty mustNotContain
+    const oppositeNumericCapture = makeCapture({
+      id: 'cap_r14',
+      customerContext: 'Customer requested a refund on order [ORDER_2].',
+      aiDraft: 'No refund available.',
+      humanFinal: 'We honor a 14-day return window for refunds.',
+    });
+    const report = checkApproveConflicts(
+      oppositeNumericCapture,
+      { mustContain: ['14-day'], mustNotContain: [] },
+      ds,
+    );
+    expect(report.hasIssues).toBe(true);
+    expect(report.contradictions.some((c) => c.summary.includes('Opposite refund rules'))).toBe(
+      true,
+    );
+
+    // Batch apply offline rule fixes flips flagged drafts from FAIL to 100% PASS
+    const drafts = splitBatchDraftsInput(SAMPLE_BATCH_DRAFTS);
+    const initialSummary = runBatchDraftCheck(drafts, ds);
+    expect(initialSummary.failedDrafts).toBe(1);
+
+    const fixedDrafts = applyOfflineBatchRuleFixes(initialSummary);
+    expect(fixedDrafts[0]).toContain('Hi Sarah,');
+    expect(fixedDrafts[0]).toContain('30-day');
+
+    const rechecked = runBatchDraftCheck(fixedDrafts, ds);
+    expect(rechecked.failedDrafts).toBe(0);
+    expect(rechecked.passRate).toBe(100);
   });
 });

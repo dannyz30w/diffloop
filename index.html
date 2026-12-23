@@ -39,6 +39,7 @@
     <link rel="icon" type="image/png" href="./icons/icon-32.png" />
     <link rel="apple-touch-icon" href="./icons/icon-128.png" />
     <script type="module" src="/src/seo/structuredData.ts"></script>
+    <script type="module" src="/src/landing/heroDemo.ts"></script>
     <style>
       :root {
         color-scheme: dark;
@@ -453,55 +454,44 @@
         <div class="split-2">
           <div class="panel">
             <div class="panel-title">
-              <span>Captured diff (client-side redacted)</span>
-              <span style="color: var(--emerald)">74% diff</span>
+              <span>1. Preloaded Zendesk edit (PII masked locally)</span>
+              <span style="color: var(--emerald)">acme.zendesk.com · 90% diff</span>
             </div>
-            <div class="mono-block">Context: Refund request on [ORDER_1] from [EMAIL_1] (22 days)
+            <div class="mono-block">Ticket #1: Export crashes when I download CSV on [ORDER_1] ([EMAIL_1])
 
-Hi [NAME_1], thanks for reaching out about [ORDER_1].
-<span class="del">Unfortunately, all sales are final after 14 days.</span>
-<span class="ins">Under our 30-day return policy, I have issued a full refund (3-5 business days).</span></div>
+<span class="del">AI Draft (Assumed v2): Open v2 Settings -&gt; Cloud Export -&gt; Reset Sync Key and restart the desktop app.</span>
+<span class="ins">Human Sent (Asks version first): Before we troubleshoot [ORDER_1], could you confirm which product version (v1 or v2) you are using? Export reset steps differ between versions.</span></div>
           </div>
 
           <div class="panel">
             <div class="panel-title">
-              <span>Derived test rubric &amp; exports</span>
-              <span>tag: wrong_policy</span>
-            </div>
-            <div class="rule-row">
-              <div class="rule-label">mustContain</div>
-              <div class="chip-row">
-                <span class="chip chip-pass">30-day</span>
-                <span class="chip chip-pass">3-5 business days</span>
-                <span class="chip chip-pass">full refund</span>
-              </div>
-            </div>
-            <div class="rule-row">
-              <div class="rule-label">mustNotContain</div>
-              <div class="chip-row">
-                <span class="chip chip-fail">14 days</span>
-                <span class="chip chip-fail">all sales are final</span>
-              </div>
+              <span>2. Proposed prompt rule &amp; test on Ticket #2</span>
+              <span>tag: missing_step</span>
             </div>
             <div class="rule-row">
               <div class="rule-label">proposed prompt rule</div>
-              <div class="mono-block" style="font-size: 12px; color: var(--text);">Honor the 30-day return policy with full refunds (3-5 business days). Never cite the old 14-day final sale rule.</div>
+              <div class="mono-block" style="font-size: 12px; color: var(--text);">Never assume the customer product version. Always ask which version (v1 or v2) they are running before sending troubleshooting steps.</div>
             </div>
             <div class="rule-row">
-              <div class="rule-label">verified on ticket #2</div>
+              <div class="rule-label">auto-derived checks</div>
               <div class="chip-row">
-                <span class="chip chip-fail">Before rule: FAIL (cited 14 days)</span>
-                <span class="chip chip-pass">After rule: PASS (30-day refund)</span>
+                <span class="chip chip-pass">mustContain: &quot;version&quot;, &quot;v1 or v2&quot;</span>
+                <span class="chip chip-fail">mustNotContain: &quot;v2 Settings&quot;</span>
               </div>
             </div>
             <div class="rule-row">
-              <div class="rule-label">export formats</div>
-              <div class="chip-row">
-                <span class="chip">Chat JSONL</span>
-                <span class="chip">DPO Pairs</span>
-                <span class="chip">Promptfoo YAML</span>
-                <span class="chip">Safe CSV</span>
-                <span class="chip">SOP Markdown</span>
+              <div class="rule-label" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <span>ticket #2: &quot;workspace sync keeps freezing on [EMAIL_2]&quot;</span>
+                <span id="hero-ticket2-status" class="chip chip-fail">BEFORE RULE: FAIL (0%)</span>
+              </div>
+              <div id="hero-ticket2-box" class="mono-block" style="font-size: 12px; color: var(--text); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.06);">
+                <span id="hero-ticket2-output">Open v2 Settings -&gt; Workspace Sync -&gt; Clear Cache and sign back in.</span>
+              </div>
+              <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <button id="hero-run-rule-btn" type="button" class="btn btn-primary" style="padding: 7px 12px; font-size: 12px; cursor: pointer;">
+                  Approve Rule &amp; Run on Ticket #2
+                </button>
+                <span style="font-size: 11px; color: var(--dim);">Zero install, 100% local</span>
               </div>
             </div>
           </div>

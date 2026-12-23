@@ -34,10 +34,14 @@ export function createDefaultTeamSync(): TeamSyncConfig {
 }
 
 /**
- * Removes a specific line from a capture's context, AI draft, and human final reply
+ * Removes a specific line from a capture's context, AI draft, and/or human final reply
  * before a Team Sync upload, then recomputes word-level diff hunks cleanly.
  */
-export function dropLineFromCapture(capture: CapturedDiff, targetLine: string): CapturedDiff {
+export function dropLineFromCapture(
+  capture: CapturedDiff,
+  targetLine: string,
+  section?: 'customerContext' | 'aiDraft' | 'humanFinal',
+): CapturedDiff {
   const needle = targetLine.trim();
   if (!needle) return capture;
 
@@ -48,9 +52,12 @@ export function dropLineFromCapture(capture: CapturedDiff, targetLine: string): 
       .join('\n')
       .trim();
 
-  const nextContext = strip(capture.customerContext);
-  const nextDraft = strip(capture.aiDraft);
-  const nextFinal = strip(capture.humanFinal);
+  const nextContext =
+    !section || section === 'customerContext' ? strip(capture.customerContext) : capture.customerContext;
+  const nextDraft =
+    !section || section === 'aiDraft' ? strip(capture.aiDraft) : capture.aiDraft;
+  const nextFinal =
+    !section || section === 'humanFinal' ? strip(capture.humanFinal) : capture.humanFinal;
   const { diffHunks, changeRatio } = computeDiff(nextDraft, nextFinal);
 
   return {
@@ -61,6 +68,27 @@ export function dropLineFromCapture(capture: CapturedDiff, targetLine: string): 
     diffHunks,
     changeRatio,
   };
+}
+
+/**
+ * Scans a capture for standalone 5 to 9 digit numbers (such as plain 6-digit customer
+ * or account IDs like "482910") that regex PII redactors leave untouched, so users can
+ * mask them in one click right inside the Team Sync pre-upload diff preview.
+ */
+export function detectPlainNumericIds(capture: CapturedDiff): string[] {
+  const combined = `${capture.customerContext}\n${capture.aiDraft}\n${capture.humanFinal}`;
+  // Strip existing placeholders before scanning
+  const stripped = combined.replace(/\[[A-Z]+_\d+\]/g, ' ');
+  const matches = stripped.match(/(?<![A-Za-z0-9_-])\d{5,9}(?![A-Za-z0-9_-])/g) ?? [];
+  const seen = new Set<string>();
+  const results: string[] = [];
+  for (const m of matches) {
+    if (seen.has(m)) continue;
+    seen.add(m);
+    results.push(m);
+    if (results.length >= 6) break;
+  }
+  return results;
 }
 
 /**

@@ -187,9 +187,11 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
 
   it('supports manual unstructured PII scrubbing, single-case dataset removal, and 1-click sample seeding', async () => {
     const seeded = await seedSampleWorkspace();
-    expect(seeded.totalCaptures).toBe(5);
+    expect(seeded.totalCaptures).toBe(7);
     expect(seeded.pendingCaptures).toBe(2);
-    expect(seeded.approvedCases).toBe(3);
+    expect(seeded.approvedCases).toBe(4);
+    expect(seeded.staleCases).toBe(1);
+    expect(seeded.oneOffCaptures).toBe(1);
 
     const pending = await listCaptures('pending');
     const priyaCap = pending.find((c) => c.aiDraft.includes('Priya'))!;
@@ -207,7 +209,7 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(noMatch.redactionReport.totalRedacted).toBe(scrubbed.redactionReport.totalRedacted);
 
     const datasets = await listDatasets();
-    expect(datasets[0].cases).toHaveLength(3);
+    expect(datasets[0].cases).toHaveLength(4);
 
     // Verify no filler words ("updated", "Unfortunately", "after") leaked into Case #1 rubric
     const refundCase = datasets[0].cases[0];
@@ -244,7 +246,7 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(refreshedRefundCase.rubric.mustContain).not.toContain('ask  directly');
 
     const updatedDs = await removeCaseFromDataset(datasets[0].id, datasets[0].cases[0].id);
-    expect(updatedDs.cases).toHaveLength(2);
+    expect(updatedDs.cases).toHaveLength(3);
   });
 
   it('strips Team Sync secrets from exports and merges incoming team captures idempotently', async () => {
@@ -293,7 +295,7 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     const seeded = await seedSampleWorkspace();
     const datasets = await listDatasets();
     const ds = datasets.find((d) => d.id === seeded.datasetId)!;
-    expect(ds.cases).toHaveLength(3);
+    expect(ds.cases).toHaveLength(4);
     expect(ds.cases[0].matchCount).toBe(1);
     expect(ds.cases[0].lastMatchedAt).toBeTruthy();
 
@@ -301,19 +303,11 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     const refreshed = await recordRuleMatchActivity(ds.id, [ds.cases[0].id]);
     expect(refreshed?.cases[0].matchCount).toBe(2);
 
-    // Backdate case #2 by 45 days so it becomes stale while case #1 and #3 remain fresh
-    const oldIso = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
-    await saveDataset({
-      ...refreshed!,
-      cases: refreshed!.cases.map((c, idx) =>
-        idx === 1 ? { ...c, createdAt: oldIso, lastMatchedAt: oldIso } : c,
-      ),
-    });
-
+    // Sample workspace already includes 1 backdated 45-day-old seasonal rule (case #4)
     const pruned = await pruneStaleCasesFromDataset(ds.id, 30);
     expect(pruned.removedCount).toBe(1);
-    expect(pruned.dataset.cases).toHaveLength(2);
-    expect(pruned.dataset.cases.some((c) => c.id === ds.cases[1].id)).toBe(false);
+    expect(pruned.dataset.cases).toHaveLength(3);
+    expect(pruned.dataset.cases.some((c) => c.id === ds.cases[3].id)).toBe(false);
     expect(pruned.dataset.cases.some((c) => c.id === ds.cases[0].id)).toBe(true);
 
     // Marking an already-approved capture as One-Off unlinks and removes its case from datasets
@@ -322,7 +316,7 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(demoted.status).toBe('one_off');
     expect(demoted.datasetId).toBeUndefined();
     const afterDemote = (await listDatasets()).find((d) => d.id === ds.id)!;
-    expect(afterDemote.cases).toHaveLength(1);
+    expect(afterDemote.cases).toHaveLength(2);
     expect(afterDemote.cases.some((c) => c.sourceCaptureId === approvedCapId)).toBe(false);
   });
 });

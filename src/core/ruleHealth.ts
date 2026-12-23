@@ -32,9 +32,67 @@ export interface OneOffOverlapWarning {
 export interface ApproveConflictReport {
   hasIssues: boolean;
   checkedCasesCount: number;
+  goldenTotalCount: number;
+  goldenPassedCount: number;
   contradictions: RuleContradiction[];
   goldenRegressions: GoldenRegression[];
   oneOffWarnings: OneOffOverlapWarning[];
+}
+
+const POLICY_TOPIC_WORDS = [
+  'refund',
+  'return',
+  'promo',
+  'discount',
+  'credit',
+  'shipping',
+  'delivery',
+  'warranty',
+  'replacement',
+  'billing',
+  'charge',
+  'exchange',
+  'cancel',
+  'subscription',
+];
+
+interface NumericPolicyClaim {
+  unit: 'days' | 'hours' | 'percent' | 'currency';
+  value: number;
+  raw: string;
+}
+
+function extractNumericPolicyClaims(phrases: string[]): NumericPolicyClaim[] {
+  const claims: NumericPolicyClaim[] = [];
+  for (const phrase of phrases) {
+    const clean = phrase.trim();
+    if (!clean) continue;
+
+    for (const m of clean.matchAll(/\b(\d+)\s*[-]?\s*(?:business\s+)?days?\b/gi)) {
+      claims.push({ unit: 'days', value: Number(m[1]), raw: clean });
+    }
+    for (const m of clean.matchAll(/\b(\d+)\s*[-]?\s*(?:hours?|hrs?|h)\b/gi)) {
+      claims.push({ unit: 'hours', value: Number(m[1]), raw: clean });
+    }
+    for (const m of clean.matchAll(/\b(\d+)\s*%/g)) {
+      claims.push({ unit: 'percent', value: Number(m[1]), raw: clean });
+    }
+    for (const m of clean.matchAll(/\$\s*(\d+(?:\.\d{1,2})?)/g)) {
+      claims.push({ unit: 'currency', value: Number(m[1]), raw: clean });
+    }
+  }
+  return claims;
+}
+
+function findSharedPolicyTopic(textA: string, textB: string): string | null {
+  const lowerA = textA.toLowerCase();
+  const lowerB = textB.toLowerCase();
+  for (const topic of POLICY_TOPIC_WORDS) {
+    if (lowerA.includes(topic) && lowerB.includes(topic)) {
+      return topic;
+    }
+  }
+  return null;
 }
 
 function phrasesOverlap(a: string, b: string): boolean {
@@ -99,15 +157,40 @@ export function checkApproveConflicts(
       }
     }
 
-    // 3. Golden regression: check if the new hard guardrails (mustNotContain / maxWords) break an existing approved golden reply
+    // 2b. Opposite-direction numeric policy conflict on the same topic (e.g. "30-day" vs "14-day" on refunds)
+    const sharedTopic = findSharedPolicyTopic(
+      `${candidateCapture.customerContext} ${candidateCapture.humanFinal} ${candidateCapture.qaNote ?? ''}`,
+      `${existing.inputContext} ${existing.expectedHumanOutput} ${existing.qaNote ?? ''}`,
+    );
+    if (sharedTopic) {
+      const candClaims = extractNumericPolicyClaims(candidateRubric.mustContain);
+      const existClaims = extractNumericPolicyClaims(existing.rubric.mustContain);
+      for (const cc of candClaims) {
+        for (const ec of existClaims) {
+          if (cc.unit === ec.unit && cc.value !== ec.value) {
+            contradictions.push({
+              existingCaseId: existing.id,
+              existingCaseIndex: caseNum,
+              phrase: cc.raw,
+              direction: 'new_requires_existing_forbids',
+              summary: `Opposite ${sharedTopic} rules: Case #${caseNum} requires "${ec.raw}", while this edit requires "${cc.raw}".`,
+            });
+          }
+        }
+      }
+    }
+
+    // 3. Golden regression: check if the new hard guardrails (mustNotContain / maxWords / regexMustMatch) break an existing approved golden reply
     const hardOnlyCandidateRubric: DeterministicRubric = {
       mustContain: [],
       mustNotContain: candidateRubric.mustNotContain,
       maxWords: candidateRubric.maxWords,
+      regexMustMatch: candidateRubric.regexMustMatch,
     };
     if (
       hardOnlyCandidateRubric.mustNotContain.length > 0 ||
-      (hardOnlyCandidateRubric.maxWords && hardOnlyCandidateRubric.maxWords > 0)
+      (hardOnlyCandidateRubric.maxWords && hardOnlyCandidateRubric.maxWords > 0) ||
+      Boolean(hardOnlyCandidateRubric.regexMustMatch?.trim())
     ) {
       const goldenGrade = gradeDeterministic(
         existing.expectedHumanOutput,
@@ -119,7 +202,7 @@ export function checkApproveConflicts(
           existingCaseId: existing.id,
           existingCaseIndex: caseNum,
           failedChecks: goldenGrade.failedChecks,
-          summary: `Existing golden reply in Case #${caseNum} would fail the new guardrail (${goldenGrade.failedChecks[0]}).`,
+          summary: `Existing golden reply in Case #${caseNum} used to pass and would fail the new guardrail (${goldenGrade.failedChecks[0]}).`,
         });
       }
     }
@@ -129,10 +212,12 @@ export function checkApproveConflicts(
       mustContain: [],
       mustNotContain: existing.rubric.mustNotContain,
       maxWords: existing.rubric.maxWords,
+      regexMustMatch: existing.rubric.regexMustMatch,
     };
     if (
       existingHardRubric.mustNotContain.length > 0 ||
-      (existingHardRubric.maxWords && existingHardRubric.maxWords > 0)
+      (existingHardRubric.maxWords && existingHardRubric.maxWords > 0) ||
+      Boolean(existingHardRubric.regexMustMatch?.trim())
     ) {
       const candidateGrade = gradeDeterministic(
         candidateCapture.humanFinal,
@@ -154,8 +239,14 @@ export function checkApproveConflicts(
   const hardOnlyRubric: DeterministicRubric = {
     mustContain: [],
     mustNotContain: candidateRubric.mustNotContain,
+    maxWords: candidateRubric.maxWords,
+    regexMustMatch: candidateRubric.regexMustMatch,
   };
-  if (hardOnlyRubric.mustNotContain.length > 0) {
+  if (
+    hardOnlyRubric.mustNotContain.length > 0 ||
+    (hardOnlyRubric.maxWords && hardOnlyRubric.maxWords > 0) ||
+    Boolean(hardOnlyRubric.regexMustMatch?.trim())
+  ) {
     for (const oneOff of oneOffCaptures) {
       if (oneOff.id === candidateCapture.id) continue;
       const grade = gradeDeterministic(oneOff.humanFinal, oneOff.humanFinal, hardOnlyRubric);
@@ -169,10 +260,16 @@ export function checkApproveConflicts(
     }
   }
 
+  const regressedExistingCaseIds = new Set(goldenRegressions.map((g) => g.existingCaseId));
+  const goldenTotalCount = existingCases.length;
+  const goldenPassedCount = Math.max(0, goldenTotalCount - regressedExistingCaseIds.size);
+
   return {
     hasIssues:
       contradictions.length > 0 || goldenRegressions.length > 0 || oneOffWarnings.length > 0,
     checkedCasesCount: existingCases.length,
+    goldenTotalCount,
+    goldenPassedCount,
     contradictions,
     goldenRegressions,
     oneOffWarnings,
@@ -233,13 +330,44 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
         }
       }
 
+      // Opposite numeric policy claims on overlapping policy topic (e.g. "30-day" vs "14-day")
+      const sharedTopic = findSharedPolicyTopic(
+        `${a.inputContext} ${a.expectedHumanOutput} ${a.qaNote ?? ''}`,
+        `${b.inputContext} ${b.expectedHumanOutput} ${b.qaNote ?? ''}`,
+      );
+      if (sharedTopic) {
+        const claimsA = extractNumericPolicyClaims(a.rubric.mustContain);
+        const claimsB = extractNumericPolicyClaims(b.rubric.mustContain);
+        for (const ca of claimsA) {
+          for (const cb of claimsB) {
+            if (ca.unit === cb.unit && ca.value !== cb.value) {
+              const key = `num:${i}:${j}:${ca.unit}:${ca.value}:${cb.value}`;
+              if (!seenKeys.has(key)) {
+                seenKeys.add(key);
+                issues.push({
+                  caseAIndex: i + 1,
+                  caseBIndex: j + 1,
+                  kind: 'phrase_contradiction',
+                  summary: `Opposite ${sharedTopic} rules: Case #${i + 1} requires "${ca.raw}", while Case #${j + 1} requires "${cb.raw}".`,
+                });
+              }
+            }
+          }
+        }
+      }
+
       // Check if Case B's hard guardrails break Case A's golden expectedHumanOutput
       const bHard: DeterministicRubric = {
         mustContain: [],
         mustNotContain: b.rubric.mustNotContain,
         maxWords: b.rubric.maxWords,
+        regexMustMatch: b.rubric.regexMustMatch,
       };
-      if (bHard.mustNotContain.length > 0 || (bHard.maxWords && bHard.maxWords > 0)) {
+      if (
+        bHard.mustNotContain.length > 0 ||
+        (bHard.maxWords && bHard.maxWords > 0) ||
+        Boolean(bHard.regexMustMatch?.trim())
+      ) {
         const res = gradeDeterministic(a.expectedHumanOutput, a.expectedHumanOutput, bHard);
         if (!res.passed) {
           const key = `g:${i}:${j}`;
@@ -260,8 +388,13 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
         mustContain: [],
         mustNotContain: a.rubric.mustNotContain,
         maxWords: a.rubric.maxWords,
+        regexMustMatch: a.rubric.regexMustMatch,
       };
-      if (aHard.mustNotContain.length > 0 || (aHard.maxWords && aHard.maxWords > 0)) {
+      if (
+        aHard.mustNotContain.length > 0 ||
+        (aHard.maxWords && aHard.maxWords > 0) ||
+        Boolean(aHard.regexMustMatch?.trim())
+      ) {
         const res = gradeDeterministic(b.expectedHumanOutput, b.expectedHumanOutput, aHard);
         if (!res.passed) {
           const key = `g:${j}:${i}`;
@@ -405,6 +538,8 @@ export interface BatchDraftViolation {
   caseNumber: number;
   ruleLabel: string;
   reason: string;
+  suggestedFix: string;
+  requiredPhrases: string[];
 }
 
 export interface BatchDraftItemResult {
@@ -499,6 +634,8 @@ export function runBatchDraftCheck(
               caseNumber,
               ruleLabel,
               reason: check,
+              suggestedFix: evalCase.expectedHumanOutput,
+              requiredPhrases: evalCase.rubric.mustContain,
             });
           }
         }
@@ -537,6 +674,35 @@ export function runBatchDraftCheck(
     matchedCaseIds: Array.from(matchedSet),
     results,
   };
+}
+
+/**
+ * Generates an instant offline rule-applied fix for a flagged batch draft using the
+ * primary violated case's approved human phrasing while preserving the original draft's
+ * customer greeting if present.
+ */
+export function buildOfflineRuleAppliedDraft(item: BatchDraftItemResult): string {
+  if (item.passed || item.violations.length === 0) {
+    return item.redactedDraft;
+  }
+  const primary = item.violations[0];
+  const template = primary.suggestedFix.trim();
+  if (!template) return item.redactedDraft;
+
+  const draftGreeting = item.redactedDraft.match(/^(Hi|Hello|Hey|Dear)\s+[^,\n!]+[,!]/i);
+  const templateGreeting = template.match(/^(Hi|Hello|Hey|Dear)\s+[^,\n!]+[,!]/i);
+  if (draftGreeting && templateGreeting) {
+    return `${draftGreeting[0]}${template.slice(templateGreeting[0].length)}`;
+  }
+  return template;
+}
+
+/**
+ * Applies offline rule fixes across every flagged draft in a batch summary and returns
+ * the updated drafts array ready for re-checking or copying.
+ */
+export function applyOfflineBatchRuleFixes(summary: BatchDraftCheckSummary): string[] {
+  return summary.results.map((item) => buildOfflineRuleAppliedDraft(item));
 }
 
 export const SAMPLE_BATCH_DRAFTS = `Hi Sarah, unfortunately all sales are final after 14 days on order ORD-88421. Reach us at sarah.chen@example.com if you need anything else.

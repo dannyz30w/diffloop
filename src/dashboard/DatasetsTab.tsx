@@ -53,6 +53,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
   const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [staleDays, setStaleDays] = useState<number>(30);
   const [pruning, setPruning] = useState(false);
   const [pruneNotice, setPruneNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -81,8 +82,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const confirmDeleteDs = Boolean(activeDataset && confirmDeleteId === activeDataset.id);
 
   const staleCases = useMemo(
-    () => (activeDataset ? listStaleCases(activeDataset, 30) : []),
-    [activeDataset],
+    () => (activeDataset ? listStaleCases(activeDataset, staleDays) : []),
+    [activeDataset, staleDays],
   );
 
   const datasetConflicts = useMemo(
@@ -154,10 +155,10 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     if (!activeDataset || staleCases.length === 0 || pruning) return;
     setPruning(true);
     try {
-      const { removedCount } = await pruneStaleCasesFromDataset(activeDataset.id, 30);
+      const { removedCount } = await pruneStaleCasesFromDataset(activeDataset.id, staleDays);
       setPruneNotice(
         removedCount > 0
-          ? `Pruned ${removedCount} unused rule${removedCount === 1 ? '' : 's'} (inactive 30+ days).`
+          ? `Pruned ${removedCount} unused rule${removedCount === 1 ? '' : 's'} (inactive ${staleDays}+ days).`
           : 'No stale rules found.',
       );
       window.setTimeout(() => setPruneNotice(null), 4000);
@@ -410,29 +411,46 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             </h2>
 
             {activeDataset && activeDataset.cases.length > 0 ? (
-              staleCases.length > 0 ? (
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                    <Clock className="w-3 h-3" />
-                    {staleCases.length} stale (&gt;30d)
-                  </span>
-                  <button
-                    type="button"
-                    disabled={pruning}
-                    onClick={() => void handlePruneStale()}
-                    title="Remove rules that have not matched any draft or test run in 30+ days"
-                    className="inline-flex items-center gap-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                  <span>Expire after</span>
+                  <select
+                    aria-label="Stale rule expiry window"
+                    value={staleDays}
+                    onChange={(e) => setStaleDays(Number(e.target.value))}
+                    className="rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1.5 py-0.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300"
                   >
-                    <Trash2 className="w-3 h-3" />
-                    {pruning ? 'Pruning...' : 'Prune Stale'}
-                  </button>
-                </div>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                  <Clock className="w-3 h-3" />
-                  All active (0 stale &gt;30d)
-                </span>
-              )
+                    <option value={14}>14d</option>
+                    <option value={30}>30d</option>
+                    <option value={60}>60d</option>
+                    <option value={90}>90d</option>
+                  </select>
+                </label>
+
+                {staleCases.length > 0 ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                      <Clock className="w-3 h-3" />
+                      {staleCases.length} stale (&gt;{staleDays}d)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={pruning}
+                      onClick={() => void handlePruneStale()}
+                      title={`Remove rules that have not matched any draft or test run in ${staleDays}+ days`}
+                      className="inline-flex items-center gap-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      {pruning ? 'Pruning...' : 'Prune Stale'}
+                    </button>
+                  </>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    <Clock className="w-3 h-3" />
+                    All active (0 stale &gt;{staleDays}d)
+                  </span>
+                )}
+              </div>
             ) : (
               <span className="text-[11px] text-zinc-500">
                 Check rules auto-derived from your edits
@@ -490,7 +508,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                 key={evalCase.id}
                 evalCase={evalCase}
                 index={index}
-                freshness={getRuleFreshness(evalCase, activeDataset.createdAt, 30)}
+                freshness={getRuleFreshness(evalCase, activeDataset.createdAt, staleDays)}
                 justSaved={savedCaseId === evalCase.id}
                 onSave={(patch) => void handleUpdateCaseRubric(evalCase.id, patch)}
                 onRemove={() => void handleRemoveCase(evalCase.id)}
@@ -661,7 +679,17 @@ function CaseRubricCard({
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
+          {freshness.isStale && (
+            <button
+              type="button"
+              onClick={onRemove}
+              title="Prune this unused stale rule from the test set"
+              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+            >
+              Prune
+            </button>
+          )}
           <button
             type="button"
             disabled={Boolean(regexError)}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createDefaultTeamSync,
+  detectPlainNumericIds,
   dropLineFromCapture,
   isTeamSyncConfigured,
   maskTermInCapturePreview,
@@ -206,9 +207,12 @@ describe('teamSync (Free BYO Google Sheet / Webhook & Private GitHub Repo)', () 
     cap.aiDraft = 'No refunds after 14 days.\nCustomer ID: 482910';
     cap.humanFinal = 'Full refund issued for [ORDER_1].\nCustomer ID: 482910';
 
-    const dropped = dropLineFromCapture(cap, 'Internal ID: 482910');
+    expect(detectPlainNumericIds(cap)).toEqual(['482910']);
+
+    const dropped = dropLineFromCapture(cap, 'Internal ID: 482910', 'customerContext');
     expect(dropped.customerContext).toBe('Refund request for [ORDER_1]');
     expect(dropped.customerContext).not.toContain('482910');
+    expect(dropped.aiDraft).toContain('482910');
 
     const masked = maskTermInCapturePreview(dropped, '482910');
     expect(masked.replacements).toBe(2);
@@ -217,9 +221,11 @@ describe('teamSync (Free BYO Google Sheet / Webhook & Private GitHub Repo)', () 
     expect(masked.capture.humanFinal).toContain('[ID_1]');
     expect(masked.capture.aiDraft).not.toContain('482910');
     expect(masked.capture.humanFinal).not.toContain('482910');
+    expect(detectPlainNumericIds(masked.capture)).toEqual([]);
 
     // Second distinct term auto-increments to [ID_2] instead of colliding with [ID_1]
     const withSecondId = { ...masked.capture, customerContext: 'Ref [ID_1] and account 991204' };
+    expect(detectPlainNumericIds(withSecondId)).toEqual(['991204']);
     const masked2 = maskTermInCapturePreview(withSecondId, '991204');
     expect(masked2.placeholder).toBe('[ID_2]');
     expect(masked2.capture.customerContext).toBe('Ref [ID_1] and account [ID_2]');

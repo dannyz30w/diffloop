@@ -208,7 +208,7 @@ export function ReviewQueueTab({
     try {
       const seeded = await seedSampleWorkspace();
       setFeedback(
-        `Loaded ${seeded.totalCaptures} sample edits (${seeded.pendingCaptures} waiting for review, ${seeded.approvedCases} already saved in Support QA Suite).`,
+        `Loaded ${seeded.totalCaptures} sample edits (${seeded.pendingCaptures} in Inbox, ${seeded.approvedCases} saved rules including ${seeded.staleCases} stale >30d, and ${seeded.oneOffCaptures} One-Off control).`,
       );
       await onRefresh();
     } finally {
@@ -935,29 +935,38 @@ export function ReviewQueueTab({
                       <div className="flex items-center gap-1.5 text-[11px] font-medium">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                         <span>
-                          Rule conflict check passed against {conflictReport.checkedCasesCount}{' '}
-                          existing rule{conflictReport.checkedCasesCount === 1 ? '' : 's'} in{' '}
-                          {selectedTargetDataset?.name}.
+                          Golden check: {conflictReport.goldenPassedCount}/
+                          {conflictReport.goldenTotalCount} existing golden repl
+                          {conflictReport.goldenTotalCount === 1 ? 'y' : 'ies'} still pass with 0
+                          conflicts in {selectedTargetDataset?.name}.
                         </span>
                       </div>
                     ) : (
                       <>
-                        <div className="flex items-center gap-1.5 font-semibold text-[11px]">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                          <span>
-                            Potential conflict detected before approving (
-                            {conflictReport.contradictions.length +
-                              conflictReport.goldenRegressions.length +
-                              conflictReport.oneOffWarnings.length}{' '}
-                            flag
-                            {conflictReport.contradictions.length +
-                              conflictReport.goldenRegressions.length +
-                              conflictReport.oneOffWarnings.length ===
-                            1
-                              ? ''
-                              : 's'}
-                            )
+                        <div className="flex items-center justify-between gap-2 flex-wrap font-semibold text-[11px]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span>
+                              Conflict check flagged{' '}
+                              {conflictReport.contradictions.length +
+                                conflictReport.goldenRegressions.length +
+                                conflictReport.oneOffWarnings.length}{' '}
+                              issue
+                              {conflictReport.contradictions.length +
+                                conflictReport.goldenRegressions.length +
+                                conflictReport.oneOffWarnings.length ===
+                              1
+                                ? ''
+                                : 's'}{' '}
+                              before approving
+                            </span>
                           </span>
+                          {conflictReport.goldenTotalCount > 0 && (
+                            <span className="font-mono text-[10px]">
+                              Golden pass: {conflictReport.goldenPassedCount}/
+                              {conflictReport.goldenTotalCount}
+                            </span>
+                          )}
                         </div>
                         <ul className="space-y-0.5 pl-5 list-disc text-[11px] opacity-90">
                           {conflictReport.contradictions.map((item, idx) => (
@@ -1032,10 +1041,34 @@ export function ReviewQueueTab({
                     type="button"
                     onClick={() => void handleApprove()}
                     disabled={busy}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                      conflictReport?.hasIssues
+                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                        : 'bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950'
+                    }`}
                   >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Approve &amp; Add to Test Set
+                    {conflictReport?.hasIssues ? (
+                      <>
+                        <AlertTriangle className="w-4 h-4" />
+                        Approve Anyway (
+                        {conflictReport.contradictions.length +
+                          conflictReport.goldenRegressions.length +
+                          conflictReport.oneOffWarnings.length}{' '}
+                        Flag
+                        {conflictReport.contradictions.length +
+                          conflictReport.goldenRegressions.length +
+                          conflictReport.oneOffWarnings.length ===
+                        1
+                          ? ''
+                          : 's'}
+                        )
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        Approve &amp; Add to Test Set
+                      </>
+                    )}
                   </button>
                 </div>
               </div>

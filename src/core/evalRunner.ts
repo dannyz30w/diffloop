@@ -596,3 +596,42 @@ export async function runEvalSuite(
     aborted: aborted || undefined,
   };
 }
+
+/**
+ * Uses a user-configured live provider (local Ollama or BYOK API) to rewrite a single
+ * already-redacted draft so it complies with the team's compiled SOP rules and fixes
+ * any listed guardrail violations.
+ */
+export async function rewriteDraftWithProvider(
+  redactedDraft: string,
+  violationReasons: string[],
+  compiledSop: string,
+  mode: LiveProviderMode,
+  byok: ByokKeys,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<string> {
+  const systemPrompt = [
+    'You are a customer support QA editor. Rewrite the provided PII-redacted support draft so it strictly follows all team SOP rules and fixes every listed violation.',
+    'Preserve all redaction placeholders such as [ORDER_1], [EMAIL_1], [PHONE_1], or [NAME_1] verbatim.',
+    'Return ONLY the rewritten customer reply text with no preamble or commentary.',
+    '',
+    compiledSop,
+  ].join('\n');
+
+  const userPrompt = [
+    'Flagged violations to fix:',
+    ...violationReasons.map((r) => `- ${r}`),
+    '',
+    'Original PII-redacted draft:',
+    redactedDraft,
+  ].join('\n');
+
+  const rewritten = await callProviderPrompt(mode, systemPrompt, userPrompt, {
+    mode,
+    byok,
+    signal,
+    fetchImpl,
+  });
+  return rewritten.trim();
+}

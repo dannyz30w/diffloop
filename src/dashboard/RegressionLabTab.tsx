@@ -18,11 +18,19 @@ import {
   Square,
   Trash2,
   TrendingUp,
+  Upload,
+  Wand2,
   XCircle,
 } from 'lucide-react';
-import { runEvalSuite } from '../core/evalRunner';
+import {
+  rewriteDraftWithProvider,
+  runEvalSuite,
+  type LiveProviderMode,
+} from '../core/evalRunner';
 import { exportSopRulesMarkdown } from '../core/exporters';
 import {
+  applyOfflineBatchRuleFixes,
+  buildOfflineRuleAppliedDraft,
   checkOneOffNegativeControls,
   runBatchDraftCheck,
   SAMPLE_BATCH_DRAFTS,
@@ -81,6 +89,10 @@ export function RegressionLabTab({
   const [lastCheckedBatchInput, setLastCheckedBatchInput] = useState('');
   const [batchSummary, setBatchSummary] = useState<BatchDraftCheckSummary | null>(null);
   const [batchCopied, setBatchCopied] = useState(false);
+  const [batchDraftsCopied, setBatchDraftsCopied] = useState(false);
+  const [batchRewriting, setBatchRewriting] = useState(false);
+  const [batchActionNotice, setBatchActionNotice] = useState<string | null>(null);
+  const [showOneOffDetails, setShowOneOffDetails] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<EvalProgressUpdate | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
@@ -89,6 +101,7 @@ export function RegressionLabTab({
   const [seeding, setSeeding] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const batchFileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingDatasetIdRef = useRef<string | null>(null);
   const pendingRunIdRef = useRef<string | null>(null);
 
@@ -129,9 +142,14 @@ export function RegressionLabTab({
 
   const parsedBatchDrafts = useMemo(() => splitBatchDraftsInput(batchInput), [batchInput]);
 
+  const oneOffCaptures = useMemo(
+    () => captures.filter((c) => c.status === 'one_off'),
+    [captures],
+  );
+
   const oneOffControlReport = useMemo(
-    () => checkOneOffNegativeControls(captures, activeDataset),
-    [captures, activeDataset],
+    () => checkOneOffNegativeControls(oneOffCaptures, activeDataset),
+    [oneOffCaptures, activeDataset],
   );
 
   const batchInputChangedSinceCheck = Boolean(
@@ -185,6 +203,14 @@ export function RegressionLabTab({
     if (mode === 'gemini') return !settings.byokKeys.geminiApiKey.trim();
     return false;
   }, [mode, settings.byokKeys]);
+
+  const configuredLiveProvider: LiveProviderMode | null = useMemo(() => {
+    if (mode !== 'offline_rubric' && !missingCloudKey) return mode;
+    if (settings.byokKeys.openaiApiKey.trim()) return 'openai';
+    if (settings.byokKeys.anthropicApiKey.trim()) return 'anthropic';
+    if (settings.byokKeys.geminiApiKey.trim()) return 'gemini';
+    return null;
+  }, [mode, missingCloudKey, settings.byokKeys]);
 
   const activeProviderModel = useMemo(() => {
     if (mode === 'ollama') return settings.byokKeys.ollamaModel || 'llama3.2';
@@ -286,10 +312,101 @@ export function RegressionLabTab({
     });
     setBatchSummary(summary);
     setLastCheckedBatchInput(batchInput);
+    setBatchActionNotice(null);
     if (summary.matchedCaseIds.length > 0) {
       await recordRuleMatchActivity(activeDataset.id, summary.matchedCaseIds);
       await onRefresh();
     }
+  }
+
+  async function handleApplyOfflineFixes(singleIndex?: number): Promise<void> {
+    if (!batchSummary || !activeDataset) return;
+    const fixedDrafts =
+      typeof singleIndex === 'number'
+        ? batchSummary.results.map((item) =>
+            item.index === singleIndex ? buildOfflineRuleAppliedDraft(item) : item.redactedDraft,
+          )
+        : applyOfflineBatchRuleFixes(batchSummary);
+
+    const nextText = fixedDrafts.join('\n---\n');
+    setBatchInput(nextText);
+    const rechecked = runBatchDraftCheck(fixedDrafts, activeDataset, {
+      customTerms: settings.customRedactionTerms,
+      piiToggles: settings.piiToggles,
+    });
+    setBatchSummary(rechecked);
+    setLastCheckedBatchInput(nextText);
+    setBatchActionNotice(
+      typeof singleIndex === 'number'
+        ? `Applied rule fix to Draft #${singleIndex + 1} and re-checked (${rechecked.passedDrafts}/${rechecked.totalDrafts} passing).`
+        : `Applied rule fixes to all flagged drafts and re-checked (${rechecked.passedDrafts}/${rechecked.totalDrafts} passing).`,
+    );
+    if (rechecked.matchedCaseIds.length > 0) {
+      await recordRuleMatchActivity(activeDataset.id, rechecked.matchedCaseIds);
+      await onRefresh();
+    }
+  }
+
+  async function handleAiRewriteFlagged(): Promise<void> {
+    if (!batchSummary || !activeDataset || !configuredLiveProvider || batchRewriting) return;
+    setBatchRewriting(true);
+    setBatchActionNotice(null);
+    try {
+      const compiledSop = exportSopRulesMarkdown(captures, { dataset: activeDataset });
+      const nextDrafts: string[] = [];
+      let rewrittenCount = 0;
+
+      for (const item of batchSummary.results) {
+        if (item.passed || item.violations.length === 0) {
+          nextDrafts.push(item.redactedDraft);
+          continue;
+        }
+        try {
+          const rewritten = await rewriteDraftWithProvider(
+            item.redactedDraft,
+            item.violations.map((v) => `${v.reason} (${v.ruleLabel})`),
+            compiledSop,
+            configuredLiveProvider,
+            settings.byokKeys,
+          );
+          nextDrafts.push(rewritten || buildOfflineRuleAppliedDraft(item));
+          rewrittenCount += 1;
+        } catch {
+          nextDrafts.push(item.redactedDraft);
+        }
+      }
+
+      const nextText = nextDrafts.join('\n---\n');
+      setBatchInput(nextText);
+      const rechecked = runBatchDraftCheck(nextDrafts, activeDataset, {
+        customTerms: settings.customRedactionTerms,
+        piiToggles: settings.piiToggles,
+      });
+      setBatchSummary(rechecked);
+      setLastCheckedBatchInput(nextText);
+      setBatchActionNotice(
+        `AI rewrote ${rewrittenCount} flagged draft${rewrittenCount === 1 ? '' : 's'} via ${MODE_LABELS[configuredLiveProvider]} and re-checked (${rechecked.passedDrafts}/${rechecked.totalDrafts} passing).`,
+      );
+    } finally {
+      setBatchRewriting(false);
+    }
+  }
+
+  async function handleCopyCleanDrafts(): Promise<void> {
+    if (!batchSummary) return;
+    const text = batchSummary.results.map((r) => r.redactedDraft).join('\n---\n');
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      setBatchDraftsCopied(true);
+      window.setTimeout(() => setBatchDraftsCopied(false), 2000);
+    }
+  }
+
+  async function handleImportBatchFile(file: File): Promise<void> {
+    const content = await file.text();
+    setBatchInput(content);
+    setBatchSummary(null);
+    setBatchActionNotice(`Loaded drafts from ${file.name}. Click Check to run your rules.`);
   }
 
   async function handleCopyBatchReport(): Promise<void> {
@@ -361,7 +478,7 @@ export function RegressionLabTab({
             }`}
           >
             <Layers className="w-3 h-3" />
-            Batch Check Drafts
+            Batch Check &amp; Apply Rules
           </button>
         </div>
       </div>
@@ -393,11 +510,31 @@ export function RegressionLabTab({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={batchFileInputRef}
+                  type="file"
+                  accept=".txt,.md,text/plain,text/markdown"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleImportBatchFile(f);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => batchFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-zinc-500" />
+                  Import .txt
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setBatchInput(SAMPLE_BATCH_DRAFTS);
                     setBatchSummary(null);
+                    setBatchActionNotice(null);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
                 >
@@ -515,15 +652,54 @@ export function RegressionLabTab({
                       </span>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyBatchReport()}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
-                  >
-                    <Copy className="w-3 h-3" />
-                    {batchCopied ? 'Copied!' : 'Copy Batch Report'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {batchSummary.failedDrafts > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleApplyOfflineFixes()}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                      >
+                        <Wand2 className="w-3 h-3" />
+                        Apply Rule Fixes ({batchSummary.failedDrafts})
+                      </button>
+                    )}
+                    {batchSummary.failedDrafts > 0 && configuredLiveProvider && (
+                      <button
+                        type="button"
+                        disabled={batchRewriting}
+                        onClick={() => void handleAiRewriteFlagged()}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles className="w-3 h-3 text-emerald-500" />
+                        {batchRewriting
+                          ? 'Rewriting...'
+                          : `AI Rewrite (${MODE_LABELS[configuredLiveProvider]})`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCleanDrafts()}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      {batchDraftsCopied ? 'Copied Drafts!' : 'Copy Clean Drafts'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyBatchReport()}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      {batchCopied ? 'Copied!' : 'Copy Report'}
+                    </button>
+                  </div>
                 </div>
+
+                {batchActionNotice && (
+                  <div className="px-4 py-2 border-b border-zinc-100 dark:border-zinc-900 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300">
+                    {batchActionNotice}
+                  </div>
+                )}
 
                 <div className="divide-y divide-zinc-100 dark:divide-zinc-900">
                   {batchSummary.results.map((item) => (
@@ -552,6 +728,17 @@ export function RegressionLabTab({
                             </span>
                           )}
                         </div>
+
+                        {!item.passed && (
+                          <button
+                            type="button"
+                            onClick={() => void handleApplyOfflineFixes(item.index)}
+                            className="inline-flex items-center gap-1 rounded-md border border-zinc-300 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                          >
+                            <Wand2 className="w-3 h-3" />
+                            Apply Rule Fix
+                          </button>
+                        )}
                       </div>
 
                       <p className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap leading-relaxed">
@@ -587,23 +774,32 @@ export function RegressionLabTab({
 
           {oneOffControlReport.totalControls > 0 && activeDataset && (
             <div
-              className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
+              className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
                 oneOffControlReport.allUntouched
                   ? 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
                   : 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
               }`}
             >
-              <div className="flex items-center gap-2 font-semibold">
-                {oneOffControlReport.allUntouched ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                )}
-                <span>
-                  {oneOffControlReport.allUntouched
-                    ? `Negative Controls: ${oneOffControlReport.untouchedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} left untouched by ${activeDataset.name} (no overfitting).`
-                    : `Overfitting check: ${oneOffControlReport.flaggedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} triggered a rule in ${activeDataset.name}.`}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  {oneOffControlReport.allUntouched ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                  )}
+                  <span>
+                    {oneOffControlReport.allUntouched
+                      ? `Negative Controls: ${oneOffControlReport.untouchedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} left untouched by ${activeDataset.name} (no overfitting).`
+                      : `Overfitting check: ${oneOffControlReport.flaggedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} triggered a rule in ${activeDataset.name}.`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOneOffDetails((prev) => !prev)}
+                  className="text-[11px] underline font-medium cursor-pointer shrink-0"
+                >
+                  {showOneOffDetails ? 'Hide details' : 'Inspect One-Offs'}
+                </button>
               </div>
               {oneOffControlReport.violations.length > 0 && (
                 <ul className="list-disc pl-6 space-y-0.5 text-[11px] opacity-90">
@@ -614,6 +810,39 @@ export function RegressionLabTab({
                     </li>
                   ))}
                 </ul>
+              )}
+              {showOneOffDetails && (
+                <div className="pt-2 border-t border-current/15 space-y-1.5">
+                  {oneOffCaptures.map((cap) => {
+                    const capViolations = oneOffControlReport.violations.filter(
+                      (v) => v.captureId === cap.id,
+                    );
+                    return (
+                      <div
+                        key={cap.id}
+                        className="rounded-lg bg-white/70 dark:bg-zinc-950/60 border border-current/15 p-2.5 text-[11px] space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-zinc-600 dark:text-zinc-400">
+                            {cap.sourceDomain}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              capViolations.length === 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                            }`}
+                          >
+                            {capViolations.length === 0
+                              ? 'PASS · Left Untouched'
+                              : `FLAGGED (${capViolations.length})`}
+                          </span>
+                        </div>
+                        <p className="text-zinc-700 dark:text-zinc-300">{cap.humanFinal}</p>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
@@ -1048,23 +1277,32 @@ export function RegressionLabTab({
 
           {oneOffControlReport.totalControls > 0 && activeDataset && (
             <div
-              className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
+              className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
                 oneOffControlReport.allUntouched
                   ? 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
                   : 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
               }`}
             >
-              <div className="flex items-center gap-2 font-semibold">
-                {oneOffControlReport.allUntouched ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                )}
-                <span>
-                  {oneOffControlReport.allUntouched
-                    ? `Negative Controls: ${oneOffControlReport.untouchedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} left untouched by ${activeDataset.name} (no overfitting).`
-                    : `Overfitting check: ${oneOffControlReport.flaggedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} triggered a rule in ${activeDataset.name}.`}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  {oneOffControlReport.allUntouched ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                  )}
+                  <span>
+                    {oneOffControlReport.allUntouched
+                      ? `Negative Controls: ${oneOffControlReport.untouchedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} left untouched by ${activeDataset.name} (no overfitting).`
+                      : `Overfitting check: ${oneOffControlReport.flaggedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} triggered a rule in ${activeDataset.name}.`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOneOffDetails((prev) => !prev)}
+                  className="text-[11px] underline font-medium cursor-pointer shrink-0"
+                >
+                  {showOneOffDetails ? 'Hide details' : 'Inspect One-Offs'}
+                </button>
               </div>
               {oneOffControlReport.violations.length > 0 && (
                 <ul className="list-disc pl-6 space-y-0.5 text-[11px] opacity-90">
@@ -1075,6 +1313,39 @@ export function RegressionLabTab({
                     </li>
                   ))}
                 </ul>
+              )}
+              {showOneOffDetails && (
+                <div className="pt-2 border-t border-current/15 space-y-1.5">
+                  {oneOffCaptures.map((cap) => {
+                    const capViolations = oneOffControlReport.violations.filter(
+                      (v) => v.captureId === cap.id,
+                    );
+                    return (
+                      <div
+                        key={cap.id}
+                        className="rounded-lg bg-white/70 dark:bg-zinc-950/60 border border-current/15 p-2.5 text-[11px] space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-zinc-600 dark:text-zinc-400">
+                            {cap.sourceDomain}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              capViolations.length === 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                            }`}
+                          >
+                            {capViolations.length === 0
+                              ? 'PASS · Left Untouched'
+                              : `FLAGGED (${capViolations.length})`}
+                          </span>
+                        </div>
+                        <p className="text-zinc-700 dark:text-zinc-300">{cap.humanFinal}</p>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
