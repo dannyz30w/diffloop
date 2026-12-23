@@ -284,8 +284,8 @@ export function SidepanelApp() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#161614] dark:bg-[#111110] dark:text-zinc-100 p-4 space-y-4">
-      <header className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-zinc-800">
+    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f] dark:bg-[#0b0b0c] dark:text-[#f5f5f7] p-4 space-y-4">
+      <header className="flex items-center justify-between pb-3 border-b border-[#e5e5ea] dark:border-zinc-800">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-[11px] font-bold">
             ΔL
@@ -414,7 +414,7 @@ export function SidepanelApp() {
       <button
         type="button"
         onClick={openWorkbench}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3 py-2.5 text-xs font-semibold cursor-pointer"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3 py-2.5 text-xs font-medium cursor-pointer"
       >
         Open Workbench
         <ExternalLink className="w-3.5 h-3.5" />

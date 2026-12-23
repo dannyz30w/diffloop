@@ -74,11 +74,11 @@ export function DashboardApp() {
   const isExtension = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-stone-950 dark:bg-[#111110] dark:text-stone-100">
-      {/* Flat Editorial Navbar */}
-      <header className="sticky top-0 z-20 border-b border-stone-200 dark:border-stone-800 bg-[#faf9f6]/95 dark:bg-[#111110]/95 backdrop-blur-sm">
+    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f] dark:bg-[#0b0b0c] dark:text-[#f5f5f7]">
+      {/* Solid Opaque Apple/Google Topbar (Zero Glass/Blur) */}
+      <header className="sticky top-0 z-20 border-b border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="h-15 flex items-center justify-between gap-4">
+          <div className="h-14 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 shrink-0">
               {isExtension ? (
                 <button
@@ -86,7 +86,7 @@ export function DashboardApp() {
                   onClick={() => setActiveTab('review')}
                   className="flex items-center gap-2.5 cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-md bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-950 flex items-center justify-center font-mono text-[11px] font-bold">
+                  <div className="w-6 h-6 rounded-md bg-[#1d1d1f] dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-[10.5px] font-bold">
                     ΔL
                   </div>
                   <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
@@ -96,10 +96,10 @@ export function DashboardApp() {
               ) : (
                 <a
                   href="./index.html"
-                  className="flex items-center gap-2.5 hover:opacity-85 transition"
+                  className="flex items-center gap-2.5 hover:opacity-80 transition"
                   title="Back to DiffLoop overview"
                 >
-                  <div className="w-7 h-7 rounded-md bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-950 flex items-center justify-center font-mono text-[11px] font-bold">
+                  <div className="w-6 h-6 rounded-md bg-[#1d1d1f] dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-[10.5px] font-bold">
                     ΔL
                   </div>
                   <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
@@ -107,12 +107,12 @@ export function DashboardApp() {
                   </span>
                 </a>
               )}
-              <span className="hidden xl:inline font-mono text-[11px] whitespace-nowrap text-stone-500">
+              <span className="hidden xl:inline font-mono text-[11px] whitespace-nowrap text-[#86868b]">
                 v1.4 · Local-First
               </span>
             </div>
 
-            {/* Desktop Flat Architectural Tabs (lg+) */}
+            {/* Desktop Clean Tabs (lg+) */}
             <nav aria-label="Workbench tabs" className="hidden lg:flex items-center gap-1">
               {(
                 [
@@ -131,8 +131,8 @@ export function DashboardApp() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition cursor-pointer ${
                       active
-                        ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-950'
-                        : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/70 dark:hover:bg-stone-800/70 hover:text-stone-950 dark:hover:text-stone-100'
+                        ? 'bg-[#e8f1fc] text-[#0066cc] dark:bg-[#0071e3]/20 dark:text-[#66b2ff]'
+                        : 'text-[#6e6e73] dark:text-zinc-400 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800/70 hover:text-[#1d1d1f] dark:hover:text-zinc-100'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -146,26 +146,26 @@ export function DashboardApp() {
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 cursor-pointer transition"
                 title="Open quick start guide"
               >
-                <HelpCircle className="w-3.5 h-3.5 text-stone-500" />
+                <HelpCircle className="w-3.5 h-3.5 text-[#6e6e73]" />
                 <span className="hidden sm:inline">How to Use</span>
                 <span className="sm:hidden">Guide</span>
               </button>
               <a
                 href="./demo.html"
-                className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 transition"
               >
                 Sandbox
-                <ExternalLink className="w-3 h-3 text-stone-500" />
+                <ExternalLink className="w-3 h-3 text-[#6e6e73]" />
               </a>
               {!isExtension && (
                 <a
                   href="https://github.com/dannyz30w/diffloop"
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:inline-flex items-center justify-center rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-1.5 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                  className="hidden sm:inline-flex items-center justify-center rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-zinc-100 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 transition"
                   title="View source on GitHub"
                   aria-label="View source on GitHub"
                 >
@@ -177,7 +177,7 @@ export function DashboardApp() {
               <button
                 type="button"
                 onClick={() => void toggleTheme()}
-                className="rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer transition"
+                className="rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 cursor-pointer transition"
                 title="Toggle light/dark theme"
                 aria-label="Toggle light/dark theme"
               >
@@ -227,8 +227,8 @@ export function DashboardApp() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
-                      ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-950'
-                      : 'text-stone-600 dark:text-stone-400 hover:bg-stone-200/70 dark:hover:bg-stone-800'
+                      ? 'bg-[#e8f1fc] text-[#0066cc] dark:bg-[#0071e3]/20 dark:text-[#66b2ff]'
+                      : 'text-[#6e6e73] dark:text-zinc-400 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />

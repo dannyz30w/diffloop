@@ -58,7 +58,7 @@ const SAMPLE_APPROVAL_METADATA: Record<
     approve: false,
     tags: ['hallucinated_fact'],
     qaNote: 'Never invent carrier delivery guarantees when tracking has stalled.',
-    domain: 'acme.zendesk.com',
+    domain: 'harborroast.zendesk.com',
     capturedBy: 'Alex (Fulfillment)',
     captureSource: 'passive_copilot',
   },

@@ -59,8 +59,8 @@ function buildFallbackSyncPreviewCapture(): CapturedDiff {
   return {
     id: 'cap_preview_sample',
     createdAt: new Date().toISOString(),
-    sourceDomain: 'acme.zendesk.com',
-    sourceUrlRedacted: 'https://acme.zendesk.com/tickets/sample',
+    sourceDomain: 'harborroast.zendesk.com',
+    sourceUrlRedacted: 'https://harborroast.zendesk.com/tickets/sample',
     customerContext:
       'Customer [EMAIL_1] on Account 482910 asked for a refund on [ORDER_1].\nInternal account note: Customer ID 482910 is on annual billing.',
     aiDraft:
@@ -434,7 +434,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-4 py-2 text-xs font-medium cursor-pointer transition"
           >
             <Save className="w-3.5 h-3.5" />
             Save Settings
@@ -467,8 +467,8 @@ export function SettingsTab({
               onClick={() => setActiveSection(sec.id)}
               className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-medium border-b-2 -mb-px transition cursor-pointer ${
                 active
-                  ? 'border-stone-900 text-stone-950 dark:border-stone-100 dark:text-stone-100 font-semibold'
-                  : 'border-transparent text-stone-500 hover:text-stone-900 dark:hover:text-stone-200'
+                  ? 'border-[#0071e3] text-[#0066cc] dark:border-[#2997ff] dark:text-[#66b2ff] font-semibold'
+                  : 'border-transparent text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-zinc-200'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -494,7 +494,7 @@ export function SettingsTab({
       {/* Section 1: Capture Websites + Privacy Auto-Redaction */}
       {activeSection === 'capture' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+        <section className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-zinc-500" />
             <h2 className="text-sm font-semibold">Auto-Capture &amp; Allowed Websites</h2>
@@ -538,7 +538,7 @@ export function SettingsTab({
           </div>
         </section>
 
-        <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+        <section className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
           <div>
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-500" />
@@ -608,7 +608,7 @@ export function SettingsTab({
 
       {/* Section 2: Free BYO Team Sync (Optional, Zero-Server) */}
       {activeSection === 'team' && (
-      <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+      <section className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -1062,7 +1062,7 @@ export function SettingsTab({
 
       {/* Section 3: Optional AI Providers */}
       {activeSection === 'providers' && (
-      <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+      <section className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
@@ -1244,7 +1244,7 @@ export function SettingsTab({
 
       {/* Section 4: Dedicated Backup, Share & Reset Card */}
       {activeSection === 'data' && (
-      <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+      <section className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
         <div>
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-zinc-500" />

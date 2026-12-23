@@ -368,7 +368,7 @@ export function ReviewQueueTab({
 
   if (captures.length === 0) {
     return (
-      <div className="max-w-3xl mx-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-8 sm:p-9 space-y-6">
+      <div className="max-w-3xl mx-auto rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-8 sm:p-9 space-y-6">
         <div className="space-y-2.5">
           <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.04]">
             <Inbox className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
@@ -414,7 +414,7 @@ export function ReviewQueueTab({
             type="button"
             disabled={busy}
             onClick={() => void handleSeedSampleWorkspace()}
-            className="inline-flex items-center gap-2 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-50"
           >
             <DatabaseZap className="w-4 h-4" />
             Load Sample Dataset (5 Desks)
@@ -507,7 +507,7 @@ export function ReviewQueueTab({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Queue Sidebar */}
-        <aside className="lg:col-span-4 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] flex flex-col overflow-hidden">
+        <aside className="lg:col-span-4 rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] flex flex-col overflow-hidden">
           <div className="p-3.5 border-b border-zinc-200/80 dark:border-white/[0.07] space-y-3">
             <div className="flex items-center gap-1 bg-zinc-100 dark:bg-white/[0.04] p-1 rounded-xl overflow-x-auto flex-nowrap">
               {(
@@ -682,7 +682,7 @@ export function ReviewQueueTab({
         </aside>
 
         {/* Right Inspection & Approval Pane */}
-        <section className="lg:col-span-8 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 sm:p-7 space-y-6">
+        <section className="lg:col-span-8 rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 sm:p-7 space-y-6">
           {!activeCapture ? (
             <div className="py-16 text-center space-y-2">
               <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
@@ -1024,10 +1024,10 @@ export function ReviewQueueTab({
                     type="button"
                     onClick={() => void handleApprove()}
                     disabled={busy}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-50 ${
                       conflictReport?.hasIssues
                         ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                        : 'bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950'
+                        : 'bg-[#0071e3] hover:bg-[#0066cc] text-white'
                     }`}
                   >
                     {conflictReport?.hasIssues ? (

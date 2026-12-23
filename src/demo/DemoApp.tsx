@@ -121,14 +121,14 @@ export function DemoApp() {
   return (
     <div
       data-diffloop-self-managed="true"
-      className="min-h-screen bg-[#faf9f6] text-stone-950 dark:bg-[#111110] dark:text-stone-100"
+      className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f] dark:bg-[#0b0b0c] dark:text-[#f5f5f7]"
     >
-      <header className="sticky top-0 z-20 border-b border-stone-200 dark:border-stone-800 bg-[#faf9f6]/95 dark:bg-[#111110]/95 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-15 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 border-b border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618]">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <a
               href="./index.html"
-              className="w-7 h-7 shrink-0 rounded-md bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-950 flex items-center justify-center font-mono text-[11px] font-bold hover:opacity-85 transition"
+              className="w-6 h-6 shrink-0 rounded-md bg-[#1d1d1f] dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-[10.5px] font-bold hover:opacity-80 transition"
               title="Back to DiffLoop overview"
             >
               ΔL
@@ -137,7 +137,7 @@ export function DemoApp() {
               <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
                 DiffLoop Sandbox
               </span>
-              <span className="ml-2.5 text-xs text-stone-500 hidden md:inline">
+              <span className="ml-2.5 text-xs text-[#86868b] hidden md:inline">
                 v1.4 · Multi-desk practice sandbox
               </span>
             </div>
@@ -146,13 +146,13 @@ export function DemoApp() {
           <div className="flex items-center gap-2 shrink-0">
             <a
               href="./index.html"
-              className="hidden sm:inline-flex items-center rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+              className="hidden sm:inline-flex items-center rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 transition"
             >
               Overview
             </a>
             <a
               href="./dashboard.html"
-              className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-950 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap hover:bg-stone-800 dark:hover:bg-white transition"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition"
             >
               Open Workbench
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -161,7 +161,7 @@ export function DemoApp() {
               href="https://github.com/dannyz30w/diffloop"
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:inline-flex items-center justify-center rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-1.5 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 shrink-0 transition"
+              className="hidden sm:inline-flex items-center justify-center rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 text-[#6e6e73] dark:text-zinc-400 hover:text-[#1d1d1f] dark:hover:text-zinc-100 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 shrink-0 transition"
               title="View source on GitHub"
               aria-label="View source on GitHub"
             >
@@ -172,7 +172,7 @@ export function DemoApp() {
             <button
               type="button"
               onClick={() => void toggleTheme()}
-              className="rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer shrink-0 transition"
+              className="rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 p-1.5 text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 cursor-pointer shrink-0 transition"
               title="Toggle light/dark theme"
               aria-label="Toggle light/dark theme"
             >
@@ -270,8 +270,8 @@ export function DemoApp() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Ticket Queue */}
-            <aside className="lg:col-span-4 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#161615] overflow-hidden">
-              <div className="px-4 py-3 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 flex items-center justify-between">
+            <aside className="lg:col-span-4 rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#e5e5ea] dark:border-zinc-800 bg-[#fbfbfd] dark:bg-zinc-900/60 flex items-center justify-between">
                 <span className="text-xs font-semibold flex items-center gap-2">
                   <Inbox className="w-3.5 h-3.5 text-stone-500" />
                   Sample Tickets ({DEMO_TICKETS.length})
@@ -314,7 +314,7 @@ export function DemoApp() {
             </aside>
 
             {/* Right Helpdesk Composer */}
-            <section className="lg:col-span-8 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#161615] p-6 space-y-6">
+            <section className="lg:col-span-8 rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-6">
               <div className="pb-4 border-b border-stone-200 dark:border-stone-800 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-semibold tracking-tight">{ticket.title}</h3>
@@ -333,7 +333,7 @@ export function DemoApp() {
               {/* Incoming Customer Message */}
               <div
                 data-diffloop-context="true"
-                className="rounded-md bg-[#faf9f6] dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 p-4 space-y-1.5"
+                className="rounded-lg bg-[#f5f5f7] dark:bg-zinc-900/60 border border-[#e5e5ea] dark:border-zinc-800 p-4 space-y-1.5"
               >
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                   Customer Message
@@ -430,7 +430,7 @@ export function DemoApp() {
                     data-diffloop-send="true"
                     disabled={!replyText.trim()}
                     onClick={() => void handleSendReply()}
-                    className="inline-flex items-center gap-2 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-40 shrink-0"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-40 shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     3. Send Reply

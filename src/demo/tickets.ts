@@ -60,7 +60,7 @@ export const DEMO_TICKETS: DemoTicket[] = [
     id: 'ticket-shipment',
     title: 'Delayed Shipment Escalation',
     category: 'Shipping & Logistics',
-    sourceDesk: 'acme.zendesk.com',
+    sourceDesk: 'harborroast.zendesk.com',
     repLabel: 'Alex (Fulfillment)',
     captureSource: 'passive_copilot',
     customerName: 'Priya Patel',

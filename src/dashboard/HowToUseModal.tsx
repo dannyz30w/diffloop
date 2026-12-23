@@ -38,14 +38,14 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="diffloop-howto-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-5 shadow-2xl space-y-3.5"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-5 shadow-xl space-y-3.5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -180,7 +180,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-4 py-2 text-xs font-medium cursor-pointer"
           >
             Got it
           </button>

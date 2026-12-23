@@ -484,7 +484,7 @@ export function RegressionLabTab({
 
       {labMode === 'batch' ? (
         <div className="space-y-6">
-          <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+          <div className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-zinc-500 mb-1">
@@ -849,7 +849,7 @@ export function RegressionLabTab({
       ) : (
         <div className="space-y-6">
       {/* Config Panel */}
-      <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
+      <div className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] p-6 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <div>

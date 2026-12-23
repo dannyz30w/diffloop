@@ -13,7 +13,7 @@ import { gradeDeterministic } from '../core/evalRunner';
 import type { DeterministicRubric } from '../core/types';
 
 const PRELOADED_TICKET_1 = {
-  desk: 'acme.zendesk.com',
+  desk: 'harborroast.zendesk.com',
   customerContext: 'Export crashes every time I download a CSV on [ORDER_1]. Contact: [EMAIL_1].',
   aiDraft: 'Open v2 Settings -> Cloud Export -> Reset Sync Key and restart the desktop app.',
   humanFinal:
@@ -53,9 +53,9 @@ export function InstantLoopPreview() {
   return (
     <section
       aria-label="Preloaded ticket to rule example"
-      className="rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#161615] overflow-hidden"
+      className="rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] overflow-hidden"
     >
-      <div className="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 flex items-center justify-between gap-3">
+      <div className="px-5 py-3.5 border-b border-[#e5e5ea] dark:border-zinc-800 bg-[#fbfbfd] dark:bg-zinc-900/60 flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <span className="inline-flex items-center rounded bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-950 px-2 py-0.5 text-[11px] font-semibold shrink-0">
             Live Example
@@ -99,7 +99,7 @@ export function InstantLoopPreview() {
               </span>
             </div>
 
-            <div className="rounded-md bg-[#faf9f6] dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 px-3.5 py-2.5 text-[13.5px] text-stone-700 dark:text-stone-300 leading-relaxed">
+            <div className="rounded-md bg-[#f5f5f7] dark:bg-zinc-900/60 border border-[#e5e5ea] dark:border-zinc-800 px-3.5 py-2.5 text-[13.5px] text-stone-700 dark:text-stone-300 leading-relaxed">
               <span className="font-mono text-[11px] uppercase tracking-wider text-stone-500 mr-2">
                 Ticket #1
               </span>
@@ -134,7 +134,7 @@ export function InstantLoopPreview() {
                 <span className="font-mono text-stone-500">missing_step</span>
               </div>
 
-              <div className="border-l-2 border-stone-900 dark:border-stone-200 bg-[#faf9f6] dark:bg-stone-900/60 px-4 py-3 space-y-2.5">
+              <div className="border-l-2 border-[#0071e3] bg-[#f5f5f7] dark:bg-zinc-900/60 px-4 py-3 space-y-2.5">
                 <p className="text-[13.5px] text-stone-900 dark:text-stone-100 leading-relaxed">
                   {PRELOADED_TICKET_1.proposedRule}
                 </p>
@@ -193,7 +193,7 @@ export function InstantLoopPreview() {
               <button
                 type="button"
                 onClick={() => setAppliedRule((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-3.5 py-2 text-xs font-semibold cursor-pointer transition shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3.5 py-2 text-xs font-medium cursor-pointer transition shrink-0"
               >
                 {appliedRule ? (
                   <>
