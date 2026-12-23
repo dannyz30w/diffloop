@@ -16,6 +16,7 @@ export default defineConfig({
         dashboard: resolve(__dirname, 'dashboard.html'),
         sidepanel: resolve(__dirname, 'sidepanel.html'),
         demo: resolve(__dirname, 'demo.html'),
+        privacy: resolve(__dirname, 'privacy.html'),
         landing: resolve(__dirname, 'landing/index.html'),
       },
     },

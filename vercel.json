@@ -6,7 +6,8 @@
   "rewrites": [
     { "source": "/sandbox", "destination": "/demo.html" },
     { "source": "/workbench", "destination": "/dashboard.html" },
-    { "source": "/sidepanel", "destination": "/sidepanel.html" }
+    { "source": "/sidepanel", "destination": "/sidepanel.html" },
+    { "source": "/privacy", "destination": "/privacy.html" }
   ],
   "headers": [
     {
