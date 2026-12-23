@@ -28,12 +28,13 @@ import { DatasetsTab } from './DatasetsTab';
 import { HowToUseModal, type WorkbenchTabKey } from './HowToUseModal';
 import { RegressionLabTab } from './RegressionLabTab';
 import { ReviewQueueTab } from './ReviewQueueTab';
-import { SettingsTab } from './SettingsTab';
+import { SettingsTab, type SettingsSectionKey } from './SettingsTab';
 
 type TabKey = WorkbenchTabKey;
 
 export function DashboardApp() {
   const [activeTab, setActiveTab] = useState<TabKey>('review');
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionKey>('capture');
   const [helpOpen, setHelpOpen] = useState(false);
   const [captures, setCaptures] = useState<CapturedDiff[]>([]);
   const [datasets, setDatasets] = useState<EvalDataset[]>([]);
@@ -73,11 +74,11 @@ export function DashboardApp() {
   const isExtension = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="h-14 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-[#08090a] dark:text-zinc-100">
+      {/* Airy Sticky Glass Navbar */}
+      <header className="sticky top-0 z-20 border-b border-zinc-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#08090a]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8">
+          <div className="h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 shrink-0">
               {isExtension ? (
                 <button
@@ -85,10 +86,12 @@ export function DashboardApp() {
                   onClick={() => setActiveTab('review')}
                   className="flex items-center gap-2.5 cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
+                  <div className="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
                     ΔL
                   </div>
-                  <span className="text-sm font-bold tracking-tight whitespace-nowrap">DiffLoop</span>
+                  <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
+                    DiffLoop
+                  </span>
                 </button>
               ) : (
                 <a
@@ -96,19 +99,24 @@ export function DashboardApp() {
                   className="flex items-center gap-2.5 hover:opacity-85 transition"
                   title="Back to DiffLoop overview"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
+                  <div className="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold">
                     ΔL
                   </div>
-                  <span className="text-sm font-bold tracking-tight whitespace-nowrap">DiffLoop</span>
+                  <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
+                    DiffLoop
+                  </span>
                 </a>
               )}
-              <span className="hidden xl:inline-flex items-center rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-zinc-500">
+              <span className="hidden xl:inline-flex items-center rounded-full border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-100/80 dark:bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-zinc-500">
                 v1.4 · Local-First
               </span>
             </div>
 
-            {/* Desktop Inline Tabs (lg+) */}
-            <nav aria-label="Workbench tabs" className="hidden lg:flex items-center gap-1">
+            {/* Desktop Inline Segmented Nav (lg+) */}
+            <nav
+              aria-label="Workbench tabs"
+              className="hidden lg:flex items-center gap-1 rounded-full border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-100/70 dark:bg-white/[0.03] p-1"
+            >
               {(
                 [
                   { id: 'review', label: `1. Review Edits (${pendingCount})`, icon: Inbox },
@@ -124,10 +132,10 @@ export function DashboardApp() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition cursor-pointer ${
                       active
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                        ? 'bg-zinc-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -141,7 +149,7 @@ export function DashboardApp() {
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/[0.1] px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer transition"
                 title="Open quick start guide"
               >
                 <HelpCircle className="w-3.5 h-3.5 text-zinc-500" />
@@ -150,17 +158,17 @@ export function DashboardApp() {
               </button>
               <a
                 href="./demo.html"
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/[0.1] px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition"
               >
                 Sandbox
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="w-3 h-3 text-zinc-500" />
               </a>
               {!isExtension && (
                 <a
                   href="https://github.com/dannyz30w/diffloop"
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:inline-flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                  className="hidden sm:inline-flex items-center justify-center rounded-full border border-zinc-200/90 dark:border-white/[0.1] p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition"
                   title="View source on GitHub"
                   aria-label="View source on GitHub"
                 >
@@ -172,7 +180,7 @@ export function DashboardApp() {
               <button
                 type="button"
                 onClick={() => void toggleTheme()}
-                className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                className="rounded-full border border-zinc-200/90 dark:border-white/[0.1] p-2 hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer transition"
                 title="Toggle light/dark theme"
                 aria-label="Toggle light/dark theme"
               >
@@ -188,7 +196,7 @@ export function DashboardApp() {
           {/* Compact Second-Row Tabs (< lg) kept on a single clean horizontal row */}
           <nav
             aria-label="Workbench mobile tabs"
-            className="flex lg:hidden items-center gap-1 pb-2.5 overflow-x-auto flex-nowrap"
+            className="flex lg:hidden items-center gap-1 pb-3 overflow-x-auto flex-nowrap"
           >
             {(
               [
@@ -220,10 +228,10 @@ export function DashboardApp() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
                       ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.05]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -236,7 +244,7 @@ export function DashboardApp() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <main className="max-w-7xl mx-auto px-5 sm:px-8 py-8">
         {!settings ? (
           <div className="py-20 text-center text-xs text-zinc-500">
             Loading local IndexedDB workspace...
@@ -250,7 +258,10 @@ export function DashboardApp() {
                 settings={settings}
                 onRefresh={loadAll}
                 onJumpToDatasets={() => setActiveTab('datasets')}
-                onJumpToSettings={() => setActiveTab('settings')}
+                onJumpToSettings={() => {
+                  setSettingsSection('team');
+                  setActiveTab('settings');
+                }}
                 onOpenGuide={() => setHelpOpen(true)}
               />
             )}
@@ -268,11 +279,18 @@ export function DashboardApp() {
                 evalRuns={evalRuns}
                 settings={settings}
                 onRefresh={loadAll}
-                onJumpToSettings={() => setActiveTab('settings')}
+                onJumpToSettings={() => {
+                  setSettingsSection('providers');
+                  setActiveTab('settings');
+                }}
               />
             )}
             {activeTab === 'settings' && (
-              <SettingsTab settings={settings} onRefresh={loadAll} />
+              <SettingsTab
+                settings={settings}
+                initialSection={settingsSection}
+                onRefresh={loadAll}
+              />
             )}
           </>
         )}

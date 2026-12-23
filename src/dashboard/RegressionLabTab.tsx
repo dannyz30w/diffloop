@@ -435,32 +435,32 @@ export function RegressionLabTab({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Clean Page Header + Mode Switcher */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-6">
+      {/* Spacious Page Header + Mode Switcher */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-base font-semibold tracking-tight">Test Prompts</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <h1 className="text-xl font-semibold tracking-tight">Test Prompts</h1>
+          <p className="text-sm text-zinc-500 mt-1">
             {labMode === 'suite'
-              ? 'Verify your saved rules offline or compare an old vs. updated AI system prompt to make sure past mistakes stay fixed.'
-              : 'Paste multiple AI drafts at once to mask PII locally and check every draft against your compiled policy guardrails in one shot.'}
+              ? 'Verify saved rules offline or compare an old vs. updated prompt so past mistakes stay fixed.'
+              : 'Paste multiple AI drafts at once to mask PII locally, check rules, and apply fixes in one click.'}
           </p>
         </div>
 
         <div
           role="tablist"
           aria-label="Test mode"
-          className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 p-0.5 text-xs shrink-0"
+          className="inline-flex items-center rounded-full border border-zinc-200/90 dark:border-white/[0.09] bg-zinc-100/80 dark:bg-white/[0.04] p-1 text-xs shrink-0"
         >
           <button
             type="button"
             role="tab"
             aria-selected={labMode === 'suite'}
             onClick={() => setLabMode('suite')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
               labMode === 'suite'
-                ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
-                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                ? 'bg-zinc-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-950'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             <Play className="w-3 h-3" />
@@ -471,10 +471,10 @@ export function RegressionLabTab({
             role="tab"
             aria-selected={labMode === 'batch'}
             onClick={() => setLabMode('batch')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
               labMode === 'batch'
-                ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
-                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                ? 'bg-zinc-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-950'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             <Layers className="w-3 h-3" />
@@ -484,8 +484,8 @@ export function RegressionLabTab({
       </div>
 
       {labMode === 'batch' ? (
-        <div className="space-y-5">
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-zinc-500 mb-1">
@@ -848,9 +848,9 @@ export function RegressionLabTab({
           )}
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
       {/* Config Panel */}
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+      <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <div>

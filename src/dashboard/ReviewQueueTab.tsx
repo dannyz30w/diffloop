@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   User,
   X,
@@ -62,6 +63,7 @@ export function ReviewQueueTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState('all');
   const [tagFilter, setTagFilter] = useState<'all' | ErrorTag>('all');
+  const [showFilters, setShowFilters] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<ErrorTag[]>(['wrong_policy']);
@@ -366,63 +368,63 @@ export function ReviewQueueTab({
 
   if (captures.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 sm:p-8 space-y-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900">
-            <Inbox className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
+      <div className="max-w-2xl mx-auto rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-8 sm:p-10 space-y-7 shadow-xs">
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.04]">
+            <Inbox className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
           </div>
-          <h1 className="text-base font-semibold tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight">
             Welcome to DiffLoop Workbench
           </h1>
-          <p className="text-xs text-zinc-500 leading-relaxed">
-            You don&apos;t have any captured edits yet. Load 5 realistic sample tickets to explore
-            right away, or try capturing an edit yourself in the Practice Sandbox.
+          <p className="text-sm text-zinc-500 leading-relaxed">
+            No captured edits yet. Load 5 realistic sample desks to explore right away, or try
+            capturing a live edit in the Practice Sandbox.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.025] p-4 space-y-1.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
               Step 1 · Review
             </div>
-            <div className="font-medium">Check AI edits</div>
-            <p className="text-[11px] text-zinc-500">
+            <div className="text-sm font-semibold">Check AI edits</div>
+            <p className="text-xs text-zinc-500 leading-relaxed">
               See what changed, hide any leftover names, and pick why the AI got it wrong.
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
+          <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.025] p-4 space-y-1.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
               Step 2 · Organize
             </div>
-            <div className="font-medium">Save &amp; export rules</div>
-            <p className="text-[11px] text-zinc-500">
+            <div className="text-sm font-semibold">Save &amp; export rules</div>
+            <p className="text-xs text-zinc-500 leading-relaxed">
               Turn approved fixes into paste-ready AI rules, CSV spreadsheets, or test files.
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1">
+          <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.025] p-4 space-y-1.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
               Step 3 · Test
             </div>
-            <div className="font-medium">Verify improvements</div>
-            <p className="text-[11px] text-zinc-500">
-              Test updated prompts offline or with Ollama / OpenAI to confirm mistakes stay fixed.
+            <div className="text-sm font-semibold">Verify improvements</div>
+            <p className="text-xs text-zinc-500 leading-relaxed">
+              Batch-check drafts offline or compare prompts with Ollama / OpenAI.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleSeedSampleWorkspace()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
           >
-            <DatabaseZap className="w-3.5 h-3.5" />
+            <DatabaseZap className="w-4 h-4" />
             Load Sample Dataset (5 Desks)
           </button>
           <a
             href="./demo.html"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-white/[0.12] px-4 py-2.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition"
           >
             Try Practice Sandbox
             <ExternalLink className="w-3.5 h-3.5" />
@@ -431,7 +433,7 @@ export function ReviewQueueTab({
             type="button"
             disabled={syncingTeam}
             onClick={() => void handleSyncTeamInbox()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.09] px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingTeam ? 'animate-spin' : ''}`} />
             {teamSyncReady ? 'Pull Team Inbox' : 'Set Up Free Team Sync'}
@@ -439,29 +441,31 @@ export function ReviewQueueTab({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Read 30-Second Guide
+            30-Second Guide
           </button>
         </div>
       </div>
     );
   }
 
+  const activeFilterCount = (domainFilter !== 'all' ? 1 : 0) + (tagFilter !== 'all' ? 1 : 0);
+
   return (
-    <div className="space-y-5">
-      {/* Clean Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-6">
+      {/* Spacious Page Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-base font-semibold tracking-tight">Review Captured Edits</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Unified inbox across all client helpdesks and AI tools. Review changes, hide leftover
-            names, and save good fixes into a test set.
+          <h1 className="text-xl font-semibold tracking-tight">Review Captured Edits</h1>
+          <p className="text-sm text-zinc-500 mt-1">
+            Inspect what changed, hide any leftover names, and turn recurring fixes into prompt
+            rules.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             disabled={syncingTeam}
@@ -471,7 +475,7 @@ export function ReviewQueueTab({
                 ? 'Pull redacted edits from your connected Team Sync inbox'
                 : 'Connect a free Google Sheet, Webhook, or private GitHub repo in Settings'
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/[0.1] bg-white dark:bg-[#101114] px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer disabled:opacity-50 transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${syncingTeam ? 'animate-spin' : ''}`} />
             {syncingTeam
@@ -482,7 +486,7 @@ export function ReviewQueueTab({
           </button>
 
           {feedback && (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
+            <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
               <span>{feedback}</span>
               <button
                 type="button"
@@ -504,45 +508,11 @@ export function ReviewQueueTab({
         </div>
       </div>
 
-      {/* Compact Cross-Helpdesk Client Filter Strip (only shown when > 1 desk present) */}
-      {domainCounts.length > 1 && (
-        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-          <button
-            type="button"
-            onClick={() => setDomainFilter('all')}
-            className={`rounded-md px-2.5 py-1 font-medium transition cursor-pointer border ${
-              domainFilter === 'all'
-                ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
-                : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-            }`}
-          >
-            All Desks ({captures.length})
-          </button>
-          {domainCounts.map(([domain, count]) => {
-            const active = domainFilter === domain;
-            return (
-              <button
-                key={domain}
-                type="button"
-                onClick={() => setDomainFilter(active ? 'all' : domain)}
-                className={`rounded-md px-2.5 py-1 font-mono transition cursor-pointer border ${
-                  active
-                    ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
-                }`}
-              >
-                {domain} ({count})
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Queue Sidebar */}
-        <aside className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col overflow-hidden">
-          <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5">
-            <div className="grid grid-cols-5 gap-1 bg-zinc-100 dark:bg-zinc-900 p-1 rounded-lg">
+        <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] flex flex-col overflow-hidden">
+          <div className="p-3.5 border-b border-zinc-200/80 dark:border-white/[0.07] space-y-3">
+            <div className="grid grid-cols-5 gap-1 bg-zinc-100 dark:bg-white/[0.04] p-1 rounded-xl">
               {(
                 [
                   { id: 'pending', label: 'Inbox' },
@@ -556,7 +526,7 @@ export function ReviewQueueTab({
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-1 py-1 rounded-md text-[10px] font-medium transition cursor-pointer text-center truncate ${
+                  className={`px-1 py-1.5 rounded-lg text-[10.5px] font-medium transition cursor-pointer text-center truncate ${
                     statusFilter === tab.id
                       ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -567,26 +537,42 @@ export function ReviewQueueTab({
               ))}
             </div>
 
-            <div className="space-y-1.5">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search messages or notes..."
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 pl-8 pr-2.5 py-1.5 text-xs"
+                  placeholder="Search edits..."
+                  className="w-full rounded-xl border border-zinc-200/90 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.03] pl-8 pr-3 py-2 text-xs"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setShowFilters((prev) => !prev)}
+                aria-expanded={showFilters}
+                title="Filter by website or mistake category"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition cursor-pointer shrink-0 ${
+                  showFilters || activeFilterCount > 0
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                    : 'border-zinc-200/90 dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.05]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                {activeFilterCount > 0 && <span className="font-mono text-[10px]">{activeFilterCount}</span>}
+              </button>
+            </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
+            {showFilters && (
+              <div className="grid grid-cols-2 gap-2 pt-0.5">
                 <select
                   aria-label="Filter by website"
                   value={domainFilter}
                   onChange={(e) => setDomainFilter(e.target.value)}
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
+                  className="rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
                 >
-                  <option value="all">All Websites</option>
+                  <option value="all">All Websites ({domainCounts.length})</option>
                   {availableDomains.map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -598,7 +584,7 @@ export function ReviewQueueTab({
                   aria-label="Filter by mistake type"
                   value={tagFilter}
                   onChange={(e) => setTagFilter(e.target.value as 'all' | ErrorTag)}
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px]"
+                  className="rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
                 >
                   <option value="all">All Categories</option>
                   {ERROR_TAG_META.map((t) => (
@@ -608,10 +594,10 @@ export function ReviewQueueTab({
                   ))}
                 </select>
               </div>
-            </div>
+            )}
           </div>
 
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-900 max-h-[640px] overflow-y-auto">
+          <div className="divide-y divide-zinc-100 dark:divide-white/[0.05] max-h-[680px] overflow-y-auto">
             {filtered.length === 0 ? (
               <div className="p-6 text-center space-y-3">
                 {statusFilter === 'pending' &&
@@ -699,7 +685,7 @@ export function ReviewQueueTab({
         </aside>
 
         {/* Right Inspection & Approval Pane */}
-        <section className="lg:col-span-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-5">
+        <section className="lg:col-span-8 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 sm:p-7 space-y-6">
           {!activeCapture ? (
             <div className="py-16 text-center space-y-2">
               <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
@@ -711,7 +697,7 @@ export function ReviewQueueTab({
           ) : (
             <>
               {/* Compact Header & Privacy Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-white/[0.07]">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -812,19 +798,19 @@ export function ReviewQueueTab({
               )}
 
               {/* 1. Customer Message */}
-              <div className="space-y-1.5">
-                <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                   Customer Message
                 </h2>
-                <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 p-3 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
+                <div className="rounded-xl border border-zinc-200/70 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-white/[0.025] p-4 text-sm leading-relaxed text-zinc-700 dark:text-zinc-200 whitespace-pre-wrap">
                   {activeCapture.customerContext}
                 </div>
               </div>
 
               {/* 2. Word-Level Diff */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                     What Changed ({Math.round(activeCapture.changeRatio * 100)}% edited)
                   </h2>
                 </div>
@@ -835,8 +821,8 @@ export function ReviewQueueTab({
                 />
               </div>
 
-              {/* 3. Classify & Save Card */}
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/35 p-4 space-y-4">
+              {/* 3. Classify & Save (Clean Hairline Section instead of heavy nested box) */}
+              <div className="pt-6 border-t border-zinc-200/80 dark:border-white/[0.08] space-y-5">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">

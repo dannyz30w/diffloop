@@ -83,8 +83,8 @@ export function DiffViewer({
 
       {viewMode === 'inline' ? (
         <div
-          className={`rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 font-mono whitespace-pre-wrap leading-relaxed ${
-            compact ? 'p-2.5 text-xs' : 'p-4 text-[13px]'
+          className={`rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.025] whitespace-pre-wrap leading-relaxed ${
+            compact ? 'p-3 text-xs' : 'p-4 sm:p-5 text-[14px]'
           }`}
         >
           {hunks.map((hunk, idx) => {
@@ -116,15 +116,15 @@ export function DiffViewer({
           })}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Left Pane: Original AI Draft */}
-          <div className="rounded-lg border border-rose-500/25 bg-rose-500/[0.03] dark:bg-rose-500/[0.04] overflow-hidden flex flex-col">
-            <div className="px-3 py-1.5 border-b border-rose-500/20 bg-rose-500/[0.06] text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+          <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.03] dark:bg-rose-500/[0.04] overflow-hidden flex flex-col">
+            <div className="px-4 py-2 border-b border-rose-500/15 bg-rose-500/[0.05] text-xs font-semibold text-rose-700 dark:text-rose-300">
               AI Draft (Before)
             </div>
             <div
-              className={`font-mono whitespace-pre-wrap leading-relaxed flex-1 ${
-                compact ? 'p-2.5 text-xs' : 'p-3.5 text-[13px]'
+              className={`whitespace-pre-wrap leading-relaxed flex-1 ${
+                compact ? 'p-3 text-xs' : 'p-4 sm:p-5 text-[14px]'
               }`}
             >
               {hunks.map((hunk, idx) => {
@@ -149,13 +149,13 @@ export function DiffViewer({
           </div>
 
           {/* Right Pane: Human Final Sent */}
-          <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.04] overflow-hidden flex flex-col">
-            <div className="px-3 py-1.5 border-b border-emerald-500/20 bg-emerald-500/[0.06] text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.04] overflow-hidden flex flex-col">
+            <div className="px-4 py-2 border-b border-emerald-500/15 bg-emerald-500/[0.05] text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               Human Final Sent (After)
             </div>
             <div
-              className={`font-mono whitespace-pre-wrap leading-relaxed flex-1 ${
-                compact ? 'p-2.5 text-xs' : 'p-3.5 text-[13px]'
+              className={`whitespace-pre-wrap leading-relaxed flex-1 ${
+                compact ? 'p-3 text-xs' : 'p-4 sm:p-5 text-[14px]'
               }`}
             >
               {hunks.map((hunk, idx) => {

@@ -215,18 +215,17 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const canExport = Boolean(activeDataset && activeDataset.cases.length > 0);
 
   return (
-    <div className="space-y-5">
-      {/* Clean Page Header */}
+    <div className="space-y-6">
+      {/* Spacious Page Header */}
       <div>
-        <h1 className="text-base font-semibold tracking-tight">Test Sets &amp; Export</h1>
-        <p className="text-xs text-zinc-500 mt-0.5">
-          Manage your saved examples, tune automatic pass/fail checks, copy prompt instructions, or
-          export files for spreadsheets and AI tools.
+        <h1 className="text-xl font-semibold tracking-tight">Test Sets &amp; Export</h1>
+        <p className="text-sm text-zinc-500 mt-1">
+          Tune automatic checks, prune unused rules, copy prompt instructions, or export datasets.
         </p>
       </div>
 
       {/* Unified Test Set Bar & Compact Export Strip */}
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3.5">
+      <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -403,8 +402,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
       </div>
 
       {/* Cases & Rules Editor + Generated Prompt Rules */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
               Saved Test Cases ({activeDataset?.cases.length ?? 0})
@@ -518,7 +517,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
         </div>
 
         {/* Right Pane: Ready-to-Paste Prompt Rules */}
-        <div className="lg:col-span-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3">
+        <div className="lg:col-span-5 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h2 className="text-xs font-semibold flex items-center gap-1.5">
               <FileCode2 className="w-3.5 h-3.5 text-zinc-500" />
@@ -650,7 +649,7 @@ function CaseRubricCard({
       .filter(Boolean);
 
   return (
-    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3">
+    <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono font-semibold">Case #{index + 1}</span>

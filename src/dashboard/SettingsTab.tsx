@@ -86,12 +86,20 @@ function buildFallbackSyncPreviewCapture(): CapturedDiff {
   };
 }
 
+export type SettingsSectionKey = 'capture' | 'team' | 'providers' | 'data';
+
 interface SettingsTabProps {
   settings: WorkspaceSettings;
+  initialSection?: SettingsSectionKey;
   onRefresh: () => Promise<void>;
 }
 
-export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
+export function SettingsTab({
+  settings,
+  initialSection = 'capture',
+  onRefresh,
+}: SettingsTabProps) {
+  const [activeSection, setActiveSection] = useState<SettingsSectionKey>(initialSection);
   const [captureEnabled, setCaptureEnabled] = useState(settings.captureEnabled);
   const [minChangeRatio, setMinChangeRatio] = useState(String(settings.minChangeRatio));
   const [domainsText, setDomainsText] = useState(settings.allowlistedDomains.join('\n'));
@@ -126,6 +134,10 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
 
   const mergeInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
 
   useEffect(() => {
     setCaptureEnabled(settings.captureEnabled);
@@ -403,27 +415,26 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Page Header + Persistent Save Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-base font-semibold tracking-tight">Settings</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Choose which websites DiffLoop watches, what personal info gets hidden, optional AI
-            keys, and backups.
+          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+          <p className="text-sm text-zinc-500 mt-1">
+            Everything stays in your browser by default. Pick a category below to configure.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           {isDirty && (
-            <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
               Unsaved changes
             </span>
           )}
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-5 py-2 text-xs font-semibold cursor-pointer transition"
           >
             <Save className="w-3.5 h-3.5" />
             Save Settings
@@ -431,10 +442,46 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         </div>
       </div>
 
+      {/* Focused 4-Tab Settings Switcher */}
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        className="flex flex-wrap items-center gap-1.5 border-b border-zinc-200/80 dark:border-white/[0.08] pb-3"
+      >
+        {(
+          [
+            { id: 'capture', label: 'Capture & Privacy', icon: Shield },
+            { id: 'team', label: 'Team Sync', icon: Users },
+            { id: 'providers', label: 'AI Providers', icon: KeyRound },
+            { id: 'data', label: 'Backups & Reset', icon: HardDrive },
+          ] as Array<{ id: SettingsSectionKey; label: string; icon: typeof Shield }>
+        ).map((sec) => {
+          const Icon = sec.icon;
+          const active = activeSection === sec.id;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveSection(sec.id)}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition cursor-pointer ${
+                active
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.05] hover:text-zinc-950 dark:hover:text-zinc-100'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {sec.label}
+            </button>
+          );
+        })}
+      </div>
+
       {statusMsg && (
         <div
           role={statusMsg.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg border px-4 py-2.5 text-xs ${
+          className={`rounded-xl border px-4 py-3 text-xs ${
             statusMsg.kind === 'error'
               ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
               : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
@@ -444,9 +491,10 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         </div>
       )}
 
-      {/* Row 1: Capture Websites + Privacy Auto-Redaction */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+      {/* Section 1: Capture Websites + Privacy Auto-Redaction */}
+      {activeSection === 'capture' && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-zinc-500" />
             <h2 className="text-sm font-semibold">Auto-Capture &amp; Allowed Websites</h2>
@@ -490,7 +538,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+        <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
           <div>
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-500" />
@@ -556,9 +604,11 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           </div>
         </section>
       </div>
+      )}
 
-      {/* Card 2.5: Free BYO Team Sync (Optional, Zero-Server) */}
-      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+      {/* Section 2: Free BYO Team Sync (Optional, Zero-Server) */}
+      {activeSection === 'team' && (
+      <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -1008,9 +1058,11 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           </div>
         )}
       </section>
+      )}
 
-      {/* Card 3: Optional AI Providers */}
-      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-4">
+      {/* Section 3: Optional AI Providers */}
+      {activeSection === 'providers' && (
+      <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
@@ -1188,9 +1240,11 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           </div>
         </div>
       </section>
+      )}
 
-      {/* Card 4: Dedicated Backup, Share & Reset Card */}
-      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 space-y-3.5">
+      {/* Section 4: Dedicated Backup, Share & Reset Card */}
+      {activeSection === 'data' && (
+      <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
         <div>
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-zinc-500" />
@@ -1286,6 +1340,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
           )}
         </div>
       </section>
+      )}
     </div>
   );
 }
