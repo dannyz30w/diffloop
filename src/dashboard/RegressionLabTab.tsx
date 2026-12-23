@@ -549,11 +549,12 @@ export function RegressionLabTab({
                     parsedBatchDrafts.length === 0
                   }
                   onClick={() => void handleRunBatchCheck()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-400 disabled:cursor-not-allowed px-4 py-2 text-xs font-medium transition cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
-                  Check {parsedBatchDrafts.length > 0 ? `${parsedBatchDrafts.length} ` : 'All '}
-                  Draft{parsedBatchDrafts.length === 1 ? '' : 's'}
+                  {`Check ${parsedBatchDrafts.length > 0 ? parsedBatchDrafts.length : 'All'} Draft${
+                    parsedBatchDrafts.length === 1 ? '' : 's'
+                  }`}
                 </button>
               </div>
             </div>
@@ -656,10 +657,10 @@ export function RegressionLabTab({
                       <button
                         type="button"
                         onClick={() => void handleApplyOfflineFixes()}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-2.5 py-1 text-[11px] font-medium cursor-pointer"
                       >
                         <Wand2 className="w-3 h-3" />
-                        Apply Rule Fixes ({batchSummary.failedDrafts})
+                        {`Apply Rule Fixes (${batchSummary.failedDrafts})`}
                       </button>
                     )}
                     {batchSummary.failedDrafts > 0 && configuredLiveProvider && (
@@ -1171,10 +1172,10 @@ export function RegressionLabTab({
                         {run.delta >= 0 ? `+${run.delta}%` : `${run.delta}%`}
                       </span>
                     </div>
-                    <div className="text-[10px] text-zinc-500 font-mono">
-                      {MODE_LABELS[run.mode]}
-                      {run.useLlmJudge ? ' + AI Grader' : ''} · {run.baselinePassRate}% →{' '}
-                      {run.candidatePassRate}% · {formatRelativeTime(run.createdAt)}
+                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">
+                      {`${MODE_LABELS[run.mode]}${run.useLlmJudge ? ' + AI Grader' : ''} · ${
+                        run.baselinePassRate
+                      }% -> ${run.candidatePassRate}% · ${formatRelativeTime(run.createdAt)}`}
                     </div>
                   </button>
                   <button

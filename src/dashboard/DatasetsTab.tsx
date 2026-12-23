@@ -484,10 +484,19 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
           )}
 
           {!activeDataset || activeDataset.cases.length === 0 ? (
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center space-y-3">
-              <p className="text-xs text-zinc-500">
-                No test cases in this set yet. Approve edits in <strong>1. Review Edits</strong> or
-                load the 5-ticket sample workspace below.
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161618] p-8 text-center space-y-3">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                {datasets.length === 0 ? (
+                  <>
+                    No test cases in this set yet. Approve edits in{' '}
+                    <strong>1. Review Edits</strong> or load the 5-ticket sample workspace below.
+                  </>
+                ) : (
+                  <>
+                    No test cases in this set yet. Approve edits in{' '}
+                    <strong>1. Review Edits</strong> and choose this test set to add cases here.
+                  </>
+                )}
               </p>
               {datasets.length === 0 && (
                 <button
@@ -678,13 +687,13 @@ function CaseRubricCard({
           ))}
         </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
           {freshness.isStale && (
             <button
               type="button"
               onClick={onRemove}
               title="Prune this unused stale rule from the test set"
-              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap shrink-0"
             >
               Prune
             </button>
@@ -704,9 +713,9 @@ function CaseRubricCard({
                     : undefined,
               });
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
           >
-            <Save className="w-3 h-3" />
+            <Save className="w-3 h-3 shrink-0" />
             {justSaved ? 'Saved' : 'Save Rules'}
           </button>
 

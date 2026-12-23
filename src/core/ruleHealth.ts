@@ -57,8 +57,8 @@ const POLICY_TOPIC_WORDS = [
 ];
 
 interface NumericPolicyClaim {
-  unit: 'days' | 'hours' | 'percent' | 'currency';
-  value: number;
+  unit: 'calendar_days' | 'business_days' | 'hours' | 'percent' | 'currency';
+  valueKey: string;
   raw: string;
 }
 
@@ -68,20 +68,65 @@ function extractNumericPolicyClaims(phrases: string[]): NumericPolicyClaim[] {
     const clean = phrase.trim();
     if (!clean) continue;
 
-    for (const m of clean.matchAll(/\b(\d+)\s*[-]?\s*(?:business\s+)?days?\b/gi)) {
-      claims.push({ unit: 'days', value: Number(m[1]), raw: clean });
+    // 1. Business-day timelines (e.g. "3-5 business days" vs "1-2 business days")
+    const businessMatches = Array.from(
+      clean.matchAll(/\b(\d+(?:\s*-\s*\d+)?)\s+business\s+days?\b/gi),
+    );
+    for (const m of businessMatches) {
+      claims.push({
+        unit: 'business_days',
+        valueKey: m[1].replace(/\s+/g, ''),
+        raw: clean,
+      });
+    }
+
+    // Strip business-day spans before extracting calendar policy windows (e.g. "30-day", "14 days")
+    const withoutBusinessDays = clean.replace(
+      /\b\d+(?:\s*-\s*\d+)?\s+business\s+days?\b/gi,
+      ' ',
+    );
+    for (const m of withoutBusinessDays.matchAll(/\b(\d+)\s*[-]?\s*days?\b/gi)) {
+      claims.push({ unit: 'calendar_days', valueKey: String(Number(m[1])), raw: clean });
     }
     for (const m of clean.matchAll(/\b(\d+)\s*[-]?\s*(?:hours?|hrs?|h)\b/gi)) {
-      claims.push({ unit: 'hours', value: Number(m[1]), raw: clean });
+      claims.push({ unit: 'hours', valueKey: String(Number(m[1])), raw: clean });
     }
     for (const m of clean.matchAll(/\b(\d+)\s*%/g)) {
-      claims.push({ unit: 'percent', value: Number(m[1]), raw: clean });
+      claims.push({ unit: 'percent', valueKey: String(Number(m[1])), raw: clean });
     }
     for (const m of clean.matchAll(/\$\s*(\d+(?:\.\d{1,2})?)/g)) {
-      claims.push({ unit: 'currency', value: Number(m[1]), raw: clean });
+      claims.push({ unit: 'currency', valueKey: String(Number(m[1])), raw: clean });
     }
   }
   return claims;
+}
+
+function findNumericPolicyConflicts(
+  claimsA: NumericPolicyClaim[],
+  claimsB: NumericPolicyClaim[],
+): Array<{ a: NumericPolicyClaim; b: NumericPolicyClaim }> {
+  const conflicts: Array<{ a: NumericPolicyClaim; b: NumericPolicyClaim }> = [];
+  const seen = new Set<string>();
+
+  for (const ca of claimsA) {
+    // If claimsB already agrees with ca (same unit & valueKey), do not cross-flag against other claims
+    if (claimsB.some((cb) => cb.unit === ca.unit && cb.valueKey === ca.valueKey)) {
+      continue;
+    }
+    for (const cb of claimsB) {
+      if (ca.unit !== cb.unit || ca.valueKey === cb.valueKey) continue;
+      if (claimsA.some((other) => other.unit === cb.unit && other.valueKey === cb.valueKey)) {
+        continue;
+      }
+      const key = `${ca.unit}:${ca.valueKey}:${cb.valueKey}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        conflicts.push({ a: ca, b: cb });
+      }
+    }
+  }
+
+  return conflicts;
 }
 
 function findSharedPolicyTopic(textA: string, textB: string): string | null {
@@ -165,18 +210,14 @@ export function checkApproveConflicts(
     if (sharedTopic) {
       const candClaims = extractNumericPolicyClaims(candidateRubric.mustContain);
       const existClaims = extractNumericPolicyClaims(existing.rubric.mustContain);
-      for (const cc of candClaims) {
-        for (const ec of existClaims) {
-          if (cc.unit === ec.unit && cc.value !== ec.value) {
-            contradictions.push({
-              existingCaseId: existing.id,
-              existingCaseIndex: caseNum,
-              phrase: cc.raw,
-              direction: 'new_requires_existing_forbids',
-              summary: `Opposite ${sharedTopic} rules: Case #${caseNum} requires "${ec.raw}", while this edit requires "${cc.raw}".`,
-            });
-          }
-        }
+      for (const { a: cc, b: ec } of findNumericPolicyConflicts(candClaims, existClaims)) {
+        contradictions.push({
+          existingCaseId: existing.id,
+          existingCaseIndex: caseNum,
+          phrase: cc.raw,
+          direction: 'new_requires_existing_forbids',
+          summary: `Opposite ${sharedTopic} rules: Case #${caseNum} requires "${ec.raw}", while this edit requires "${cc.raw}".`,
+        });
       }
     }
 
@@ -338,20 +379,16 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
       if (sharedTopic) {
         const claimsA = extractNumericPolicyClaims(a.rubric.mustContain);
         const claimsB = extractNumericPolicyClaims(b.rubric.mustContain);
-        for (const ca of claimsA) {
-          for (const cb of claimsB) {
-            if (ca.unit === cb.unit && ca.value !== cb.value) {
-              const key = `num:${i}:${j}:${ca.unit}:${ca.value}:${cb.value}`;
-              if (!seenKeys.has(key)) {
-                seenKeys.add(key);
-                issues.push({
-                  caseAIndex: i + 1,
-                  caseBIndex: j + 1,
-                  kind: 'phrase_contradiction',
-                  summary: `Opposite ${sharedTopic} rules: Case #${i + 1} requires "${ca.raw}", while Case #${j + 1} requires "${cb.raw}".`,
-                });
-              }
-            }
+        for (const { a: ca, b: cb } of findNumericPolicyConflicts(claimsA, claimsB)) {
+          const key = `num:${i}:${j}:${ca.unit}:${ca.valueKey}:${cb.valueKey}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            issues.push({
+              caseAIndex: i + 1,
+              caseBIndex: j + 1,
+              kind: 'phrase_contradiction',
+              summary: `Opposite ${sharedTopic} rules: Case #${i + 1} requires "${ca.raw}", while Case #${j + 1} requires "${cb.raw}".`,
+            });
           }
         }
       }

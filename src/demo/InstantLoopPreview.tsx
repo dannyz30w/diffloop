@@ -94,7 +94,7 @@ export function InstantLoopPreview() {
               <span className="font-semibold text-stone-800 dark:text-stone-200">
                 1. Rep fixes a flawed Zendesk draft
               </span>
-              <span className="font-mono text-stone-500">
+              <span className="font-mono text-stone-500 dark:text-zinc-400">
                 {PRELOADED_TICKET_1.desk} · {Math.round(diff.changeRatio * 100)}% edited
               </span>
             </div>
@@ -187,7 +187,7 @@ export function InstantLoopPreview() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-stone-500">
+              <span className="text-xs text-stone-500 dark:text-zinc-400">
                 Or edit any of the 5 practice tickets below.
               </span>
               <button

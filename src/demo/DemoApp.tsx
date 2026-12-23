@@ -133,11 +133,11 @@ export function DemoApp() {
             >
               ΔL
             </a>
-            <div className="min-w-0 truncate">
+            <div className="min-w-0">
               <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
-                DiffLoop Sandbox
+                DiffLoop<span className="hidden sm:inline"> Sandbox</span>
               </span>
-              <span className="ml-2.5 text-xs text-[#86868b] hidden md:inline">
+              <span className="ml-2.5 text-xs text-[#6e6e73] dark:text-zinc-400 hidden md:inline">
                 v1.4 · Multi-desk practice sandbox
               </span>
             </div>
@@ -152,9 +152,10 @@ export function DemoApp() {
             </a>
             <a
               href="./dashboard.html"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3 sm:px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition"
             >
-              Open Workbench
+              <span className="hidden sm:inline">Open Workbench</span>
+              <span className="sm:hidden">Workbench</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </a>
             <a
@@ -297,13 +298,13 @@ export function DemoApp() {
                       }`}
                     >
                       <div className="flex items-center justify-between text-[11px] mb-1.5">
-                        <span className="font-mono text-stone-500">{t.orderId}</span>
+                        <span className="font-mono text-stone-500 dark:text-zinc-400">{t.orderId}</span>
                         <span className="rounded border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 text-[10px] text-stone-700 dark:text-stone-300">
                           {t.category}
                         </span>
                       </div>
                       <div className="text-[13.5px] font-semibold leading-snug">{t.title}</div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-stone-500 mt-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs text-stone-500 dark:text-zinc-400 mt-1.5">
                         <span className="truncate">{t.customerName}</span>
                         <span className="font-mono text-[11px] shrink-0">{t.sourceDesk}</span>
                       </div>
@@ -422,7 +423,7 @@ export function DemoApp() {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <span className="text-xs text-stone-500">
+                  <span className="text-xs text-stone-500 dark:text-zinc-400">
                     Leave the fake email, phone, or order ID in the reply to see them auto-masked.
                   </span>
                   <button
@@ -430,7 +431,7 @@ export function DemoApp() {
                     data-diffloop-send="true"
                     disabled={!replyText.trim()}
                     onClick={() => void handleSendReply()}
-                    className="inline-flex items-center gap-2 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-40 shrink-0"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-300 disabled:cursor-not-allowed px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     3. Send Reply

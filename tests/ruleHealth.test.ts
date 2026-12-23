@@ -338,4 +338,59 @@ describe('ruleHealth', () => {
     expect(rechecked.failedDrafts).toBe(0);
     expect(rechecked.passRate).toBe(100);
   });
+
+  it('does not false-flag compatible 30-day refund rules that also mention 3-5 business days', () => {
+    const existingRefundCase: EvalCase = {
+      id: 'case_refund_compatible',
+      sourceCaptureId: 'cap_r30_existing',
+      inputContext: 'Customer requested a refund on order [ORDER_1] after 22 days.',
+      badAiOutput: 'All sales are final after 14 days.',
+      expectedHumanOutput:
+        'Per our 30-day return policy, I have initiated a full refund in 3-5 business days.',
+      tags: ['wrong_policy'],
+      qaNote: '30-day refund window, 3-5 business days credit',
+      rubric: {
+        mustContain: ['30-day', '3-5 business days', 'full refund'],
+        mustNotContain: ['14 days', 'all sales are final'],
+      },
+    };
+
+    const ds = makeDataset([existingRefundCase]);
+
+    // Compatible second capture with identical 30-day + 3-5 business days policy must have 0 conflicts
+    const compatibleCapture = makeCapture({
+      id: 'cap_r30_second',
+      customerContext: 'Customer requested a full refund on [ORDER_2].',
+      aiDraft: 'All sales are final after 14 days.',
+      humanFinal:
+        'Per our updated 30-day return policy, I issued a full refund in 3-5 business days.',
+    });
+    const compatibleReport = checkApproveConflicts(
+      compatibleCapture,
+      {
+        mustContain: ['30-day', '3-5 business days', 'full refund'],
+        mustNotContain: ['14 days', 'all sales are final'],
+      },
+      ds,
+    );
+    expect(compatibleReport.hasIssues).toBe(false);
+    expect(compatibleReport.contradictions).toHaveLength(0);
+
+    // Mismatched business-day processing timeline (e.g. 7-10 business days vs 3-5 business days) IS flagged
+    const timelineConflict = checkApproveConflicts(
+      makeCapture({
+        id: 'cap_timeline_conflict',
+        customerContext: 'Customer requested a refund on [ORDER_3].',
+        humanFinal: 'Per our 30-day return policy, refunds take 7-10 business days.',
+      }),
+      {
+        mustContain: ['30-day', '7-10 business days'],
+        mustNotContain: [],
+      },
+      ds,
+    );
+    expect(timelineConflict.hasIssues).toBe(true);
+    expect(timelineConflict.contradictions).toHaveLength(1);
+    expect(timelineConflict.contradictions[0].summary).toContain('7-10 business days');
+  });
 });
