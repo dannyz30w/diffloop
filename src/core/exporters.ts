@@ -1,8 +1,11 @@
+import { computeDatasetHash, ENGINE_PIN_HASH, ENGINE_VERSIONS } from './determinism';
 import { formatRuleScopeLabel } from './ruleHealth';
 import type { CapturedDiff, ErrorTag, EvalDataset, RuleScope } from './types';
 
 export function exportJSONL(dataset: EvalDataset): string {
+  const datasetHash = dataset.datasetHash || (dataset.enginePinHash ? computeDatasetHash(dataset) : undefined);
   const lines = dataset.cases.map((evalCase) => {
+    const pinHash = evalCase.enginePinHash || dataset.enginePinHash;
     const record = {
       messages: [
         { role: 'user', content: evalCase.inputContext },
@@ -11,6 +14,8 @@ export function exportJSONL(dataset: EvalDataset): string {
       metadata: {
         dataset: dataset.name,
         version: dataset.version,
+        ...(pinHash ? { engine_pin_hash: pinHash } : {}),
+        ...(datasetHash ? { dataset_hash: datasetHash } : {}),
         tags: evalCase.tags,
         rejected_ai_draft: evalCase.badAiOutput,
         ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
@@ -22,6 +27,7 @@ export function exportJSONL(dataset: EvalDataset): string {
 }
 
 export function exportDpoJSONL(dataset: EvalDataset): string {
+  const datasetHash = dataset.datasetHash || computeDatasetHash(dataset);
   const lines = dataset.cases.map((evalCase) =>
     JSON.stringify({
       prompt: evalCase.inputContext,
@@ -30,6 +36,8 @@ export function exportDpoJSONL(dataset: EvalDataset): string {
       metadata: {
         dataset: dataset.name,
         version: dataset.version,
+        engine_pin_hash: evalCase.enginePinHash || dataset.enginePinHash || ENGINE_PIN_HASH,
+        dataset_hash: datasetHash,
         case_id: evalCase.id,
         tags: evalCase.tags,
         ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
@@ -42,6 +50,8 @@ export function exportDpoJSONL(dataset: EvalDataset): string {
 export function exportPromptfooYAML(dataset: EvalDataset): string {
   const q = (val: string): string => JSON.stringify(val);
   const compiledSop = exportSopRulesMarkdown([], { dataset });
+  const enginePin = dataset.enginePinHash || ENGINE_PIN_HASH;
+  const datasetHash = dataset.datasetHash || computeDatasetHash(dataset);
   const fullPrompt = [
     'You are a customer support specialist. Follow the compiled team SOP guardrails below strictly:',
     '',
@@ -53,7 +63,15 @@ export function exportPromptfooYAML(dataset: EvalDataset): string {
 
   const lines: string[] = [
     '# Generated locally by DiffLoop. Run with: npx promptfoo@latest eval -c promptfooconfig.yaml',
+    `# Deterministic engine pin: ${enginePin} (${ENGINE_VERSIONS.redactor}, ${ENGINE_VERSIONS.diffEngine}, ${ENGINE_VERSIONS.rubricGrader})`,
+    `# Dataset content hash: ${datasetHash}`,
     `description: ${q(`${dataset.name} (${dataset.version}) - DiffLoop Regression Suite`)}`,
+    'metadata:',
+    `  engine_pin_hash: ${q(enginePin)}`,
+    `  redactor_version: ${q(ENGINE_VERSIONS.redactor)}`,
+    `  diff_engine_version: ${q(ENGINE_VERSIONS.diffEngine)}`,
+    `  rubric_grader_version: ${q(ENGINE_VERSIONS.rubricGrader)}`,
+    `  dataset_hash: ${q(datasetHash)}`,
     'prompts:',
     `  - ${q(fullPrompt)}`,
     'providers:',

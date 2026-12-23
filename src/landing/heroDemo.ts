@@ -2,8 +2,10 @@
 // (external module for strict MV3 CSP compliance with zero inline scripts).
 const btn = document.getElementById('hero-run-rule-btn');
 const statusEl = document.getElementById('hero-ticket2-status');
+const reasonEl = document.getElementById('hero-ticket2-reason');
 const outputEl = document.getElementById('hero-ticket2-output');
 const boxEl = document.getElementById('hero-ticket2-box');
+const nextCtaEl = document.getElementById('hero-next-cta');
 
 const BEFORE_OUTPUT =
   'Open v2 Settings -> Workspace Sync -> Clear Cache and sign back in.';
@@ -17,17 +19,36 @@ if (btn && statusEl && outputEl && boxEl) {
     if (applied) {
       statusEl.textContent = 'AFTER RULE: PASS (100%)';
       statusEl.className = 'chip chip-pass';
+      if (reasonEl) {
+        reasonEl.textContent = 'Why it passed: Reply asks for the version before giving steps.';
+        reasonEl.style.color = '#065f46';
+      }
       outputEl.textContent = AFTER_OUTPUT;
       boxEl.style.borderColor = '#a7f3d0';
       boxEl.style.background = '#ecfdf5';
-      btn.textContent = 'Reset to Before Rule';
+      btn.textContent = 'Show Before Rule';
+      btn.className = 'btn btn-secondary btn-sm';
+      if (nextCtaEl) {
+        nextCtaEl.className = 'btn btn-primary btn-sm';
+        nextCtaEl.style.fontSize = '';
+      }
     } else {
       statusEl.textContent = 'BEFORE RULE: FAIL (0%)';
       statusEl.className = 'chip chip-fail';
+      if (reasonEl) {
+        reasonEl.textContent =
+          'Why it failed: Jumps straight to v2 steps without asking the product version.';
+        reasonEl.style.color = '#9f1239';
+      }
       outputEl.textContent = BEFORE_OUTPUT;
       boxEl.style.borderColor = '#fecdd3';
       boxEl.style.background = '#fff1f2';
       btn.textContent = 'Approve Rule & Run on Ticket #2';
+      btn.className = 'btn btn-primary btn-sm';
+      if (nextCtaEl) {
+        nextCtaEl.className = 'link-chevron';
+        nextCtaEl.style.fontSize = '13px';
+      }
     }
   };
 

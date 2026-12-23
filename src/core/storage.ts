@@ -5,6 +5,11 @@ import {
   DEFAULT_ALLOWLISTED_DOMAINS,
   DEFAULT_PII_TOGGLES,
 } from './defaults';
+import {
+  computeDatasetHash,
+  computeDiffSignatureHash,
+  ENGINE_PIN_HASH,
+} from './determinism';
 import { createDefaultTeamSync } from './teamSync';
 import { getRuleFreshness } from './ruleHealth';
 import type {
@@ -284,13 +289,35 @@ export async function getDataset(id: string): Promise<EvalDataset | undefined> {
 
 export async function saveDataset(dataset: EvalDataset): Promise<EvalDataset> {
   const db = await getDb();
-  const updated: EvalDataset = {
+  const base: EvalDataset = {
     ...dataset,
+    enginePinHash: dataset.enginePinHash || ENGINE_PIN_HASH,
     updatedAt: new Date().toISOString(),
+  };
+  const updated: EvalDataset = {
+    ...base,
+    datasetHash: computeDatasetHash(base),
   };
   await db.put('datasets', updated);
   broadcastWorkspaceSync('datasets_updated');
   return updated;
+}
+
+export async function repinDatasetEngineHash(datasetId: string): Promise<EvalDataset> {
+  const dataset = await getDataset(datasetId);
+  if (!dataset) {
+    throw new Error(`Dataset not found: ${datasetId}`);
+  }
+  const repinnedCases = dataset.cases.map((c) => ({
+    ...c,
+    enginePinHash: ENGINE_PIN_HASH,
+    diffHash: computeDiffSignatureHash(c.badAiOutput, c.expectedHumanOutput),
+  }));
+  return saveDataset({
+    ...dataset,
+    enginePinHash: ENGINE_PIN_HASH,
+    cases: repinnedCases,
+  });
 }
 
 export async function createDataset(name: string, version = 'v1.0'): Promise<EvalDataset> {
@@ -450,6 +477,8 @@ export async function manualScrubCaptureTerm(
     humanFinal: nextHuman,
     diffHunks,
     changeRatio,
+    enginePinHash: ENGINE_PIN_HASH,
+    diffHash: computeDiffSignatureHash(nextAi, nextHuman, diffHunks),
     redactionReport: {
       totalRedacted: existing.redactionReport.totalRedacted + scrubCount,
       counts: {
@@ -494,6 +523,8 @@ export async function manualScrubCaptureTerm(
           badAiOutput: scrubbedBad,
           expectedHumanOutput: scrubbedExpected,
           qaNote: scrubbedNote,
+          enginePinHash: ENGINE_PIN_HASH,
+          diffHash: computeDiffSignatureHash(scrubbedBad, scrubbedExpected),
           rubric: {
             ...c.rubric,
             mustContain: scrubbedMustContain,
@@ -773,6 +804,8 @@ export async function approveCaptureToDataset(
     createdAt: prevCase?.createdAt || nowIso,
     lastMatchedAt: nowIso,
     matchCount: (prevCase?.matchCount ?? 0) + 1,
+    enginePinHash: updatedCapture.enginePinHash || ENGINE_PIN_HASH,
+    diffHash: computeDiffSignatureHash(updatedCapture.aiDraft, updatedCapture.humanFinal, updatedCapture.diffHunks),
   };
 
   const nextCases = [...dataset.cases];

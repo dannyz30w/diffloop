@@ -56,6 +56,8 @@ export interface CapturedDiff {
   datasetId?: string;
   capturedBy?: string;
   captureSource?: CaptureSource;
+  enginePinHash?: string;
+  diffHash?: string;
 }
 
 export interface DeterministicRubric {
@@ -80,6 +82,8 @@ export interface EvalCase {
   lastMatchedAt?: string;
   lastReviewedAt?: string;
   matchCount?: number;
+  enginePinHash?: string;
+  diffHash?: string;
 }
 
 export interface EvalDataset {
@@ -89,6 +93,8 @@ export interface EvalDataset {
   createdAt: string;
   updatedAt: string;
   cases: EvalCase[];
+  enginePinHash?: string;
+  datasetHash?: string;
 }
 
 export interface EvalCaseResult {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowDown,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -35,7 +36,11 @@ const DERIVED_RUBRIC: DeterministicRubric = {
   mustNotContain: ['v2 Settings'],
 };
 
-export function InstantLoopPreview() {
+interface InstantLoopPreviewProps {
+  onFixSampleReply?: () => void;
+}
+
+export function InstantLoopPreview({ onFixSampleReply }: InstantLoopPreviewProps) {
   const [appliedRule, setAppliedRule] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -161,7 +166,7 @@ export function InstantLoopPreview() {
                     {TICKET_2_CONTEXT}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap ${
                       grade.passed
                         ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
                         : 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300'
@@ -170,15 +175,26 @@ export function InstantLoopPreview() {
                     {grade.passed ? (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        AFTER RULE: PASS ({grade.score}%)
+                        {`AFTER RULE: PASS (${grade.score}%)`}
                       </>
                     ) : (
                       <>
                         <XCircle className="w-3.5 h-3.5" />
-                        BEFORE RULE: FAIL ({grade.score}%)
+                        {`BEFORE RULE: FAIL (${grade.score}%)`}
                       </>
                     )}
                   </span>
+                </div>
+                <div
+                  className={`text-xs font-medium ${
+                    grade.passed
+                      ? 'text-emerald-800 dark:text-emerald-300'
+                      : 'text-rose-800 dark:text-rose-300'
+                  }`}
+                >
+                  {grade.passed
+                    ? 'Why it passed: Reply asks for the version before giving steps.'
+                    : 'Why it failed: Jumps straight to v2 steps without asking the product version.'}
                 </div>
                 <p className="text-[13.5px] text-stone-900 dark:text-stone-100 leading-relaxed">
                   {activeOutput}
@@ -187,26 +203,40 @@ export function InstantLoopPreview() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-stone-500 dark:text-zinc-400">
-                Or edit any of the 5 practice tickets below.
-              </span>
-              <button
-                type="button"
-                onClick={() => setAppliedRule((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3.5 py-2 text-xs font-medium cursor-pointer transition shrink-0"
-              >
-                {appliedRule ? (
-                  <>
+              {appliedRule ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setAppliedRule(false)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 px-3 py-2 text-xs font-medium cursor-pointer transition shrink-0"
+                  >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Show Before Rule
-                  </>
-                ) : (
-                  <>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onFixSampleReply}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-4 py-2 text-xs font-medium cursor-pointer transition shrink-0"
+                  >
+                    Fix a sample reply yourself
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="text-xs text-stone-500 dark:text-zinc-400">
+                    Click to test the new rule on Ticket #2, or scroll down to edit a reply.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAppliedRule(true)}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3.5 py-2 text-xs font-medium cursor-pointer transition shrink-0"
+                  >
                     <Play className="w-3.5 h-3.5" />
                     Run Rule on Ticket #2
-                  </>
-                )}
-              </button>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

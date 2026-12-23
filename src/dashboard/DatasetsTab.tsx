@@ -10,10 +10,18 @@ import {
   Download,
   FileCode2,
   GitBranchPlus,
+  Lock,
   Plus,
   Save,
+  ShieldCheck,
   Trash2,
+  XCircle,
 } from 'lucide-react';
+import {
+  ENGINE_PIN_HASH,
+  replayStoredDraftsDeterminismCheck,
+  type CiReplayReport,
+} from '../core/determinism';
 import {
   exportCSV,
   exportDpoJSONL,
@@ -37,6 +45,7 @@ import {
   deleteDataset,
   keepCaseInDataset,
   removeCaseFromDataset,
+  repinDatasetEngineHash,
   saveDataset,
 } from '../core/storage';
 import type { CapturedDiff, EvalCase, EvalDataset, RuleScope } from '../core/types';
@@ -59,6 +68,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [staleReviewOpen, setStaleReviewOpen] = useState(false);
   const [staleActionId, setStaleActionId] = useState<string | null>(null);
   const [pruneNotice, setPruneNotice] = useState<string | null>(null);
+  const [ciReplayReport, setCiReplayReport] = useState<CiReplayReport | null>(null);
+  const [repining, setRepining] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
 
@@ -83,6 +94,10 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     [datasets, selectedId],
   );
   const confirmDeleteDs = Boolean(activeDataset && confirmDeleteId === activeDataset.id);
+
+  useEffect(() => {
+    setCiReplayReport(null);
+  }, [activeDataset?.id, activeDataset?.datasetHash]);
 
   const staleCases = useMemo(
     () => (activeDataset ? listStaleCases(activeDataset, staleDays) : []),
@@ -182,6 +197,25 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     }
   }
 
+  function handleRunCiReplayGate(): void {
+    if (!activeDataset || activeDataset.cases.length === 0) return;
+    setCiReplayReport(replayStoredDraftsDeterminismCheck(activeDataset));
+  }
+
+  async function handleRepinDataset(): Promise<void> {
+    if (!activeDataset || repining) return;
+    setRepining(true);
+    try {
+      const updated = await repinDatasetEngineHash(activeDataset.id);
+      setCiReplayReport(replayStoredDraftsDeterminismCheck(updated));
+      setPruneNotice(`Re-pinned ${updated.cases.length} rule(s) to ${ENGINE_PIN_HASH}.`);
+      window.setTimeout(() => setPruneNotice(null), 4000);
+      await onRefresh();
+    } finally {
+      setRepining(false);
+    }
+  }
+
   async function handleUpdateCase(
     caseId: string,
     patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope },
@@ -273,6 +307,17 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
               Save New Version
             </button>
 
+            <button
+              type="button"
+              disabled={!canExport}
+              onClick={handleRunCiReplayGate}
+              title={`Replay stored drafts twice against pinned engine ${ENGINE_PIN_HASH} before gating CI merges`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#0071e3]/35 bg-[#e8f1fc] hover:bg-[#d8e8fa] text-[#0066cc] dark:bg-[#0071e3]/20 dark:hover:bg-[#0071e3]/30 dark:text-[#66b2ff] px-3 py-2 text-xs font-medium cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              CI Replay Gate
+            </button>
+
             {activeDataset &&
               (!confirmDeleteDs ? (
                 <button
@@ -334,7 +379,16 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
 
         {/* Compact Single-Row Export Bar */}
         <div className="pt-3 border-t border-zinc-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-zinc-500">Download or copy:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-zinc-500">Download or copy:</span>
+            <span
+              title="Fixed engine version hash pinned to redactor, diff engine, and deterministic grader"
+              className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-600 dark:text-zinc-400"
+            >
+              <Lock className="w-2.5 h-2.5" />
+              {`Pin: ${activeDataset?.enginePinHash || ENGINE_PIN_HASH}`}
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -482,6 +536,110 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
               className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300"
             >
               {pruneNotice}
+            </div>
+          )}
+
+          {ciReplayReport && (
+            <div
+              role="status"
+              className={`rounded-xl border p-4 space-y-3 text-xs ${
+                ciReplayReport.passed
+                  ? 'border-emerald-500/35 bg-emerald-50/70 dark:bg-emerald-500/[0.08] text-emerald-950 dark:text-emerald-200'
+                  : 'border-rose-500/45 bg-rose-50/70 dark:bg-rose-500/[0.08] text-rose-950 dark:text-rose-200'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  {ciReplayReport.passed ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : (
+                    <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  )}
+                  <span>
+                    {ciReplayReport.passed
+                      ? `CI Replay Gate PASS: ${ciReplayReport.passedCasesCount}/${ciReplayReport.replayedCasesCount} stored drafts deterministic (safe to gate merges)`
+                      : `CI Replay Gate FAIL: ${ciReplayReport.failedCasesCount}/${ciReplayReport.replayedCasesCount} case(s) drifted or failed replay`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {(ciReplayReport.pinDriftCount > 0 || ciReplayReport.unpinnedCount > 0) && (
+                    <button
+                      type="button"
+                      disabled={repining}
+                      onClick={() => void handleRepinDataset()}
+                      className="rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-2.5 py-1 text-[11px] font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {repining ? 'Re-pinning...' : 'Pin to Current Engine'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCiReplayReport(null)}
+                    className="text-[11px] underline cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 font-mono text-[10.5px]">
+                <span className="rounded bg-white/80 dark:bg-zinc-900 border border-current/15 px-2 py-0.5">
+                  {`Engine: ${ciReplayReport.enginePinHash}`}
+                </span>
+                <span className="rounded bg-white/80 dark:bg-zinc-900 border border-current/15 px-2 py-0.5">
+                  {`Dataset: ${ciReplayReport.datasetHash}`}
+                </span>
+                <span className="rounded bg-white/80 dark:bg-zinc-900 border border-current/15 px-2 py-0.5">
+                  {ciReplayReport.versions.redactor}
+                </span>
+                <span className="rounded bg-white/80 dark:bg-zinc-900 border border-current/15 px-2 py-0.5">
+                  {ciReplayReport.versions.diffEngine}
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                {ciReplayReport.caseResults.map((res) => (
+                  <div
+                    key={res.caseId}
+                    className="rounded-lg bg-white dark:bg-[#161618] border border-current/15 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                        {`Case #${res.caseNumber}`}
+                      </span>
+                      <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {res.diffHash}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                          res.pinStatus === 'matched'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : res.pinStatus === 'drift'
+                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                              : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {res.pinStatus === 'matched'
+                          ? 'pin matched'
+                          : res.pinStatus === 'drift'
+                            ? 'pin drift'
+                            : 'legacy unpinned'}
+                      </span>
+                    </div>
+                    <span
+                      className={`font-mono font-semibold ${
+                        res.passed
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {res.passed
+                        ? 'PASS · 2x replay identical'
+                        : res.failures[0] || 'FAIL'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

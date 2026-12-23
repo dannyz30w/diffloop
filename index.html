@@ -236,6 +236,14 @@
       .btn-dark:hover {
         background: #333336;
       }
+      .btn-secondary {
+        background: var(--canvas);
+        border-color: var(--border-strong);
+        color: var(--ink);
+      }
+      .btn-secondary:hover {
+        background: var(--surface);
+      }
       .link-chevron {
         font-size: 15px;
         font-weight: 500;
@@ -989,6 +997,7 @@
                         <span>Ticket #2: &quot;Workspace sync freezes on [EMAIL_2]&quot;</span>
                         <span id="hero-ticket2-status" class="chip chip-fail">BEFORE RULE: FAIL (0%)</span>
                       </div>
+                      <div id="hero-ticket2-reason" style="font-size: 12px; font-weight: 500; color: var(--del-ink);">Why it failed: Jumps straight to v2 steps without asking the product version.</div>
                       <div id="hero-ticket2-box" class="ticket2-box"><span id="hero-ticket2-output">Open v2 Settings -&gt; Workspace Sync -&gt; Clear Cache and sign back in.</span></div>
                     </div>
 
@@ -996,7 +1005,14 @@
                       <button id="hero-run-rule-btn" type="button" class="btn btn-primary btn-sm">
                         Approve Rule &amp; Run on Ticket #2
                       </button>
-                      <span class="meta-mono">Runs locally in JS</span>
+                      <a
+                        id="hero-next-cta"
+                        href="./demo.html#practice-tickets"
+                        class="link-chevron"
+                        style="font-size: 13px;"
+                      >
+                        Fix a sample reply yourself &rsaquo;
+                      </a>
                     </div>
                   </div>
                 </div>
@@ -1310,7 +1326,7 @@
             <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # 11 Vitest suites (48 tests)
+npm test          # 12 Vitest suites (52 tests)
 npm run build     # builds MV3 extension into dist/</pre>
           </details>
         </div>

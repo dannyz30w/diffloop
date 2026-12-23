@@ -114,6 +114,27 @@ export function DemoApp() {
     }
   }
 
+  function handleJumpToPracticeReply(): void {
+    const first = DEMO_TICKETS[0];
+    setSelectedTicketId(first.id);
+    setAiDraftSnapshot(first.flawedAiDraft);
+    setReplyText(first.flawedAiDraft);
+    setNotice(null);
+    window.dispatchEvent(
+      new CustomEvent('diffloop:ai-draft', {
+        detail: {
+          aiDraft: first.flawedAiDraft,
+          customerContext: first.customerMessage,
+        },
+      }),
+    );
+    window.setTimeout(() => {
+      document.getElementById('practice-tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const textarea = document.getElementById('demo-reply-box') as HTMLTextAreaElement | null;
+      textarea?.focus({ preventScroll: true });
+    }, 50);
+  }
+
   const hasDraft = Boolean(aiDraftSnapshot);
   const hasEdited = hasDraft && replyText.trim() !== aiDraftSnapshot.trim();
   const activeStep: 1 | 2 | 3 = lastCaptured && !hasDraft ? 3 : hasEdited ? 3 : hasDraft ? 2 : 1;
@@ -185,7 +206,7 @@ export function DemoApp() {
 
       <main className="max-w-6xl mx-auto px-5 sm:px-8 py-8 space-y-8">
         {/* Instant First-Screen Proof of the Full Loop */}
-        <InstantLoopPreview />
+        <InstantLoopPreview onFixSampleReply={handleJumpToPracticeReply} />
 
         {/* Success Banner when a Diff is Captured */}
         {lastCaptured && (
@@ -227,7 +248,7 @@ export function DemoApp() {
         )}
 
         {/* Clean Borderless Section Intro + Inline Progress Steps */}
-        <div className="space-y-4">
+        <div id="practice-tickets" className="space-y-4 scroll-mt-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">

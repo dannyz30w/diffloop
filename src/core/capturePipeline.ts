@@ -1,5 +1,6 @@
 import { computeDiff, shouldCapture } from './diffEngine';
 import { createId } from './defaults';
+import { computeDiffSignatureHash, ENGINE_PIN_HASH } from './determinism';
 import { createPiiRedactorSession, mergeRedactionReports } from './piiRedactor';
 import type { CapturedDiff, CaptureSource, WorkspaceSettings } from './types';
 
@@ -76,5 +77,7 @@ export function buildCapturedDiff(input: BuildCaptureInput): CapturedDiff | null
     tags: [],
     capturedBy: input.capturedBy?.trim() || undefined,
     captureSource: input.captureSource,
+    enginePinHash: ENGINE_PIN_HASH,
+    diffHash: computeDiffSignatureHash(aiRes.redactedText, humanRes.redactedText, diffHunks),
   };
 }
