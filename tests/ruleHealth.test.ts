@@ -393,4 +393,86 @@ describe('ruleHealth', () => {
     expect(timelineConflict.contradictions).toHaveLength(1);
     expect(timelineConflict.contradictions[0].summary).toContain('7-10 business days');
   });
+
+  it('distinguishes blocking same-scope conflicts from soft cross-scope warnings and preserves last-fired dates when kept', () => {
+    const existingCase: EvalCase = {
+      id: 'case_formal_refund',
+      sourceCaptureId: 'cap_formal',
+      inputContext: 'Customer refund inquiry',
+      badAiOutput: 'No refunds after 14 days.',
+      expectedHumanOutput: 'Per our 30-day return policy, I have issued a full refund.',
+      tags: ['wrong_policy'],
+      scope: 'customer_replies',
+      rubric: {
+        mustContain: ['30-day', 'full refund'],
+        mustNotContain: ['14 days'],
+      },
+      createdAt: '2026-10-01T00:00:00.000Z',
+      lastMatchedAt: '2026-10-15T00:00:00.000Z',
+      matchCount: 1,
+    };
+
+    const ds = makeDataset([existingCase]);
+    const oppositeCapture = makeCapture({
+      id: 'cap_opp',
+      customerContext: 'Customer refund inquiry on [ORDER_9].',
+      aiDraft: 'Full refund approved.',
+      humanFinal: 'Use our 14-day internal audit window for refund checks.',
+    });
+
+    // Same scope (customer_replies vs customer_replies) => BLOCKING conflict
+    const blockingReport = checkApproveConflicts(
+      oppositeCapture,
+      { mustContain: ['14-day'], mustNotContain: [] },
+      ds,
+      [],
+      'customer_replies',
+    );
+    expect(blockingReport.hasBlockingConflicts).toBe(true);
+    expect(blockingReport.blockingCount).toBe(1);
+    expect(blockingReport.warningCount).toBe(0);
+    expect(blockingReport.contradictions[0].severity).toBe('blocking');
+
+    // Different scope (internal_notes vs customer_replies) => SOFT WARNING (non-blocking)
+    const softReport = checkApproveConflicts(
+      oppositeCapture,
+      { mustContain: ['14-day'], mustNotContain: [] },
+      ds,
+      [],
+      'internal_notes',
+    );
+    expect(softReport.hasIssues).toBe(true);
+    expect(softReport.hasBlockingConflicts).toBe(false);
+    expect(softReport.blockingCount).toBe(0);
+    expect(softReport.warningCount).toBe(1);
+    expect(softReport.contradictions[0].severity).toBe('warning');
+    expect(softReport.contradictions[0].summary).toContain('Customer Replies vs Internal Notes');
+
+    // All Channels overlaps every scope => BLOCKING
+    const allChannelsReport = checkApproveConflicts(
+      oppositeCapture,
+      { mustContain: ['14-day'], mustNotContain: [] },
+      ds,
+      [],
+      'all_channels',
+    );
+    expect(allChannelsReport.hasBlockingConflicts).toBe(true);
+
+    // Keeping a stale rule sets lastReviewedAt to clear staleness while preserving honest lastFiredIso
+    const nowMs = Date.parse('2026-12-23T00:00:00.000Z');
+    const staleBeforeKeep = getRuleFreshness(existingCase, ds.createdAt, 30, nowMs);
+    expect(staleBeforeKeep.isStale).toBe(true);
+    expect(staleBeforeKeep.lastFiredLabel).toBe('Oct 15, 2026');
+    expect(staleBeforeKeep.daysSinceFired).toBe(69);
+
+    const keptCase: EvalCase = {
+      ...existingCase,
+      lastReviewedAt: '2026-12-20T00:00:00.000Z',
+    };
+    const freshAfterKeep = getRuleFreshness(keptCase, ds.createdAt, 30, nowMs);
+    expect(freshAfterKeep.isStale).toBe(false);
+    expect(freshAfterKeep.lastFiredLabel).toBe('Oct 15, 2026');
+    expect(freshAfterKeep.daysSinceFired).toBe(69);
+    expect(freshAfterKeep.keptAt).toBe('2026-12-20T00:00:00.000Z');
+  });
 });

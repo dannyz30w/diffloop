@@ -6,13 +6,39 @@ import type {
   EvalCase,
   EvalDataset,
   PiiToggles,
+  RuleScope,
 } from './types';
+
+export type ConflictSeverity = 'blocking' | 'warning';
+
+export const RULE_SCOPE_OPTIONS: Array<{ id: RuleScope; label: string; shortLabel: string }> = [
+  { id: 'customer_replies', label: 'Customer Replies', shortLabel: 'Customer Replies' },
+  { id: 'internal_notes', label: 'Internal Notes', shortLabel: 'Internal Notes' },
+  { id: 'vip_escalations', label: 'VIP / Escalations', shortLabel: 'VIP / Escalations' },
+  { id: 'all_channels', label: 'All Channels', shortLabel: 'All Channels' },
+];
+
+export function normalizeRuleScope(scope?: RuleScope): RuleScope {
+  return scope ?? 'customer_replies';
+}
+
+export function formatRuleScopeLabel(scope?: RuleScope): string {
+  const norm = normalizeRuleScope(scope);
+  return RULE_SCOPE_OPTIONS.find((s) => s.id === norm)?.label ?? 'Customer Replies';
+}
+
+export function scopesOverlap(scopeA?: RuleScope, scopeB?: RuleScope): boolean {
+  const a = normalizeRuleScope(scopeA);
+  const b = normalizeRuleScope(scopeB);
+  return a === 'all_channels' || b === 'all_channels' || a === b;
+}
 
 export interface RuleContradiction {
   existingCaseId: string;
   existingCaseIndex: number;
   phrase: string;
   direction: 'new_requires_existing_forbids' | 'new_forbids_existing_requires';
+  severity: ConflictSeverity;
   summary: string;
 }
 
@@ -20,17 +46,22 @@ export interface GoldenRegression {
   existingCaseId: string;
   existingCaseIndex: number;
   failedChecks: string[];
+  severity: ConflictSeverity;
   summary: string;
 }
 
 export interface OneOffOverlapWarning {
   captureId: string;
   failedChecks: string[];
+  severity: 'warning';
   summary: string;
 }
 
 export interface ApproveConflictReport {
   hasIssues: boolean;
+  hasBlockingConflicts: boolean;
+  blockingCount: number;
+  warningCount: number;
   checkedCasesCount: number;
   goldenTotalCount: number;
   goldenPassedCount: number;
@@ -160,10 +191,12 @@ export function checkApproveConflicts(
   candidateRubric: DeterministicRubric,
   targetDataset: EvalDataset | null,
   oneOffCaptures: CapturedDiff[] = [],
+  candidateScope?: RuleScope,
 ): ApproveConflictReport {
   const contradictions: RuleContradiction[] = [];
   const goldenRegressions: GoldenRegression[] = [];
   const oneOffWarnings: OneOffOverlapWarning[] = [];
+  const effectiveCandidateScope = normalizeRuleScope(candidateScope ?? candidateCapture.scope);
 
   const existingCases = targetDataset
     ? targetDataset.cases.filter((c) => c.sourceCaptureId !== candidateCapture.id)
@@ -171,6 +204,12 @@ export function checkApproveConflicts(
 
   existingCases.forEach((existing, idx) => {
     const caseNum = idx + 1;
+    const existingScope = normalizeRuleScope(existing.scope);
+    const sameScope = scopesOverlap(effectiveCandidateScope, existingScope);
+    const severity: ConflictSeverity = sameScope ? 'blocking' : 'warning';
+    const scopeSuffix = sameScope
+      ? ''
+      : ` (different scopes: ${formatRuleScopeLabel(existingScope)} vs ${formatRuleScopeLabel(effectiveCandidateScope)})`;
 
     // 1. Direct phrase contradiction: new mustContain vs existing mustNotContain
     for (const reqTerm of candidateRubric.mustContain) {
@@ -181,7 +220,8 @@ export function checkApproveConflicts(
             existingCaseIndex: caseNum,
             phrase: reqTerm,
             direction: 'new_requires_existing_forbids',
-            summary: `Case #${caseNum} forbids "${bannedTerm}", while this edit would require "${reqTerm}".`,
+            severity,
+            summary: `Case #${caseNum} forbids "${bannedTerm}", while this edit would require "${reqTerm}"${scopeSuffix}.`,
           });
         }
       }
@@ -196,7 +236,8 @@ export function checkApproveConflicts(
             existingCaseIndex: caseNum,
             phrase: newBan,
             direction: 'new_forbids_existing_requires',
-            summary: `Case #${caseNum} requires "${existingReq}", while this edit would forbid "${newBan}".`,
+            severity,
+            summary: `Case #${caseNum} requires "${existingReq}", while this edit would forbid "${newBan}"${scopeSuffix}.`,
           });
         }
       }
@@ -216,7 +257,8 @@ export function checkApproveConflicts(
           existingCaseIndex: caseNum,
           phrase: cc.raw,
           direction: 'new_requires_existing_forbids',
-          summary: `Opposite ${sharedTopic} rules: Case #${caseNum} requires "${ec.raw}", while this edit requires "${cc.raw}".`,
+          severity,
+          summary: `Opposite ${sharedTopic} rules: Case #${caseNum} requires "${ec.raw}", while this edit requires "${cc.raw}"${scopeSuffix}.`,
         });
       }
     }
@@ -243,7 +285,8 @@ export function checkApproveConflicts(
           existingCaseId: existing.id,
           existingCaseIndex: caseNum,
           failedChecks: goldenGrade.failedChecks,
-          summary: `Existing golden reply in Case #${caseNum} used to pass and would fail the new guardrail (${goldenGrade.failedChecks[0]}).`,
+          severity,
+          summary: `Existing golden reply in Case #${caseNum} used to pass and would fail the new guardrail (${goldenGrade.failedChecks[0]})${scopeSuffix}.`,
         });
       }
     }
@@ -270,13 +313,14 @@ export function checkApproveConflicts(
           existingCaseId: existing.id,
           existingCaseIndex: caseNum,
           failedChecks: candidateGrade.failedChecks,
-          summary: `Your new reply violates Case #${caseNum}'s existing rule (${candidateGrade.failedChecks[0]}).`,
+          severity,
+          summary: `Your new reply violates Case #${caseNum}'s existing rule (${candidateGrade.failedChecks[0]})${scopeSuffix}.`,
         });
       }
     }
   });
 
-  // 5. Negative control check against One-Off (Do Not Learn) captures
+  // 5. Negative control check against One-Off (Do Not Learn) captures (always a soft warning)
   const hardOnlyRubric: DeterministicRubric = {
     mustContain: [],
     mustNotContain: candidateRubric.mustNotContain,
@@ -295,6 +339,7 @@ export function checkApproveConflicts(
         oneOffWarnings.push({
           captureId: oneOff.id,
           failedChecks: grade.failedChecks,
+          severity: 'warning',
           summary: `Overlaps a saved One-Off exception on ${oneOff.sourceDomain} (${grade.failedChecks[0]}).`,
         });
       }
@@ -305,9 +350,19 @@ export function checkApproveConflicts(
   const goldenTotalCount = existingCases.length;
   const goldenPassedCount = Math.max(0, goldenTotalCount - regressedExistingCaseIds.size);
 
+  const blockingCount =
+    contradictions.filter((c) => c.severity === 'blocking').length +
+    goldenRegressions.filter((g) => g.severity === 'blocking').length;
+  const warningCount =
+    contradictions.filter((c) => c.severity === 'warning').length +
+    goldenRegressions.filter((g) => g.severity === 'warning').length +
+    oneOffWarnings.length;
+
   return {
-    hasIssues:
-      contradictions.length > 0 || goldenRegressions.length > 0 || oneOffWarnings.length > 0,
+    hasIssues: blockingCount > 0 || warningCount > 0,
+    hasBlockingConflicts: blockingCount > 0,
+    blockingCount,
+    warningCount,
     checkedCasesCount: existingCases.length,
     goldenTotalCount,
     goldenPassedCount,
@@ -321,6 +376,7 @@ export interface DatasetRuleConflict {
   caseAIndex: number;
   caseBIndex: number;
   kind: 'phrase_contradiction' | 'golden_regression';
+  severity: ConflictSeverity;
   summary: string;
 }
 
@@ -336,6 +392,11 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
     const a = dataset.cases[i];
     for (let j = i + 1; j < dataset.cases.length; j += 1) {
       const b = dataset.cases[j];
+      const sameScope = scopesOverlap(a.scope, b.scope);
+      const severity: ConflictSeverity = sameScope ? 'blocking' : 'warning';
+      const scopeSuffix = sameScope
+        ? ''
+        : ` (${formatRuleScopeLabel(a.scope)} vs ${formatRuleScopeLabel(b.scope)})`;
 
       for (const reqA of a.rubric.mustContain) {
         for (const banB of b.rubric.mustNotContain) {
@@ -347,7 +408,8 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
                 caseAIndex: i + 1,
                 caseBIndex: j + 1,
                 kind: 'phrase_contradiction',
-                summary: `Case #${i + 1} requires "${reqA}", while Case #${j + 1} forbids "${banB}".`,
+                severity,
+                summary: `Case #${i + 1} requires "${reqA}", while Case #${j + 1} forbids "${banB}"${scopeSuffix}.`,
               });
             }
           }
@@ -364,7 +426,8 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
                 caseAIndex: i + 1,
                 caseBIndex: j + 1,
                 kind: 'phrase_contradiction',
-                summary: `Case #${i + 1} forbids "${banA}", while Case #${j + 1} requires "${reqB}".`,
+                severity,
+                summary: `Case #${i + 1} forbids "${banA}", while Case #${j + 1} requires "${reqB}"${scopeSuffix}.`,
               });
             }
           }
@@ -387,7 +450,8 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
               caseAIndex: i + 1,
               caseBIndex: j + 1,
               kind: 'phrase_contradiction',
-              summary: `Opposite ${sharedTopic} rules: Case #${i + 1} requires "${ca.raw}", while Case #${j + 1} requires "${cb.raw}".`,
+              severity,
+              summary: `Opposite ${sharedTopic} rules: Case #${i + 1} requires "${ca.raw}", while Case #${j + 1} requires "${cb.raw}"${scopeSuffix}.`,
             });
           }
         }
@@ -414,7 +478,8 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
               caseAIndex: i + 1,
               caseBIndex: j + 1,
               kind: 'golden_regression',
-              summary: `Case #${i + 1}'s approved reply fails Case #${j + 1}'s guardrail (${res.failedChecks[0]}).`,
+              severity,
+              summary: `Case #${i + 1}'s approved reply fails Case #${j + 1}'s guardrail (${res.failedChecks[0]})${scopeSuffix}.`,
             });
           }
         }
@@ -441,7 +506,8 @@ export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConf
               caseAIndex: j + 1,
               caseBIndex: i + 1,
               kind: 'golden_regression',
-              summary: `Case #${j + 1}'s approved reply fails Case #${i + 1}'s guardrail (${res.failedChecks[0]}).`,
+              severity,
+              summary: `Case #${j + 1}'s approved reply fails Case #${i + 1}'s guardrail (${res.failedChecks[0]})${scopeSuffix}.`,
             });
           }
         }
@@ -535,7 +601,33 @@ export function checkOneOffNegativeControls(
 export interface RuleFreshnessInfo {
   isStale: boolean;
   daysSinceActivity: number;
+  daysSinceFired: number;
   lastActiveIso: string;
+  lastFiredIso: string;
+  lastFiredLabel: string;
+  keptAt?: string;
+}
+
+const MONTH_ABBR = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+export function formatShortDate(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return 'Unknown date';
+  const d = new Date(ms);
+  return `${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 export function getRuleFreshness(
@@ -544,14 +636,31 @@ export function getRuleFreshness(
   staleThresholdDays = 30,
   nowMs = Date.now(),
 ): RuleFreshnessInfo {
-  const lastActiveIso = evalCase.lastMatchedAt || evalCase.createdAt || datasetCreatedAt;
-  const parsed = Date.parse(lastActiveIso);
-  const diffMs = Number.isFinite(parsed) ? Math.max(0, nowMs - parsed) : 0;
-  const daysSinceActivity = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const lastFiredIso = evalCase.lastMatchedAt || evalCase.createdAt || datasetCreatedAt;
+  const firedMs = Date.parse(lastFiredIso);
+  const reviewedMs = evalCase.lastReviewedAt ? Date.parse(evalCase.lastReviewedAt) : NaN;
+
+  const hasNewerKeep =
+    Number.isFinite(reviewedMs) && (!Number.isFinite(firedMs) || reviewedMs > firedMs);
+  const lastActiveIso = hasNewerKeep && evalCase.lastReviewedAt ? evalCase.lastReviewedAt : lastFiredIso;
+  const activeMs = Date.parse(lastActiveIso);
+
+  const dayMs = 1000 * 60 * 60 * 24;
+  const daysSinceFired = Number.isFinite(firedMs)
+    ? Math.floor(Math.max(0, nowMs - firedMs) / dayMs)
+    : 0;
+  const daysSinceActivity = Number.isFinite(activeMs)
+    ? Math.floor(Math.max(0, nowMs - activeMs) / dayMs)
+    : 0;
+
   return {
     isStale: daysSinceActivity >= staleThresholdDays,
     daysSinceActivity,
+    daysSinceFired,
     lastActiveIso,
+    lastFiredIso,
+    lastFiredLabel: formatShortDate(lastFiredIso),
+    keptAt: hasNewerKeep ? evalCase.lastReviewedAt : undefined,
   };
 }
 

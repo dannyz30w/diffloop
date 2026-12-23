@@ -1,4 +1,5 @@
-// Interactive 1-click first-screen loop proof on index.html (external module for strict MV3 CSP compliance).
+// Interactive first-screen loop proof & 3-step install walkthrough on index.html
+// (external module for strict MV3 CSP compliance with zero inline scripts).
 const btn = document.getElementById('hero-run-rule-btn');
 const statusEl = document.getElementById('hero-ticket2-status');
 const outputEl = document.getElementById('hero-ticket2-output');
@@ -35,4 +36,44 @@ if (btn && statusEl && outputEl && boxEl) {
     applied = !applied;
     render();
   });
+}
+
+// Interactive 3-step unpacked Chrome install visual walkthrough (~45s setup)
+const installTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-install-step]'));
+const installPanels = Array.from(document.querySelectorAll<HTMLElement>('[data-install-panel]'));
+const installNextBtn = document.getElementById('install-next-step-btn');
+
+if (installTabs.length === 3 && installPanels.length === 3) {
+  let activeStep = 1;
+
+  const renderInstallStep = (step: number) => {
+    activeStep = step;
+    for (const tab of installTabs) {
+      const idx = Number(tab.dataset.installStep);
+      const isActive = idx === activeStep;
+      tab.setAttribute('aria-selected', String(isActive));
+      tab.classList.toggle('is-active', isActive);
+    }
+    for (const panel of installPanels) {
+      const idx = Number(panel.dataset.installPanel);
+      panel.hidden = idx !== activeStep;
+    }
+    if (installNextBtn) {
+      installNextBtn.textContent =
+        activeStep < 3 ? `Next: Step ${activeStep + 1} of 3 ›` : 'Replay Step 1 ›';
+    }
+  };
+
+  for (const tab of installTabs) {
+    tab.addEventListener('click', () => {
+      const idx = Number(tab.dataset.installStep);
+      if (idx >= 1 && idx <= 3) renderInstallStep(idx);
+    });
+  }
+
+  installNextBtn?.addEventListener('click', () => {
+    renderInstallStep(activeStep < 3 ? activeStep + 1 : 1);
+  });
+
+  renderInstallStep(1);
 }

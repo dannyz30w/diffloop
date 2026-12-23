@@ -1,4 +1,5 @@
-import type { CapturedDiff, ErrorTag, EvalDataset } from './types';
+import { formatRuleScopeLabel } from './ruleHealth';
+import type { CapturedDiff, ErrorTag, EvalDataset, RuleScope } from './types';
 
 export function exportJSONL(dataset: EvalDataset): string {
   const lines = dataset.cases.map((evalCase) => {
@@ -163,6 +164,7 @@ function compactSnippet(text: string, maxLen = 240): string {
 interface SopRuleItem {
   tags: ErrorTag[];
   qaNote?: string;
+  scope?: RuleScope;
   sourceLabel: string;
   avoidText: string;
   preferText: string;
@@ -183,6 +185,7 @@ export function exportSopRulesMarkdown(
     ? scopedDataset.cases.map((c) => ({
         tags: c.tags,
         qaNote: c.qaNote,
+        scope: c.scope,
         sourceLabel: `${scopedDataset.name} ${scopedDataset.version}`,
         avoidText: c.badAiOutput,
         preferText: c.expectedHumanOutput,
@@ -192,6 +195,7 @@ export function exportSopRulesMarkdown(
         .map((c) => ({
           tags: c.tags,
           qaNote: c.qaNote || c.customTag,
+          scope: c.scope,
           sourceLabel: c.sourceDomain,
           avoidText: c.aiDraft,
           preferText: c.humanFinal,
@@ -256,7 +260,11 @@ export function exportSopRulesMarkdown(
 
     const examples = clusterItems.slice(0, 3);
     examples.forEach((ex, exIdx) => {
-      lines.push(`- **Example ${exIdx + 1}** (${ex.sourceLabel})`);
+      const scopeTag =
+        ex.scope && ex.scope !== 'customer_replies'
+          ? ` [${formatRuleScopeLabel(ex.scope)}]`
+          : '';
+      lines.push(`- **Example ${exIdx + 1}** (${ex.sourceLabel}${scopeTag})`);
       lines.push(`  - **Avoid:** "${compactSnippet(ex.avoidText)}"`);
       lines.push(`  - **Prefer:** "${compactSnippet(ex.preferText)}"`);
     });

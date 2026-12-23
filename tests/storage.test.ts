@@ -13,6 +13,7 @@ import {
   getCapture,
   getSettings,
   importWorkspaceJson,
+  keepCaseInDataset,
   listCaptures,
   listDatasets,
   listEvalRuns,
@@ -318,5 +319,31 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     const afterDemote = (await listDatasets()).find((d) => d.id === ds.id)!;
     expect(afterDemote.cases).toHaveLength(2);
     expect(afterDemote.cases.some((c) => c.sourceCaptureId === approvedCapId)).toBe(false);
+  });
+
+  it('persists rule scopes on approval and lets QA leads Keep stale rules without faking lastMatchedAt', async () => {
+    const seeded = await seedSampleWorkspace();
+    const initialDs = (await listDatasets()).find((d) => d.id === seeded.datasetId)!;
+    const staleCase = initialDs.cases[3];
+    const originalLastMatched = staleCase.lastMatchedAt;
+    const originalMatchCount = staleCase.matchCount;
+
+    // Keeping the stale case records lastReviewedAt without deleting or faking firing history
+    const keptDs = await keepCaseInDataset(initialDs.id, staleCase.id);
+    const updatedStale = keptDs.cases.find((c) => c.id === staleCase.id)!;
+    expect(updatedStale.lastReviewedAt).toBeTruthy();
+    expect(updatedStale.lastMatchedAt).toBe(originalLastMatched);
+    expect(updatedStale.matchCount).toBe(originalMatchCount);
+
+    // Approving a capture with an explicit scope persists scope on both capture and EvalCase
+    const pending = (await listCaptures('pending'))[0];
+    const approved = await approveCaptureToDataset(pending.id, {
+      datasetId: initialDs.id,
+      tags: ['wrong_tone'],
+      qaNote: 'Internal ops escalation tone',
+      scope: 'internal_notes',
+    });
+    expect(approved.capture.scope).toBe('internal_notes');
+    expect(approved.evalCase.scope).toBe('internal_notes');
   });
 });

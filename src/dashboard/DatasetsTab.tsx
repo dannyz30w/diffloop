@@ -24,8 +24,10 @@ import {
 import {
   auditDatasetRuleConflicts,
   checkOneOffNegativeControls,
+  formatRuleScopeLabel,
   getRuleFreshness,
   listStaleCases,
+  RULE_SCOPE_OPTIONS,
   type RuleFreshnessInfo,
 } from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
@@ -33,11 +35,11 @@ import {
   bumpDatasetVersion,
   createDataset,
   deleteDataset,
-  pruneStaleCasesFromDataset,
+  keepCaseInDataset,
   removeCaseFromDataset,
   saveDataset,
 } from '../core/storage';
-import type { CapturedDiff, EvalCase, EvalDataset } from '../core/types';
+import type { CapturedDiff, EvalCase, EvalDataset, RuleScope } from '../core/types';
 import { downloadTextFile } from '../shared/uiUtils';
 
 interface DatasetsTabProps {
@@ -54,7 +56,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [savedCaseId, setSavedCaseId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [staleDays, setStaleDays] = useState<number>(30);
-  const [pruning, setPruning] = useState(false);
+  const [staleReviewOpen, setStaleReviewOpen] = useState(false);
+  const [staleActionId, setStaleActionId] = useState<string | null>(null);
   const [pruneNotice, setPruneNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
@@ -151,30 +154,47 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     await onRefresh();
   }
 
-  async function handlePruneStale(): Promise<void> {
-    if (!activeDataset || staleCases.length === 0 || pruning) return;
-    setPruning(true);
+  async function handleKeepCase(caseId: string, caseNum: number): Promise<void> {
+    if (!activeDataset || staleActionId) return;
+    setStaleActionId(caseId);
     try {
-      const { removedCount } = await pruneStaleCasesFromDataset(activeDataset.id, staleDays);
+      await keepCaseInDataset(activeDataset.id, caseId);
       setPruneNotice(
-        removedCount > 0
-          ? `Pruned ${removedCount} unused rule${removedCount === 1 ? '' : 's'} (inactive ${staleDays}+ days).`
-          : 'No stale rules found.',
+        `Kept Case #${caseNum} as a rare-case guardrail (won't be flagged stale for another ${staleDays}d).`,
       );
-      window.setTimeout(() => setPruneNotice(null), 4000);
+      window.setTimeout(() => setPruneNotice(null), 4500);
       await onRefresh();
     } finally {
-      setPruning(false);
+      setStaleActionId(null);
     }
   }
 
-  async function handleUpdateCaseRubric(
+  async function handleDropStaleCase(caseId: string, caseNum: number): Promise<void> {
+    if (!activeDataset || staleActionId) return;
+    setStaleActionId(caseId);
+    try {
+      await removeCaseFromDataset(activeDataset.id, caseId);
+      setPruneNotice(`Dropped stale rule Case #${caseNum}.`);
+      window.setTimeout(() => setPruneNotice(null), 4500);
+      await onRefresh();
+    } finally {
+      setStaleActionId(null);
+    }
+  }
+
+  async function handleUpdateCase(
     caseId: string,
-    patch: Partial<EvalCase['rubric']>,
+    patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope },
   ): Promise<void> {
     if (!activeDataset) return;
     const nextCases = activeDataset.cases.map((c) =>
-      c.id === caseId ? { ...c, rubric: { ...c.rubric, ...patch } } : c,
+      c.id === caseId
+        ? {
+            ...c,
+            scope: patch.scope ?? c.scope,
+            rubric: { ...c.rubric, ...patch.rubric },
+          }
+        : c,
     );
     await saveDataset({ ...activeDataset, cases: nextCases });
     setSavedCaseId(caseId);
@@ -430,23 +450,22 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                   <>
                     <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                       <Clock className="w-3 h-3" />
-                      {staleCases.length} stale (&gt;{staleDays}d)
+                      {`${staleCases.length} stale (>${staleDays}d)`}
                     </span>
                     <button
                       type="button"
-                      disabled={pruning}
-                      onClick={() => void handlePruneStale()}
-                      title={`Remove rules that have not matched any draft or test run in ${staleDays}+ days`}
-                      className="inline-flex items-center gap-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                      onClick={() => setStaleReviewOpen((prev) => !prev)}
+                      title="Review each unused rule with its last-fired date and choose Keep or Drop (nothing deletes silently)"
+                      className="inline-flex items-center gap-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                     >
-                      <Trash2 className="w-3 h-3" />
-                      {pruning ? 'Pruning...' : 'Prune Stale'}
+                      <Clock className="w-3 h-3" />
+                      {staleReviewOpen ? 'Hide Stale Review' : `Review Stale (${staleCases.length})`}
                     </button>
                   </>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                     <Clock className="w-3 h-3" />
-                    All active (0 stale &gt;{staleDays}d)
+                    {`All active (0 stale >${staleDays}d)`}
                   </span>
                 )}
               </div>
@@ -458,26 +477,141 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
           </div>
 
           {pruneNotice && (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+            <div
+              role="status"
+              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300"
+            >
               {pruneNotice}
+            </div>
+          )}
+
+          {staleCases.length > 0 && staleReviewOpen && activeDataset && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/[0.08] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <h3 className="text-xs font-semibold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    {`Stale Rule Review (${staleCases.length})`}
+                  </h3>
+                  <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80">
+                    Nothing is deleted silently. Choose <strong>Keep</strong> for rare-case
+                    guardrails or <strong>Drop</strong> to remove outdated policies.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStaleReviewOpen(false)}
+                  className="text-[11px] font-medium text-amber-800 dark:text-amber-300 underline cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {staleCases.map(({ evalCase, index, freshness }) => (
+                  <div
+                    key={evalCase.id}
+                    className="rounded-lg border border-amber-500/30 bg-white dark:bg-[#161618] p-3 flex flex-wrap items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono font-semibold">{`Case #${index + 1}`}</span>
+                        <span className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-400">
+                          {formatRuleScopeLabel(evalCase.scope)}
+                        </span>
+                        <span className="font-mono text-[11px] text-amber-800 dark:text-amber-300">
+                          {`Last fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired}d ago) · matched ${evalCase.matchCount ?? 1}x`}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-700 dark:text-zinc-300">
+                        {evalCase.qaNote || evalCase.expectedHumanOutput}
+                      </p>
+                      {(evalCase.rubric.mustContain.length > 0 ||
+                        evalCase.rubric.mustNotContain.length > 0) && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5 text-[10px] font-mono">
+                          {evalCase.rubric.mustContain.map((p) => (
+                            <span
+                              key={`req-${p}`}
+                              className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-emerald-800 dark:text-emerald-300"
+                            >
+                              {`include: "${p}"`}
+                            </span>
+                          ))}
+                          {evalCase.rubric.mustNotContain.map((p) => (
+                            <span
+                              key={`ban-${p}`}
+                              className="rounded border border-rose-500/25 bg-rose-500/10 px-1.5 py-0.5 text-rose-800 dark:text-rose-300"
+                            >
+                              {`avoid: "${p}"`}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={staleActionId === evalCase.id}
+                        onClick={() => void handleKeepCase(evalCase.id, index + 1)}
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-600/40 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        Keep
+                      </button>
+                      <button
+                        type="button"
+                        disabled={staleActionId === evalCase.id}
+                        onClick={() => void handleDropStaleCase(evalCase.id, index + 1)}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Drop
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
           {datasetConflicts.length > 0 && (
             <div
               role="alert"
-              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 space-y-1.5"
+              className={`rounded-lg border px-3.5 py-2.5 text-xs space-y-1.5 ${
+                datasetConflicts.some((c) => c.severity === 'blocking')
+                  ? 'border-rose-500/40 bg-rose-500/[0.08] text-rose-950 dark:text-rose-200'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+              }`}
             >
               <div className="flex items-center gap-1.5 font-semibold text-[11px]">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <AlertTriangle
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    datasetConflicts.some((c) => c.severity === 'blocking')
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-amber-500'
+                  }`}
+                />
                 <span>
-                  {datasetConflicts.length} internal rule conflict
-                  {datasetConflicts.length === 1 ? '' : 's'} detected in this test set
+                  {`${datasetConflicts.length} internal rule conflict${
+                    datasetConflicts.length === 1 ? '' : 's'
+                  } detected in this test set`}
                 </span>
               </div>
-              <ul className="list-disc pl-5 space-y-0.5 text-[11px] opacity-90">
+              <ul className="space-y-1 text-[11px]">
                 {datasetConflicts.map((c, idx) => (
-                  <li key={idx}>{c.summary}</li>
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span
+                      className={`mt-0.5 rounded px-1.5 py-0.25 font-mono text-[9.5px] font-semibold uppercase shrink-0 ${
+                        c.severity === 'blocking'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-amber-500/20 text-amber-900 dark:text-amber-200'
+                      }`}
+                    >
+                      {c.severity === 'blocking' ? 'Blocking' : 'Warning'}
+                    </span>
+                    <span>{c.summary}</span>
+                  </li>
                 ))}
               </ul>
             </div>
@@ -518,7 +652,8 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                 index={index}
                 freshness={getRuleFreshness(evalCase, activeDataset.createdAt, staleDays)}
                 justSaved={savedCaseId === evalCase.id}
-                onSave={(patch) => void handleUpdateCaseRubric(evalCase.id, patch)}
+                onSave={(patch) => void handleUpdateCase(evalCase.id, patch)}
+                onKeep={() => void handleKeepCase(evalCase.id, index + 1)}
                 onRemove={() => void handleRemoveCase(evalCase.id)}
               />
             ))
@@ -611,17 +746,20 @@ function CaseRubricCard({
   freshness,
   justSaved,
   onSave,
+  onKeep,
   onRemove,
 }: {
   evalCase: EvalCase;
   index: number;
   freshness: RuleFreshnessInfo;
   justSaved: boolean;
-  onSave: (patch: Partial<EvalCase['rubric']>) => void;
+  onSave: (patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope }) => void;
+  onKeep: () => void;
   onRemove: () => void;
 }) {
   const [mustContain, setMustContain] = useState(evalCase.rubric.mustContain.join(', '));
   const [mustNotContain, setMustNotContain] = useState(evalCase.rubric.mustNotContain.join(', '));
+  const [scope, setScope] = useState<RuleScope>(evalCase.scope ?? 'customer_replies');
   const [regexMustMatch, setRegexMustMatch] = useState(evalCase.rubric.regexMustMatch ?? '');
   const [maxWords, setMaxWords] = useState(
     evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '',
@@ -633,6 +771,7 @@ function CaseRubricCard({
   useEffect(() => {
     setMustContain(evalCase.rubric.mustContain.join(', '));
     setMustNotContain(evalCase.rubric.mustNotContain.join(', '));
+    setScope(evalCase.scope ?? 'customer_replies');
     setRegexMustMatch(evalCase.rubric.regexMustMatch ?? '');
     setMaxWords(evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '');
     if (evalCase.rubric.regexMustMatch || evalCase.rubric.maxWords) {
@@ -664,19 +803,44 @@ function CaseRubricCard({
           <span className="text-xs font-mono font-semibold">Case #{index + 1}</span>
           {freshness.isStale ? (
             <span
-              title="Unused for 30+ days. Consider pruning if this policy no longer applies."
+              title={`Last fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired} days ago). Choose Keep for rare guardrails or Drop to remove.`}
               className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300"
             >
-              Stale · {freshness.daysSinceActivity}d
+              {`Stale · last fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired}d ago)`}
+            </span>
+          ) : freshness.keptAt ? (
+            <span
+              title={`Kept manually as a rare-case guardrail. Last fired ${freshness.lastFiredLabel}.`}
+              className="inline-flex items-center gap-1 rounded border border-[#0071e3]/30 bg-[#e8f1fc] dark:bg-[#0071e3]/20 px-1.5 py-0.5 text-[10px] font-mono text-[#0066cc] dark:text-[#66b2ff]"
+            >
+              {`Kept · last fired ${freshness.lastFiredLabel}`}
             </span>
           ) : (
             <span
-              title="Rule has been active within the last 30 days."
+              title={`Rule fired on ${freshness.lastFiredLabel}.`}
               className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-400"
             >
-              Active{evalCase.matchCount && evalCase.matchCount > 1 ? ` · ${evalCase.matchCount}x` : ''}
+              {`Active · last fired ${freshness.lastFiredLabel}${
+                evalCase.matchCount && evalCase.matchCount > 1 ? ` (${evalCase.matchCount}x)` : ''
+              }`}
             </span>
           )}
+          <select
+            aria-label={`Scope for Case ${index + 1}`}
+            value={scope}
+            onChange={(e) => {
+              const nextScope = e.target.value as RuleScope;
+              setScope(nextScope);
+              onSave({ scope: nextScope, rubric: {} });
+            }}
+            className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-700 dark:text-zinc-300 cursor-pointer"
+          >
+            {RULE_SCOPE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
           {evalCase.tags.map((t) => (
             <span
               key={t}
@@ -687,16 +851,26 @@ function CaseRubricCard({
           ))}
         </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {freshness.isStale && (
-            <button
-              type="button"
-              onClick={onRemove}
-              title="Prune this unused stale rule from the test set"
-              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Prune
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onKeep}
+                title="Keep this rare-case guardrail active for another cycle"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-600/40 bg-emerald-600/10 px-2 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-600/20 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Keep
+              </button>
+              <button
+                type="button"
+                onClick={onRemove}
+                title="Drop this unused stale rule from the test set"
+                className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Drop
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -704,13 +878,16 @@ function CaseRubricCard({
             onClick={() => {
               const parsedMaxWords = Number(maxWords.trim());
               onSave({
-                mustContain: splitCommaList(mustContain),
-                mustNotContain: splitCommaList(mustNotContain),
-                regexMustMatch: regexMustMatch.trim() || undefined,
-                maxWords:
-                  maxWords.trim() && Number.isFinite(parsedMaxWords) && parsedMaxWords > 0
-                    ? Math.floor(parsedMaxWords)
-                    : undefined,
+                scope,
+                rubric: {
+                  mustContain: splitCommaList(mustContain),
+                  mustNotContain: splitCommaList(mustNotContain),
+                  regexMustMatch: regexMustMatch.trim() || undefined,
+                  maxWords:
+                    maxWords.trim() && Number.isFinite(parsedMaxWords) && parsedMaxWords > 0
+                      ? Math.floor(parsedMaxWords)
+                      : undefined,
+                },
               });
             }}
             className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"

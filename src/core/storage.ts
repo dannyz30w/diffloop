@@ -719,6 +719,7 @@ export interface ApproveCaptureInput {
   tags: ErrorTag[];
   customTag?: string;
   qaNote?: string;
+  scope?: EvalCase['scope'];
 }
 
 export async function approveCaptureToDataset(
@@ -743,12 +744,14 @@ export async function approveCaptureToDataset(
     }
   }
 
+  const effectiveScope = input.scope ?? existing.scope ?? 'customer_replies';
   const updatedCapture: CapturedDiff = {
     ...existing,
     status: 'approved',
     tags: input.tags.length > 0 ? [...input.tags] : ['wrong_policy'],
     customTag: input.customTag?.trim() || undefined,
     qaNote: input.qaNote?.trim() || undefined,
+    scope: effectiveScope,
     datasetId: dataset.id,
   };
   await saveCapture(updatedCapture);
@@ -765,6 +768,7 @@ export async function approveCaptureToDataset(
     expectedHumanOutput: updatedCapture.humanFinal,
     tags: [...updatedCapture.tags],
     qaNote: updatedCapture.qaNote,
+    scope: effectiveScope,
     rubric,
     createdAt: prevCase?.createdAt || nowIso,
     lastMatchedAt: nowIso,
@@ -845,6 +849,27 @@ export async function recordRuleMatchActivity(
   });
 
   if (!changed) return dataset;
+  return saveDataset({ ...dataset, cases: nextCases });
+}
+
+export async function keepCaseInDataset(
+  datasetId: string,
+  caseId: string,
+  nowIso = new Date().toISOString(),
+): Promise<EvalDataset> {
+  const dataset = await getDataset(datasetId);
+  if (!dataset) {
+    throw new Error(`Dataset not found: ${datasetId}`);
+  }
+  const nextCases = dataset.cases.map((c) =>
+    c.id === caseId
+      ? {
+          ...c,
+          createdAt: c.createdAt || dataset.createdAt,
+          lastReviewedAt: nowIso,
+        }
+      : c,
+  );
   return saveDataset({ ...dataset, cases: nextCases });
 }
 

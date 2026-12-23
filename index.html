@@ -612,7 +612,7 @@
         align-items: start;
       }
       .install-steps {
-        margin: 0 0 24px;
+        margin: 0 0 22px;
         padding-left: 20px;
         font-size: 15.5px;
         line-height: 1.6;
@@ -633,12 +633,166 @@
         text-decoration: underline;
         text-underline-offset: 3px;
       }
+      .install-cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        margin-bottom: 12px;
+      }
+      .install-time-note {
+        font-size: 13px;
+        color: var(--ink-secondary);
+      }
+      .install-sandbox-note {
+        font-size: 13.5px;
+        color: var(--ink-secondary);
+        margin: 0;
+      }
+      .install-preview {
+        background: var(--canvas);
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .install-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-bottom: 1px solid var(--border);
+        background: #fbfbfd;
+      }
+      .install-tab {
+        appearance: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        padding: 11px 10px;
+        font-family: var(--sans);
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+      }
+      .install-tab:hover {
+        color: var(--ink);
+      }
+      .install-tab.is-active {
+        color: var(--blue);
+        border-bottom-color: var(--blue);
+        background: var(--canvas);
+        font-weight: 600;
+      }
+      .install-stage {
+        padding: 20px;
+        min-height: 186px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .chrome-mock-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 12.5px;
+      }
+      .chrome-url {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--ink);
+      }
+      .toggle-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--blue);
+      }
+      .toggle-track {
+        width: 32px;
+        height: 18px;
+        border-radius: 9px;
+        background: var(--blue);
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 2px;
+      }
+      .toggle-knob {
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: var(--canvas);
+      }
+      .mock-card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background: #fbfbfd;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      .mock-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--blue);
+        background: var(--blue-tint);
+        color: var(--blue-hover);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .install-stage-foot {
+        padding: 12px 20px;
+        border-top: 1px solid var(--border);
+        background: #fbfbfd;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+      }
+      .dev-source {
+        margin-top: 28px;
+        border-top: 1px solid var(--border-strong);
+        padding-top: 18px;
+      }
+      .dev-source summary {
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dev-source summary:hover {
+        color: var(--ink);
+      }
+      .dev-source[open] summary {
+        margin-bottom: 14px;
+        color: var(--ink);
+      }
       pre.cli {
         margin: 0;
         background: var(--canvas);
         border: 1px solid var(--border-strong);
         border-radius: 12px;
-        padding: 20px 22px;
+        padding: 18px 20px;
         font-family: var(--mono);
         font-size: 12.5px;
         line-height: 1.7;
@@ -1004,10 +1158,11 @@
       <section id="install" class="chapter band-gray">
         <div class="wrap">
           <div class="chapter-head">
-            <h2>Install the Chrome extension in under a minute.</h2>
+            <h2>Install in Chrome in ~45 seconds.</h2>
             <p class="chapter-sub">
-              Load the prebuilt release directly or inspect and build the MIT-licensed TypeScript
-              source yourself.
+              Support leads can test the entire workflow right now in the zero-install sandbox.
+              Ready to capture live edits in Gmail or Zendesk? Loading the unpacked extension takes
+              3 clicks while Chrome Web Store review is pending.
             </p>
           </div>
 
@@ -1022,33 +1177,142 @@
                     rel="noreferrer"
                     >Chrome extension .zip</a
                   >
-                  and unzip it, or build <code>dist/</code> from source.
+                  and double-click to unzip it.
                 </li>
                 <li>
-                  Open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>,
-                  click <strong>Load unpacked</strong>, and pick the folder.
+                  Open <code>chrome://extensions</code>, flip <strong>Developer mode</strong> on in
+                  the top right, and click <strong>Load unpacked</strong>.
                 </li>
                 <li>
-                  Open Gmail or your helpdesk tab, click the DiffLoop icon, and click
+                  Pick the unzipped folder, open your helpdesk or Gmail tab, and click
                   <strong>Enable on this site</strong> once.
                 </li>
               </ol>
-              <a
-                class="btn btn-dark btn-sm"
-                href="https://github.com/dannyz30w/diffloop/releases/latest"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Download latest release (.zip)
-              </a>
+
+              <div class="install-cta-row">
+                <a
+                  class="btn btn-primary btn-sm"
+                  href="https://github.com/dannyz30w/diffloop/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Download extension (.zip)
+                </a>
+                <span class="install-time-note">Takes ~45 seconds (3 clicks) · Free forever</span>
+              </div>
+
+              <p class="install-sandbox-note">
+                Prefer to skip setup first?
+                <a class="link-chevron" style="font-size: 13.5px;" href="./demo.html"
+                  >Try the 30-second browser sandbox &rsaquo;</a
+                >
+              </p>
             </div>
 
+            <div class="install-preview" aria-label="Interactive 3-step Chrome install preview">
+              <div class="install-tabs" role="tablist" aria-label="Install walkthrough steps">
+                <button
+                  type="button"
+                  role="tab"
+                  class="install-tab is-active"
+                  aria-selected="true"
+                  data-install-step="1"
+                >
+                  1. Unzip folder
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="install-tab"
+                  aria-selected="false"
+                  data-install-step="2"
+                >
+                  2. Developer mode
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="install-tab"
+                  aria-selected="false"
+                  data-install-step="3"
+                >
+                  3. Load unpacked
+                </button>
+              </div>
+
+              <div class="install-stage">
+                <div data-install-panel="1">
+                  <div class="chrome-mock-bar" style="margin-bottom: 12px;">
+                    <span class="chrome-url">Downloads / diffloop-chrome-extension-v1.4.0</span>
+                    <span class="chip chip-pass">Ready to load</span>
+                  </div>
+                  <div class="mock-card">
+                    <div>
+                      <strong>diffloop-chrome-extension-v1.4.0/</strong>
+                      <div style="font-size: 12px; color: var(--ink-secondary); margin-top: 3px;">
+                        Contains <code>manifest.json</code>, <code>dashboard.html</code>, and
+                        self-contained local scripts.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div data-install-panel="2" hidden>
+                  <div class="chrome-mock-bar" style="margin-bottom: 12px;">
+                    <span class="chrome-url">chrome://extensions</span>
+                    <span class="toggle-pill">
+                      Developer mode
+                      <span class="toggle-track" aria-hidden="true">
+                        <span class="toggle-knob"></span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="mock-card">
+                    <span style="color: var(--ink-secondary);">
+                      Turning on Developer mode reveals the <strong>Load unpacked</strong> button in
+                      the top left of Chrome.
+                    </span>
+                  </div>
+                </div>
+
+                <div data-install-panel="3" hidden>
+                  <div class="chrome-mock-bar" style="margin-bottom: 12px;">
+                    <span class="mock-btn">Load unpacked</span>
+                    <span class="chip chip-pass">DiffLoop v1.4 Enabled</span>
+                  </div>
+                  <div class="mock-card">
+                    <div>
+                      <strong>Pin DiffLoop &amp; click Enable on this site</strong>
+                      <div style="font-size: 12px; color: var(--ink-secondary); margin-top: 3px;">
+                        Works right away on Gmail, Zendesk, Gorgias, Intercom, Freshdesk, and Front.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="install-stage-foot">
+                <span>Preview of the 3 Chrome clicks</span>
+                <button
+                  id="install-next-step-btn"
+                  type="button"
+                  class="link-chevron"
+                  style="background: none; border: none; padding: 0; font-size: 12.5px; cursor: pointer;"
+                >
+                  Next: Step 2 of 3 &rsaquo;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <details class="dev-source">
+            <summary>Developers: inspect or build from source &rsaquo;</summary>
             <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # 11 Vitest suites (46 tests)
+npm test          # 11 Vitest suites (48 tests)
 npm run build     # builds MV3 extension into dist/</pre>
-          </div>
+          </details>
         </div>
       </section>
     </main>

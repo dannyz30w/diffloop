@@ -24,6 +24,12 @@ export interface DiffHunk {
   removed?: boolean;
 }
 
+export type RuleScope =
+  | 'customer_replies'
+  | 'internal_notes'
+  | 'vip_escalations'
+  | 'all_channels';
+
 export type CaptureSource =
   | 'passive_copilot'
   | 'pasted_draft'
@@ -46,6 +52,7 @@ export interface CapturedDiff {
   tags: ErrorTag[];
   customTag?: string;
   qaNote?: string;
+  scope?: RuleScope;
   datasetId?: string;
   capturedBy?: string;
   captureSource?: CaptureSource;
@@ -67,9 +74,11 @@ export interface EvalCase {
   expectedHumanOutput: string;
   tags: ErrorTag[];
   qaNote?: string;
+  scope?: RuleScope;
   rubric: DeterministicRubric;
   createdAt?: string;
   lastMatchedAt?: string;
+  lastReviewedAt?: string;
   matchCount?: number;
 }
 

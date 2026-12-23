@@ -14,13 +14,14 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
   User,
   X,
 } from 'lucide-react';
-import { checkApproveConflicts } from '../core/ruleHealth';
+import { checkApproveConflicts, RULE_SCOPE_OPTIONS } from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
   approveCaptureToDataset,
@@ -34,7 +35,13 @@ import {
   saveSettings,
 } from '../core/storage';
 import { isTeamSyncConfigured, pullCapturesFromTeam } from '../core/teamSync';
-import type { CapturedDiff, ErrorTag, EvalDataset, WorkspaceSettings } from '../core/types';
+import type {
+  CapturedDiff,
+  ErrorTag,
+  EvalDataset,
+  RuleScope,
+  WorkspaceSettings,
+} from '../core/types';
 import { DiffViewer } from '../shared/DiffViewer';
 import { ERROR_TAG_META, formatRelativeTime } from '../shared/uiUtils';
 
@@ -69,6 +76,8 @@ export function ReviewQueueTab({
   const [selectedTags, setSelectedTags] = useState<ErrorTag[]>(['wrong_policy']);
   const [customTag, setCustomTag] = useState('');
   const [qaNote, setQaNote] = useState('');
+  const [selectedScope, setSelectedScope] = useState<RuleScope>('customer_replies');
+  const [overrideBlockingConflict, setOverrideBlockingConflict] = useState(false);
   const [targetDatasetId, setTargetDatasetId] = useState<string>('');
   const [newDatasetName, setNewDatasetName] = useState('Support QA Suite');
 
@@ -153,8 +162,17 @@ export function ReviewQueueTab({
       proposedRubric,
       selectedTargetDataset,
       oneOffCaptures,
+      selectedScope,
     );
-  }, [activeCapture, selectedTargetDataset, oneOffCaptures]);
+  }, [activeCapture, selectedTargetDataset, oneOffCaptures, selectedScope]);
+
+  const isApprovalBlocked = Boolean(
+    conflictReport?.hasBlockingConflicts && !overrideBlockingConflict,
+  );
+
+  useEffect(() => {
+    setOverrideBlockingConflict(false);
+  }, [activeCapture?.id, selectedScope, targetDatasetId]);
 
   useEffect(() => {
     setCustomRedactOpen(false);
@@ -162,6 +180,7 @@ export function ReviewQueueTab({
     setSelectedTags(activeCapture.tags.length > 0 ? activeCapture.tags : ['wrong_policy']);
     setCustomTag(activeCapture.customTag ?? '');
     setQaNote(activeCapture.qaNote ?? '');
+    setSelectedScope(activeCapture.scope ?? 'customer_replies');
     if (activeCapture.datasetId && datasets.some((d) => d.id === activeCapture.datasetId)) {
       setTargetDatasetId(activeCapture.datasetId);
     } else if (datasets.length > 0) {
@@ -250,7 +269,7 @@ export function ReviewQueueTab({
   }
 
   async function handleApprove(): Promise<void> {
-    if (!activeCapture || busy) return;
+    if (!activeCapture || busy || isApprovalBlocked) return;
     setBusy(true);
     try {
       const { dataset } = await approveCaptureToDataset(activeCapture.id, {
@@ -260,7 +279,9 @@ export function ReviewQueueTab({
         tags: selectedTags.length > 0 ? selectedTags : ['wrong_policy'],
         customTag,
         qaNote,
+        scope: selectedScope,
       });
+      setOverrideBlockingConflict(false);
       setFeedback(`Saved to ${dataset.name} (${dataset.version}).`);
       await onRefresh();
     } finally {
@@ -347,13 +368,26 @@ export function ReviewQueueTab({
 
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        void handleApprove();
+        if (!isApprovalBlocked) {
+          void handleApprove();
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeCapture, filtered, selectedTags, targetDatasetId, newDatasetName, customTag, qaNote, busy]);
+  }, [
+    activeCapture,
+    filtered,
+    selectedTags,
+    targetDatasetId,
+    newDatasetName,
+    customTag,
+    qaNote,
+    selectedScope,
+    isApprovalBlocked,
+    busy,
+  ]);
 
   const counts = useMemo(
     () => ({
@@ -871,7 +905,7 @@ export function ReviewQueueTab({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
                       Rule note (optional)
@@ -883,6 +917,27 @@ export function ReviewQueueTab({
                       placeholder="e.g., Return window is 30 days, not 14"
                       className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
                     />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="review-rule-scope"
+                      className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400"
+                    >
+                      Rule Scope
+                    </label>
+                    <select
+                      id="review-rule-scope"
+                      value={selectedScope}
+                      onChange={(e) => setSelectedScope(e.target.value as RuleScope)}
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                    >
+                      {RULE_SCOPE_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="space-y-1">
@@ -913,13 +968,16 @@ export function ReviewQueueTab({
                   </div>
                 </div>
 
-                {/* Live Rule Conflict & Golden Regression Check */}
+                {/* Live Rule Conflict & Golden Regression Check (Blocking vs Soft Warning) */}
                 {conflictReport && (conflictReport.checkedCasesCount > 0 || conflictReport.hasIssues) && (
                   <div
-                    className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
-                      conflictReport.hasIssues
-                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
-                        : 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
+                    role={conflictReport.hasBlockingConflicts ? 'alert' : 'status'}
+                    className={`rounded-lg border px-3.5 py-2.5 text-xs space-y-2 ${
+                      conflictReport.hasBlockingConflicts
+                        ? 'border-rose-500/45 bg-rose-500/[0.08] text-rose-950 dark:text-rose-200'
+                        : conflictReport.hasIssues
+                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+                          : 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
                     }`}
                   >
                     {!conflictReport.hasIssues ? (
@@ -936,20 +994,25 @@ export function ReviewQueueTab({
                       <>
                         <div className="flex items-center justify-between gap-2 flex-wrap font-semibold text-[11px]">
                           <span className="inline-flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            {conflictReport.hasBlockingConflicts ? (
+                              <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            )}
                             <span>
-                              Conflict check flagged{' '}
-                              {conflictReport.contradictions.length +
-                                conflictReport.goldenRegressions.length +
-                                conflictReport.oneOffWarnings.length}{' '}
-                              issue
-                              {conflictReport.contradictions.length +
-                                conflictReport.goldenRegressions.length +
-                                conflictReport.oneOffWarnings.length ===
-                              1
-                                ? ''
-                                : 's'}{' '}
-                              before approving
+                              {conflictReport.hasBlockingConflicts
+                                ? `Blocking conflict: ${conflictReport.blockingCount} hard conflict${
+                                    conflictReport.blockingCount === 1 ? '' : 's'
+                                  }${
+                                    conflictReport.warningCount > 0
+                                      ? ` + ${conflictReport.warningCount} warning${
+                                          conflictReport.warningCount === 1 ? '' : 's'
+                                        }`
+                                      : ''
+                                  }`
+                                : `Soft warning: ${conflictReport.warningCount} warning${
+                                    conflictReport.warningCount === 1 ? '' : 's'
+                                  } (non-blocking)`}
                             </span>
                           </span>
                           {conflictReport.goldenTotalCount > 0 && (
@@ -959,17 +1022,61 @@ export function ReviewQueueTab({
                             </span>
                           )}
                         </div>
-                        <ul className="space-y-0.5 pl-5 list-disc text-[11px] opacity-90">
+                        <ul className="space-y-1 text-[11px]">
                           {conflictReport.contradictions.map((item, idx) => (
-                            <li key={`c-${idx}`}>{item.summary}</li>
+                            <li key={`c-${idx}`} className="flex items-start gap-1.5">
+                              <span
+                                className={`mt-0.5 rounded px-1.5 py-0.25 font-mono text-[9.5px] font-semibold uppercase shrink-0 ${
+                                  item.severity === 'blocking'
+                                    ? 'bg-rose-600 text-white'
+                                    : 'bg-amber-500/20 text-amber-900 dark:text-amber-200'
+                                }`}
+                              >
+                                {item.severity === 'blocking' ? 'Blocking' : 'Warning'}
+                              </span>
+                              <span>{item.summary}</span>
+                            </li>
                           ))}
                           {conflictReport.goldenRegressions.map((item, idx) => (
-                            <li key={`g-${idx}`}>{item.summary}</li>
+                            <li key={`g-${idx}`} className="flex items-start gap-1.5">
+                              <span
+                                className={`mt-0.5 rounded px-1.5 py-0.25 font-mono text-[9.5px] font-semibold uppercase shrink-0 ${
+                                  item.severity === 'blocking'
+                                    ? 'bg-rose-600 text-white'
+                                    : 'bg-amber-500/20 text-amber-900 dark:text-amber-200'
+                                }`}
+                              >
+                                {item.severity === 'blocking' ? 'Blocking' : 'Warning'}
+                              </span>
+                              <span>{item.summary}</span>
+                            </li>
                           ))}
                           {conflictReport.oneOffWarnings.map((item, idx) => (
-                            <li key={`o-${idx}`}>{item.summary}</li>
+                            <li key={`o-${idx}`} className="flex items-start gap-1.5">
+                              <span className="mt-0.5 rounded bg-amber-500/20 px-1.5 py-0.25 font-mono text-[9.5px] font-semibold uppercase text-amber-900 dark:text-amber-200 shrink-0">
+                                Warning
+                              </span>
+                              <span>{item.summary}</span>
+                            </li>
                           ))}
                         </ul>
+
+                        {conflictReport.hasBlockingConflicts && (
+                          <div className="pt-2 border-t border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="opacity-85">
+                              Switch Rule Scope above if these belong to different channels, or
+                              confirm an override:
+                            </span>
+                            <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={overrideBlockingConflict}
+                                onChange={(e) => setOverrideBlockingConflict(e.target.checked)}
+                              />
+                              <span>Override blocking conflict</span>
+                            </label>
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
@@ -1031,28 +1138,31 @@ export function ReviewQueueTab({
                   <button
                     type="button"
                     onClick={() => void handleApprove()}
-                    disabled={busy}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-50 ${
-                      conflictReport?.hasIssues
-                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                        : 'bg-[#0071e3] hover:bg-[#0066cc] text-white'
+                    disabled={busy || isApprovalBlocked}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium transition cursor-pointer disabled:cursor-not-allowed ${
+                      isApprovalBlocked
+                        ? 'bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                        : conflictReport?.hasBlockingConflicts
+                          ? 'bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50'
+                          : conflictReport?.hasIssues
+                            ? 'bg-amber-600 hover:bg-amber-500 text-white disabled:opacity-50'
+                            : 'bg-[#0071e3] hover:bg-[#0066cc] text-white disabled:opacity-50'
                     }`}
                   >
-                    {conflictReport?.hasIssues ? (
+                    {isApprovalBlocked ? (
+                      <>
+                        <ShieldAlert className="w-4 h-4" />
+                        {`Approval Blocked (${conflictReport?.blockingCount ?? 0})`}
+                      </>
+                    ) : conflictReport?.hasBlockingConflicts ? (
+                      <>
+                        <ShieldAlert className="w-4 h-4" />
+                        {`Override & Approve (${conflictReport.blockingCount})`}
+                      </>
+                    ) : conflictReport?.hasIssues ? (
                       <>
                         <AlertTriangle className="w-4 h-4" />
-                        Approve Anyway (
-                        {conflictReport.contradictions.length +
-                          conflictReport.goldenRegressions.length +
-                          conflictReport.oneOffWarnings.length}{' '}
-                        Flag
-                        {conflictReport.contradictions.length +
-                          conflictReport.goldenRegressions.length +
-                          conflictReport.oneOffWarnings.length ===
-                        1
-                          ? ''
-                          : 's'}
-                        )
+                        {`Approve with Warning (${conflictReport.warningCount})`}
                       </>
                     ) : (
                       <>
