@@ -368,7 +368,7 @@ export function ReviewQueueTab({
 
   if (captures.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-8 sm:p-10 space-y-7 shadow-xs">
+      <div className="max-w-3xl mx-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-8 sm:p-9 space-y-6">
         <div className="space-y-2.5">
           <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.04]">
             <Inbox className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
@@ -382,35 +382,32 @@ export function ReviewQueueTab({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.025] p-4 space-y-1.5">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              Step 1 · Review
+        <ol className="divide-y divide-stone-200 dark:divide-zinc-800 border-y border-stone-200 dark:border-zinc-800 text-xs">
+          <li className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
+            <div className="sm:col-span-4 font-semibold text-stone-900 dark:text-stone-100">
+              <span className="font-mono text-stone-400 mr-2">1.</span>Check AI edits
             </div>
-            <div className="text-sm font-semibold">Check AI edits</div>
-            <p className="text-xs text-zinc-500 leading-relaxed">
+            <p className="sm:col-span-8 text-stone-600 dark:text-stone-400">
               See what changed, hide any leftover names, and pick why the AI got it wrong.
             </p>
-          </div>
-          <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.025] p-4 space-y-1.5">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              Step 2 · Organize
+          </li>
+          <li className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
+            <div className="sm:col-span-4 font-semibold text-stone-900 dark:text-stone-100">
+              <span className="font-mono text-stone-400 mr-2">2.</span>Save &amp; export rules
             </div>
-            <div className="text-sm font-semibold">Save &amp; export rules</div>
-            <p className="text-xs text-zinc-500 leading-relaxed">
+            <p className="sm:col-span-8 text-stone-600 dark:text-stone-400">
               Turn approved fixes into paste-ready AI rules, CSV spreadsheets, or test files.
             </p>
-          </div>
-          <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.025] p-4 space-y-1.5">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-              Step 3 · Test
+          </li>
+          <li className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
+            <div className="sm:col-span-4 font-semibold text-stone-900 dark:text-stone-100">
+              <span className="font-mono text-stone-400 mr-2">3.</span>Verify improvements
             </div>
-            <div className="text-sm font-semibold">Verify improvements</div>
-            <p className="text-xs text-zinc-500 leading-relaxed">
+            <p className="sm:col-span-8 text-stone-600 dark:text-stone-400">
               Batch-check drafts offline or compare prompts with Ollama / OpenAI.
             </p>
-          </div>
-        </div>
+          </li>
+        </ol>
 
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <button

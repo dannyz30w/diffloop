@@ -355,6 +355,8 @@
         border: 1px solid var(--rule);
         background: var(--subtle);
         color: var(--ink);
+        white-space: nowrap;
+        flex-shrink: 0;
       }
       .chip-pass {
         border-color: var(--ins-border);
@@ -765,7 +767,7 @@
 cd diffloop
 npm install
 npm test          # 11 Vitest suites (45 tests)
-npm run build     # builds HTML + single-file MV3 scripts into dist/</pre>
+npm run build     # builds MV3 extension into dist/</pre>
         </div>
       </section>
     </main>
