@@ -9,7 +9,7 @@
       content="DiffLoop Privacy Policy: 100% local-first Chrome Manifest V3 extension with client-side PII redaction and zero developer servers."
     />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#faf9f6" />
     <link rel="canonical" href="https://diffloop.vercel.app/privacy" />
     <meta property="og:site_name" content="DiffLoop" />
     <meta property="og:type" content="website" />
@@ -26,14 +26,16 @@
     <link rel="icon" type="image/png" href="./icons/icon-32.png" />
     <style>
       :root {
-        color-scheme: dark;
-        --bg: #09090b;
-        --surface: #111114;
-        --border: #27272a;
-        --text: #f4f4f5;
-        --muted: #a1a1aa;
-        --dim: #71717a;
-        --emerald: #34d399;
+        color-scheme: light;
+        --paper: #faf9f6;
+        --white: #ffffff;
+        --subtle: #f3f1ec;
+        --rule: #e4e1d8;
+        --ink: #161614;
+        --muted: #55534c;
+        --dim: #78756d;
+        --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+        --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       }
       * {
@@ -41,25 +43,26 @@
       }
       body {
         margin: 0;
-        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background: var(--bg);
-        color: var(--text);
-        line-height: 1.6;
+        font-family: var(--sans);
+        background: var(--paper);
+        color: var(--ink);
+        line-height: 1.65;
         -webkit-font-smoothing: antialiased;
       }
       a {
-        color: var(--text);
+        color: var(--ink);
       }
-      .container {
-        max-width: 780px;
+      .wrap {
+        max-width: 740px;
         margin: 0 auto;
         padding: 0 24px;
       }
       header {
-        border-bottom: 1px solid var(--border);
-        padding: 14px 0;
+        border-bottom: 1px solid var(--rule);
+        background: var(--paper);
       }
       .nav {
+        height: 62px;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -67,125 +70,108 @@
         flex-wrap: wrap;
       }
       .brand {
-        display: flex;
+        display: inline-flex;
         align-items: center;
         gap: 10px;
         font-weight: 700;
-        font-size: 14px;
+        font-size: 15px;
         text-decoration: none;
       }
-      .logo {
+      .mark {
         width: 26px;
         height: 26px;
-        border-radius: 7px;
-        background: var(--text);
-        color: var(--bg);
+        border-radius: 5px;
+        background: var(--ink);
+        color: var(--white);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-family: var(--mono);
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 700;
       }
       .nav-links {
         display: flex;
         align-items: center;
-        gap: 16px;
-        font-size: 13px;
-        color: var(--muted);
+        gap: 20px;
+        font-size: 14px;
       }
       .nav-links a {
         color: var(--muted);
         text-decoration: none;
       }
       .nav-links a:hover {
-        color: var(--text);
+        color: var(--ink);
       }
       main {
-        padding: 40px 0 56px;
-      }
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        border: 1px solid rgba(52, 211, 153, 0.35);
-        background: rgba(52, 211, 153, 0.08);
-        color: var(--emerald);
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-size: 12px;
-        font-weight: 600;
-        margin-bottom: 14px;
+        padding: 48px 0 64px;
       }
       h1 {
+        font-family: var(--serif);
+        font-weight: 400;
         margin: 0 0 8px;
-        font-size: 28px;
+        font-size: 32px;
         letter-spacing: -0.02em;
       }
       .updated {
         color: var(--dim);
-        font-size: 13px;
-        margin: 0 0 28px;
+        font-size: 13.5px;
+        margin: 0 0 32px;
       }
-      .card {
-        border: 1px solid var(--border);
-        background: var(--surface);
-        border-radius: 12px;
-        padding: 20px 22px;
-        margin-bottom: 16px;
+      .policy-section {
+        padding: 22px 0;
+        border-top: 1px solid var(--rule);
       }
       h2 {
         margin: 0 0 8px;
-        font-size: 15px;
+        font-size: 16px;
         font-weight: 600;
       }
       p,
       li {
         color: var(--muted);
-        font-size: 14px;
-        margin: 0 0 8px;
+        font-size: 14.5px;
+        margin: 0 0 10px;
       }
       p:last-child,
       ul:last-child {
         margin-bottom: 0;
       }
       ul {
-        margin: 6px 0 0;
+        margin: 8px 0 0;
         padding-left: 20px;
       }
       code {
         font-family: var(--mono);
-        font-size: 12px;
-        background: #18181b;
-        border: 1px solid var(--border);
+        font-size: 12.5px;
+        background: var(--subtle);
+        border: 1px solid var(--rule);
         border-radius: 4px;
         padding: 1px 5px;
-        color: var(--text);
+        color: var(--ink);
       }
       footer {
-        border-top: 1px solid var(--border);
-        padding: 20px 0;
+        border-top: 1px solid var(--rule);
+        padding: 24px 0 40px;
         display: flex;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 12px;
-        font-size: 12px;
+        font-size: 13px;
         color: var(--dim);
       }
       footer a {
         color: var(--muted);
-        text-decoration: none;
-      }
-      footer a:hover {
-        color: var(--text);
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
     </style>
   </head>
   <body>
     <header>
-      <div class="container nav">
+      <div class="wrap nav">
         <a class="brand" href="./index.html">
-          <span class="logo">ΔL</span>
+          <span class="mark">ΔL</span>
           <span>DiffLoop</span>
         </a>
         <nav class="nav-links">
@@ -197,23 +183,22 @@
       </div>
     </header>
 
-    <main class="container">
-      <div class="badge">100% Local-First · Zero Developer Servers</div>
+    <main class="wrap">
       <h1>DiffLoop Privacy Policy</h1>
       <p class="updated">Last updated: December 22, 2026</p>
 
-      <div class="card">
+      <div class="policy-section">
         <h2>1. Summary</h2>
         <p>
           DiffLoop is an open-source, client-side Chrome extension and local browser workbench. The
           developer operates zero cloud servers, zero analytics trackers, zero remote telemetry, and
-          zero user accounts. All captured edits, test sets, evaluation runs, and settings are
-          stored strictly inside your own browser using <code>IndexedDB</code> and
+          zero user accounts. All captured edits, test sets, evaluation runs, and settings stay
+          strictly inside your own browser using <code>IndexedDB</code> and
           <code>chrome.storage.local</code>.
         </p>
       </div>
 
-      <div class="card">
+      <div class="policy-section">
         <h2>2. Data Processed Locally in Your Browser</h2>
         <p>
           When you explicitly enable DiffLoop on a website (such as Gmail, Zendesk, Gorgias,
@@ -241,7 +226,7 @@
         </ul>
       </div>
 
-      <div class="card">
+      <div class="policy-section">
         <h2>3. Optional External Connections Configured by You</h2>
         <p>
           Nothing leaves your browser by default. Outbound network requests happen only if you
@@ -264,7 +249,7 @@
         </ul>
       </div>
 
-      <div class="card">
+      <div class="policy-section">
         <h2>4. Chrome Web Store User Data Policy Compliance</h2>
         <p>
           DiffLoop complies with the Chrome Web Store User Data Policy, including the Limited Use
@@ -274,17 +259,18 @@
         </p>
       </div>
 
-      <div class="card">
+      <div class="policy-section">
         <h2>5. Your Control &amp; Data Deletion</h2>
         <p>
           You control 100% of your data at all times. You can delete individual captures, export
           backups, or wipe every local record instantly via
-          <strong>Workbench -&gt; Settings -&gt; Reset All Data</strong>, revoke site permissions
-          in Chrome at any time, or uninstall the extension to remove all extension storage.
+          <strong>Workbench -&gt; Settings -&gt; Backups &amp; Reset -&gt; Reset All Data</strong>,
+          revoke site permissions in Chrome at any time, or uninstall the extension to remove all
+          extension storage.
         </p>
       </div>
 
-      <div class="card">
+      <div class="policy-section">
         <h2>6. Open-Source Verification &amp; Contact</h2>
         <p>
           DiffLoop is MIT-licensed and publicly auditable at
@@ -298,7 +284,7 @@
       </div>
     </main>
 
-    <footer class="container">
+    <footer class="wrap">
       <span>DiffLoop · Local-First Chrome MV3 Extension</span>
       <span>
         <a href="./index.html">Home</a> ·

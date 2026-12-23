@@ -284,8 +284,8 @@ export function SidepanelApp() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100 p-4 space-y-4">
-      <header className="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800">
+    <div className="min-h-screen bg-[#faf9f6] text-[#161614] dark:bg-[#111110] dark:text-zinc-100 p-4 space-y-4">
+      <header className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-zinc-800">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-[11px] font-bold">
             ΔL
@@ -308,7 +308,7 @@ export function SidepanelApp() {
 
       {/* Standalone Web Preview Info Banner */}
       {(typeof chrome === 'undefined' || !chrome.tabs?.query) && (
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 text-[11px] text-zinc-500 space-y-1">
+        <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-3.5 text-[11px] text-zinc-500 space-y-1">
           <div className="font-semibold text-zinc-700 dark:text-zinc-300">
             Side Panel Preview Mode
           </div>
@@ -322,7 +322,7 @@ export function SidepanelApp() {
 
       {/* Active Tab Host Permission & Connection Card */}
       {tabStatus && (
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 space-y-2.5">
+        <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-3.5 space-y-2.5">
           {tabStatus.isSystemPage ? (
             <div className="text-[11px] text-zinc-500 flex items-center gap-2">
               <Globe className="w-3.5 h-3.5 shrink-0" />
@@ -362,13 +362,13 @@ export function SidepanelApp() {
       )}
 
       {/* Capture Toggle & PII Shield Status */}
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-3.5 space-y-3">
+      <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold">Auto-Capture</span>
           <button
             type="button"
             onClick={() => void toggleCapture()}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition ${
               settings?.captureEnabled
                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                 : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'

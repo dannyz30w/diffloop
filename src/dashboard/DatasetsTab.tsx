@@ -225,7 +225,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
       </div>
 
       {/* Unified Test Set Bar & Compact Export Strip */}
-      <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-5 space-y-4">
+      <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -517,7 +517,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
         </div>
 
         {/* Right Pane: Ready-to-Paste Prompt Rules */}
-        <div className="lg:col-span-5 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-5 sm:p-6 space-y-4">
+        <div className="lg:col-span-5 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h2 className="text-xs font-semibold flex items-center gap-1.5">
               <FileCode2 className="w-3.5 h-3.5 text-zinc-500" />
@@ -649,7 +649,7 @@ function CaseRubricCard({
       .filter(Boolean);
 
   return (
-    <div className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-5 space-y-4">
+    <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono font-semibold">Case #{index + 1}</span>

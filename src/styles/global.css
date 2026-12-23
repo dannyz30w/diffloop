@@ -9,9 +9,14 @@
     text-rendering: optimizeLegibility;
   }
 
+  body {
+    background-color: #faf9f6;
+    color: #161614;
+  }
+
   .dark body {
-    background-color: #08090a;
-    color: #f7f8f8;
+    background-color: #111110;
+    color: #f4f4f2;
   }
 
   button:focus,
@@ -27,7 +32,7 @@
   select:focus-visible,
   input:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #71717a;
+    outline: 2px solid #52525b;
     outline-offset: 2px;
   }
 }

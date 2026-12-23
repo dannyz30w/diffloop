@@ -14,7 +14,7 @@
     />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="application-name" content="DiffLoop" />
-    <meta name="theme-color" content="#08090a" />
+    <meta name="theme-color" content="#faf9f6" />
     <link rel="canonical" href="https://diffloop.vercel.app/" />
     <meta property="og:site_name" content="DiffLoop" />
     <meta property="og:type" content="website" />
@@ -42,17 +42,23 @@
     <script type="module" src="/src/landing/heroDemo.ts"></script>
     <style>
       :root {
-        color-scheme: dark;
-        --bg: #08090a;
-        --surface: #101114;
-        --surface-elevated: #15171b;
-        --border: rgba(255, 255, 255, 0.08);
-        --border-strong: rgba(255, 255, 255, 0.14);
-        --text: #f7f8f8;
-        --muted: #9ca3af;
-        --dim: #71717a;
-        --emerald: #34d399;
-        --rose: #fb7185;
+        color-scheme: light;
+        --paper: #faf9f6;
+        --white: #ffffff;
+        --subtle: #f3f1ec;
+        --rule: #e4e1d8;
+        --rule-strong: #cfcbb9;
+        --ink: #161614;
+        --muted: #55534c;
+        --dim: #78756d;
+        --del-bg: #fff1f2;
+        --del-border: #fecdd3;
+        --del-ink: #9f1239;
+        --ins-bg: #ecfdf5;
+        --ins-border: #a7f3d0;
+        --ins-ink: #065f46;
+        --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+        --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       }
       * {
@@ -63,14 +69,11 @@
       }
       body {
         margin: 0;
-        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background:
-          radial-gradient(ellipse 65% 42% at 50% -10%, rgba(16, 185, 129, 0.11), transparent 72%),
-          var(--bg);
-        color: var(--text);
+        font-family: var(--sans);
+        background: var(--paper);
+        color: var(--ink);
         line-height: 1.6;
         -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
       }
       a {
         color: inherit;
@@ -79,59 +82,53 @@
       a:focus-visible,
       button:focus-visible,
       summary:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.45);
+        outline: 2px solid var(--ink);
         outline-offset: 2px;
       }
-      .container {
-        max-width: 1080px;
+      .wrap {
+        max-width: 1020px;
         margin: 0 auto;
         padding: 0 28px;
       }
 
-      /* Sticky Glass Header */
+      /* Plain Flat Editorial Header */
       header {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        border-bottom: 1px solid var(--border);
-        background: rgba(8, 9, 10, 0.78);
-        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--rule);
+        background: var(--paper);
       }
       .nav {
-        height: 64px;
+        height: 62px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 20px;
       }
       .brand {
-        display: flex;
+        display: inline-flex;
         align-items: center;
         gap: 10px;
-        font-weight: 600;
+        font-weight: 700;
         font-size: 15px;
-        letter-spacing: -0.01em;
+        letter-spacing: -0.015em;
       }
-      .logo {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-        background: var(--text);
-        color: var(--bg);
+      .mark {
+        width: 26px;
+        height: 26px;
+        border-radius: 5px;
+        background: var(--ink);
+        color: var(--white);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         font-family: var(--mono);
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 700;
       }
-      .version {
+      .ver {
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 11.5px;
+        font-weight: 400;
         color: var(--dim);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 2px 8px;
       }
       .nav-links {
         display: flex;
@@ -140,245 +137,212 @@
         font-size: 14px;
         color: var(--muted);
       }
-      .nav-links a {
-        transition: color 0.15s ease;
-      }
       .nav-links a:hover {
-        color: var(--text);
+        color: var(--ink);
       }
-      .nav-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .gh-btn {
+      .nav-cta {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 7px 12px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.03);
-        color: var(--muted);
+        padding: 7px 13px;
+        border-radius: 6px;
+        background: var(--ink);
+        color: var(--white);
         font-size: 13px;
-        font-weight: 500;
-        transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+        font-weight: 600;
       }
-      .gh-btn:hover {
-        color: var(--text);
-        border-color: var(--border-strong);
-        background: rgba(255, 255, 255, 0.06);
-      }
-      .gh-icon {
-        width: 15px;
-        height: 15px;
-        fill: currentColor;
-        flex-shrink: 0;
+      .nav-cta:hover {
+        background: #2c2c28;
       }
 
-      /* Buttons */
+      /* Left-Aligned Editorial Hero */
+      .hero {
+        padding: 64px 0 40px;
+      }
+      h1 {
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: clamp(34px, 4.8vw, 52px);
+        line-height: 1.1;
+        letter-spacing: -0.025em;
+        margin: 0 0 18px;
+        max-width: 720px;
+        color: var(--ink);
+      }
+      .lead {
+        font-size: 17.5px;
+        line-height: 1.6;
+        color: var(--muted);
+        max-width: 620px;
+        margin: 0 0 28px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
       .btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        padding: 11px 20px;
-        border-radius: 999px;
+        gap: 7px;
+        padding: 10px 18px;
+        border-radius: 6px;
         font-size: 14px;
         font-weight: 600;
         border: 1px solid transparent;
         cursor: pointer;
-        transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+        transition: background-color 0.12s ease, border-color 0.12s ease;
       }
       .btn-sm {
-        padding: 7px 14px;
+        padding: 8px 14px;
         font-size: 13px;
       }
       .btn-primary {
-        background: var(--text);
-        color: var(--bg);
+        background: var(--ink);
+        color: var(--white);
       }
       .btn-primary:hover {
-        background: #e4e4e7;
+        background: #2c2c28;
       }
       .btn-secondary {
-        background: rgba(255, 255, 255, 0.04);
-        border-color: var(--border-strong);
-        color: var(--text);
+        background: var(--white);
+        border-color: var(--rule-strong);
+        color: var(--ink);
       }
       .btn-secondary:hover {
-        background: rgba(255, 255, 255, 0.08);
+        background: var(--subtle);
       }
-
-      /* Hero */
-      .hero {
-        padding: 76px 0 48px;
-        text-align: center;
-      }
-      .eyebrow {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 14px;
-        border-radius: 999px;
-        border: 1px solid rgba(52, 211, 153, 0.25);
-        background: rgba(52, 211, 153, 0.07);
-        color: #6ee7b7;
-        font-size: 12.5px;
+      .text-link {
+        font-size: 14px;
         font-weight: 500;
-        margin-bottom: 24px;
-      }
-      .eyebrow-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
-        background: var(--emerald);
-      }
-      h1 {
-        font-size: clamp(36px, 5.2vw, 56px);
-        line-height: 1.08;
-        letter-spacing: -0.035em;
-        margin: 0 auto 20px;
-        max-width: 780px;
-        background: linear-gradient(180deg, #ffffff 30%, #a1a1aa 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-      .lead {
         color: var(--muted);
-        font-size: clamp(16px, 2vw, 18.5px);
-        line-height: 1.65;
-        max-width: 610px;
-        margin: 0 auto 32px;
+        padding: 8px 10px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-color: var(--rule-strong);
       }
-      .hero-actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 12px;
-        margin-bottom: 20px;
+      .text-link:hover {
+        color: var(--ink);
+        text-decoration-color: var(--ink);
       }
-      .hero-meta {
+      .hero-note {
         font-size: 13px;
         color: var(--dim);
       }
 
-      /* Interactive Hero Window */
-      .showcase-wrap {
-        padding: 16px 0 88px;
-      }
-      .window {
-        border-radius: 18px;
-        border: 1px solid var(--border-strong);
-        background: var(--surface);
-        box-shadow: 0 32px 80px -24px rgba(0, 0, 0, 0.75);
+      /* Flat GitHub-Style Interactive Diff Sheet (No fake macOS dots, no glows) */
+      .demo-sheet {
+        margin: 8px 0 64px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        background: var(--white);
         overflow: hidden;
       }
-      .window-bar {
+      .demo-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        padding: 14px 22px;
-        border-bottom: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.02);
+        padding: 11px 20px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--subtle);
         font-size: 12.5px;
         color: var(--muted);
       }
-      .window-bar-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
+      .demo-bar code {
+        background: var(--white);
+        border: 1px solid var(--rule);
+        padding: 2px 7px;
+        border-radius: 4px;
+        color: var(--ink);
+        font-size: 12px;
       }
-      .window-dots {
-        display: inline-flex;
-        gap: 6px;
-      }
-      .window-dots span {
-        width: 9px;
-        height: 9px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.14);
-      }
-      .window-grid {
+      .demo-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        grid-template-columns: 1fr 1fr;
       }
-      .window-col {
-        padding: 28px;
+      .demo-col {
+        padding: 24px;
         display: flex;
         flex-direction: column;
-        gap: 18px;
+        gap: 16px;
       }
-      .window-col + .window-col {
-        border-left: 1px solid var(--border);
+      .demo-col + .demo-col {
+        border-left: 1px solid var(--rule);
       }
-      .col-kicker {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted);
+      .col-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink);
       }
-      .ticket-pill {
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.025);
-        padding: 14px 16px;
-        font-size: 13.5px;
-        color: #d4d4d8;
-      }
-      .ticket-pill-label {
-        font-size: 11px;
+      .meta-mono {
         font-family: var(--mono);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-size: 11.5px;
+        font-weight: 400;
         color: var(--dim);
-        margin-bottom: 4px;
       }
-      .diff-stack {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .diff-card {
-        border-radius: 12px;
-        padding: 14px 16px;
+      .context-line {
+        padding: 12px 14px;
+        border-radius: 6px;
+        background: var(--paper);
+        border: 1px solid var(--rule);
         font-size: 13.5px;
-        line-height: 1.6;
+        color: var(--muted);
       }
-      .diff-card-bad {
-        border: 1px solid rgba(251, 113, 133, 0.25);
-        background: rgba(251, 113, 133, 0.06);
-        color: #fecdd3;
+      .context-line strong {
+        color: var(--ink);
+        font-weight: 600;
       }
-      .diff-card-good {
-        border: 1px solid rgba(52, 211, 153, 0.25);
-        background: rgba(52, 211, 153, 0.06);
-        color: #d1fae5;
+      .diff-block {
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        overflow: hidden;
+        font-size: 13.5px;
+        line-height: 1.55;
       }
-      .diff-card-tag {
+      .diff-row {
+        padding: 12px 14px;
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        gap: 8px;
+      }
+      .diff-row-del {
+        background: var(--del-bg);
+        color: var(--del-ink);
+        border-bottom: 1px solid var(--del-border);
+      }
+      .diff-row-ins {
+        background: var(--ins-bg);
+        color: var(--ins-ink);
+      }
+      .diff-sign {
+        font-family: var(--mono);
+        font-weight: 700;
+        user-select: none;
+      }
+      .diff-tag {
+        display: block;
         font-size: 11px;
         font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-bottom: 6px;
-        opacity: 0.85;
+        margin-bottom: 2px;
+        opacity: 0.8;
       }
-      .rule-box {
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.025);
-        padding: 16px;
+      .rule-text {
+        padding: 12px 14px;
+        border-left: 3px solid var(--ink);
+        background: var(--paper);
         font-size: 14px;
-        color: var(--text);
-        line-height: 1.6;
+        color: var(--ink);
       }
-      .chip-row {
+      .token-row {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
@@ -386,494 +350,432 @@
       .chip {
         font-family: var(--mono);
         font-size: 11.5px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.04);
-        color: #d4d4d8;
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--rule);
+        background: var(--subtle);
+        color: var(--ink);
       }
       .chip-pass {
-        border-color: rgba(52, 211, 153, 0.35);
-        background: rgba(52, 211, 153, 0.12);
-        color: #6ee7b7;
+        border-color: var(--ins-border);
+        background: var(--ins-bg);
+        color: var(--ins-ink);
+        font-weight: 600;
       }
       .chip-fail {
-        border-color: rgba(251, 113, 133, 0.35);
-        background: rgba(251, 113, 133, 0.12);
-        color: #fda4af;
+        border-color: var(--del-border);
+        background: var(--del-bg);
+        color: var(--del-ink);
+        font-weight: 600;
       }
       .ticket2-box {
-        border-radius: 12px;
-        border: 1px solid rgba(251, 113, 133, 0.35);
-        background: rgba(251, 113, 133, 0.06);
-        padding: 14px 16px;
+        border-radius: 6px;
+        border: 1px solid var(--del-border);
+        background: var(--del-bg);
+        padding: 12px 14px;
         font-size: 13.5px;
-        line-height: 1.6;
-        color: var(--text);
-        transition: border-color 0.2s ease, background-color 0.2s ease;
+        line-height: 1.55;
+        color: var(--ink);
       }
-      .window-cta-row {
+      .demo-foot {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        padding-top: 4px;
+        padding-top: 2px;
       }
 
-      /* Calm Spacious Sections */
+      /* Borderless Editorial Sections (No Card Soup) */
       section {
-        padding: 80px 0;
-        border-top: 1px solid var(--border);
-      }
-      .section-head {
-        max-width: 600px;
-        margin-bottom: 44px;
-      }
-      .section-kicker {
-        font-size: 12.5px;
-        font-weight: 600;
-        color: var(--emerald);
-        margin-bottom: 10px;
-        letter-spacing: 0.02em;
+        padding: 56px 0;
+        border-top: 1px solid var(--rule);
       }
       h2 {
-        font-size: clamp(24px, 3.2vw, 32px);
-        line-height: 1.2;
-        letter-spacing: -0.025em;
-        margin: 0 0 12px;
-        color: var(--text);
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: 26px;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+        margin: 0 0 28px;
+        color: var(--ink);
       }
-      .section-sub {
+      .step-list {
+        list-style: none;
         margin: 0;
-        font-size: 15.5px;
-        color: var(--muted);
+        padding: 0;
       }
-
-      /* 3-Step Bento */
-      .steps-grid {
+      .step-item {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 20px;
+        grid-template-columns: 240px 1fr;
+        gap: 24px;
+        padding: 20px 0;
+        border-top: 1px solid var(--rule);
       }
-      .step-card {
-        border-radius: 16px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        padding: 28px;
+      .step-item:first-child {
+        border-top: none;
+        padding-top: 0;
       }
-      .step-num {
+      .step-title {
+        font-weight: 600;
+        font-size: 15px;
+        color: var(--ink);
+      }
+      .step-title span {
         font-family: var(--mono);
         font-size: 12px;
         color: var(--dim);
-        margin-bottom: 14px;
+        margin-right: 10px;
       }
-      .step-card h3 {
-        margin: 0 0 8px;
-        font-size: 17px;
-        font-weight: 600;
-        letter-spacing: -0.01em;
-      }
-      .step-card p {
+      .step-desc {
         margin: 0;
-        font-size: 14.5px;
+        font-size: 15px;
         color: var(--muted);
-        line-height: 1.6;
       }
 
-      /* 2x2 Feature Grid */
-      .features-grid {
+      /* Plain Two-Column Editorial Details */
+      .two-col {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 20px;
+        grid-template-columns: 1fr 1fr;
+        gap: 36px 48px;
       }
-      .feature-card {
-        border-radius: 16px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        padding: 28px;
-      }
-      .feature-card h3 {
-        margin: 0 0 8px;
-        font-size: 16.5px;
+      .detail h3 {
+        margin: 0 0 6px;
+        font-size: 15.5px;
         font-weight: 600;
+        color: var(--ink);
       }
-      .feature-card p {
+      .detail p {
         margin: 0;
         font-size: 14.5px;
         color: var(--muted);
-        line-height: 1.65;
       }
 
-      /* Clean Install + Bottom CTA */
-      .cta-panel {
-        border-radius: 20px;
-        border: 1px solid var(--border-strong);
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
-        padding: 48px 32px;
-        text-align: center;
-      }
-      .cta-panel h2 {
-        margin-bottom: 12px;
-      }
-      .cta-panel p {
-        color: var(--muted);
-        font-size: 15.5px;
-        max-width: 520px;
-        margin: 0 auto 28px;
-      }
-      details.install-drawer {
-        max-width: 680px;
-        margin: 28px auto 0;
-        text-align: left;
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        padding: 14px 18px;
-      }
-      details.install-drawer summary {
-        cursor: pointer;
-        font-size: 13.5px;
-        font-weight: 500;
-        color: var(--muted);
-        list-style: none;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      details.install-drawer summary:hover {
-        color: var(--text);
-      }
-      details.install-drawer[open] summary {
-        color: var(--text);
-        margin-bottom: 14px;
+      /* Plain Install Block */
+      .install-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 36px;
+        align-items: start;
       }
       .install-steps {
-        margin: 0 0 14px;
+        margin: 0;
         padding-left: 18px;
-        font-size: 13.5px;
+        font-size: 14.5px;
         color: var(--muted);
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 10px;
+      }
+      .install-steps a {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       pre.cli {
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 14px 16px;
+        margin: 0;
+        background: var(--white);
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        padding: 16px 18px;
         font-family: var(--mono);
         font-size: 12.5px;
         line-height: 1.65;
-        color: #d4d4d8;
+        color: var(--ink);
         overflow-x: auto;
         white-space: pre-wrap;
         word-break: break-word;
-        margin: 0;
       }
       code {
         font-family: var(--mono);
-        background: rgba(255, 255, 255, 0.07);
-        padding: 2px 6px;
-        border-radius: 5px;
+        background: var(--subtle);
+        padding: 1px 5px;
+        border-radius: 4px;
         font-size: 0.9em;
       }
+
       footer {
-        border-top: 1px solid var(--border);
-        padding: 28px 0 40px;
-        color: var(--dim);
+        border-top: 1px solid var(--rule);
+        padding: 24px 0 40px;
         font-size: 13px;
+        color: var(--dim);
         display: flex;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 14px;
+        gap: 12px;
       }
       footer a {
         color: var(--muted);
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       footer a:hover {
-        color: var(--text);
+        color: var(--ink);
       }
-      @media (max-width: 760px) {
-        .container {
+
+      @media (max-width: 780px) {
+        .wrap {
           padding: 0 20px;
         }
         .nav-links {
           display: none;
         }
         .hero {
-          padding: 52px 0 36px;
+          padding: 40px 0 28px;
         }
-        .window-col {
-          padding: 20px;
-        }
-        .window-col + .window-col {
-          border-left: none;
-          border-top: 1px solid var(--border);
-        }
-        .features-grid {
+        .demo-grid,
+        .two-col,
+        .install-grid,
+        .step-item {
           grid-template-columns: 1fr;
         }
-        section {
-          padding: 56px 0;
+        .demo-col + .demo-col {
+          border-left: none;
+          border-top: 1px solid var(--rule);
         }
-        .cta-panel {
-          padding: 36px 20px;
+        .step-item {
+          gap: 8px;
+        }
+        section {
+          padding: 40px 0;
         }
       }
     </style>
   </head>
   <body>
     <header>
-      <div class="container nav">
+      <div class="wrap nav">
         <a class="brand" href="./index.html">
-          <span class="logo">ΔL</span>
+          <span class="mark">ΔL</span>
           <span>DiffLoop</span>
-          <span class="version">v1.4.0</span>
+          <span class="ver">v1.4.0</span>
         </a>
         <nav class="nav-links" aria-label="Main navigation">
-          <a href="#how-it-works">How it works</a>
           <a href="./demo.html">Sandbox</a>
           <a href="./dashboard.html">Workbench</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="https://github.com/dannyz30w/diffloop" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
-        <div class="nav-actions">
+        <a class="nav-cta" href="./demo.html">Try Sandbox</a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="hero">
+        <h1>Turn manual fixes to AI drafts into prompt rules and tests.</h1>
+        <p class="lead">
+          DiffLoop is a free Chrome extension and local workbench that records when you fix a bad AI
+          reply, masks customer PII on your device, and turns recurring edits into reusable prompt
+          guardrails and regression checks.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="./demo.html">Try 30-second sandbox</a>
+          <a class="btn btn-secondary" href="./dashboard.html">Open workbench</a>
           <a
-            class="gh-btn"
+            class="text-link"
             href="https://github.com/dannyz30w/diffloop"
             target="_blank"
             rel="noreferrer"
           >
-            <svg class="gh-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.11.79-.25.79-.56v-2.16c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-            </svg>
-            <span>GitHub</span>
+            Source on GitHub
           </a>
-          <a class="btn btn-primary btn-sm" href="./demo.html">Try Sandbox</a>
         </div>
-      </div>
-    </header>
-
-    <main>
-      <div class="container hero">
-        <div class="eyebrow">
-          <span class="eyebrow-dot"></span>
-          <span>100% local in your browser · Free &amp; open source</span>
-        </div>
-        <h1>Stop fixing the same AI mistakes twice.</h1>
-        <p class="lead">
-          DiffLoop watches when you edit a flawed AI reply, hides private customer details on your
-          device, and turns your fix into a reusable prompt rule and test.
-        </p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="./demo.html">Try 30-Second Sandbox</a>
-          <a class="btn btn-secondary" href="./dashboard.html">Open Workbench</a>
-        </div>
-        <div class="hero-meta">
-          Works across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT &amp; Claude
+        <div class="hero-note">
+          Runs locally in your browser with zero accounts or cloud servers. Works across Gmail,
+          Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude.
         </div>
       </div>
 
-      <!-- Single Cohesive Interactive Product Window -->
-      <div class="container showcase-wrap">
-        <div class="window">
-          <div class="window-bar">
-            <div class="window-bar-left">
-              <span class="window-dots" aria-hidden="true">
-                <span></span><span></span><span></span>
-              </span>
-              <span style="font-family: var(--mono); color: var(--text);">acme.zendesk.com</span>
-              <span>Live Example: Edit to Tested Rule</span>
+      <!-- Flat Interactive Diff Sheet -->
+      <div class="demo-sheet" aria-label="Live ticket to rule example">
+        <div class="demo-bar">
+          <span>
+            <code>acme.zendesk.com</code> · Live example of one edited ticket becoming a tested rule
+          </span>
+          <span style="color: var(--ins-ink); font-weight: 600;">PII masked before saving</span>
+        </div>
+
+        <div class="demo-grid">
+          <div class="demo-col">
+            <div class="col-head">
+              <span>1. Rep edits a flawed Zendesk draft</span>
+              <span class="meta-mono">90% changed</span>
             </div>
-            <span style="color: var(--emerald); font-weight: 500;">PII auto-masked on device</span>
-          </div>
 
-          <div class="window-grid">
-            <!-- Left: Clean Before vs After -->
-            <div class="window-col">
-              <div class="col-kicker">
-                <span>1. Rep fixes a flawed Zendesk draft</span>
-                <span style="font-family: var(--mono); color: var(--emerald);">90% edited</span>
-              </div>
+            <div class="context-line">
+              <strong>Ticket #1:</strong> Export crashes whenever I download a CSV on [ORDER_1]
+              ([EMAIL_1]).
+            </div>
 
-              <div class="ticket-pill">
-                <div class="ticket-pill-label">Ticket #1</div>
-                Export crashes whenever I download a CSV on [ORDER_1] ([EMAIL_1]).
-              </div>
-
-              <div class="diff-stack">
-                <div class="diff-card diff-card-bad">
-                  <div class="diff-card-tag">AI Draft (Assumed v2)</div>
+            <div class="diff-block">
+              <div class="diff-row diff-row-del">
+                <span class="diff-sign">-</span>
+                <div>
+                  <span class="diff-tag">AI Draft (Assumed v2)</span>
                   Open v2 Settings -&gt; Cloud Export -&gt; Reset Sync Key and restart the desktop app.
                 </div>
-                <div class="diff-card diff-card-good">
-                  <div class="diff-card-tag">Human Sent (Asks version first)</div>
+              </div>
+              <div class="diff-row diff-row-ins">
+                <span class="diff-sign">+</span>
+                <div>
+                  <span class="diff-tag">Human Sent (Asks version first)</span>
                   Before we troubleshoot [ORDER_1], could you confirm which product version (v1 or v2) you are using? Export reset steps differ between versions.
                 </div>
               </div>
             </div>
+          </div>
 
-            <!-- Right: Proposed Rule + 1-Click Test on Ticket #2 -->
-            <div class="window-col">
-              <div class="col-kicker">
-                <span>2. Proposed prompt rule &amp; test on Ticket #2</span>
-                <span style="font-family: var(--mono); color: var(--dim);">missing_step</span>
-              </div>
+          <div class="demo-col">
+            <div class="col-head">
+              <span>2. Proposed rule &amp; test on Ticket #2</span>
+              <span class="meta-mono">tag: missing_step</span>
+            </div>
 
-              <div class="rule-box">
-                Never assume the customer product version. Always ask which version (v1 or v2) they are running before sending troubleshooting steps.
-              </div>
+            <div class="rule-text">
+              Never assume the customer product version. Always ask which version (v1 or v2) they
+              are running before sending troubleshooting steps.
+            </div>
 
-              <div class="chip-row">
-                <span class="chip chip-pass">include: &quot;version&quot;, &quot;v1 or v2&quot;</span>
-                <span class="chip chip-fail">avoid: &quot;v2 Settings&quot;</span>
-              </div>
+            <div class="token-row">
+              <span class="chip chip-pass">include: &quot;version&quot;, &quot;v1 or v2&quot;</span>
+              <span class="chip chip-fail">avoid: &quot;v2 Settings&quot;</span>
+            </div>
 
-              <div style="display: flex; flex-direction: column; gap: 10px;">
-                <div class="col-kicker">
-                  <span>Ticket #2: &quot;Workspace sync keeps freezing on [EMAIL_2]&quot;</span>
-                  <span id="hero-ticket2-status" class="chip chip-fail">BEFORE RULE: FAIL (0%)</span>
-                </div>
-                <div id="hero-ticket2-box" class="ticket2-box"><span id="hero-ticket2-output">Open v2 Settings -&gt; Workspace Sync -&gt; Clear Cache and sign back in.</span></div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="col-head" style="font-weight: 500; color: var(--muted);">
+                <span>Ticket #2: &quot;Workspace sync freezes on [EMAIL_2]&quot;</span>
+                <span id="hero-ticket2-status" class="chip chip-fail">BEFORE RULE: FAIL (0%)</span>
               </div>
+              <div id="hero-ticket2-box" class="ticket2-box"><span id="hero-ticket2-output">Open v2 Settings -&gt; Workspace Sync -&gt; Clear Cache and sign back in.</span></div>
+            </div>
 
-              <div class="window-cta-row">
-                <button id="hero-run-rule-btn" type="button" class="btn btn-primary btn-sm">
-                  Approve Rule &amp; Run on Ticket #2
-                </button>
-                <span style="font-size: 12px; color: var(--dim);">Click to verify live</span>
-              </div>
+            <div class="demo-foot">
+              <button id="hero-run-rule-btn" type="button" class="btn btn-primary btn-sm">
+                Approve Rule &amp; Run on Ticket #2
+              </button>
+              <span class="meta-mono">Runs locally in JS</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Calm 3-Step Flow -->
+      <!-- Borderless Editorial Walkthrough -->
       <section id="how-it-works">
-        <div class="container">
-          <div class="section-head">
-            <div class="section-kicker">How it works</div>
-            <h2>Three simple steps. Zero workflow friction.</h2>
-            <p class="section-sub">
-              Keep replying normally in your inbox or helpdesk. DiffLoop stays out of the way until
-              you are ready to review.
+        <h2>How it works</h2>
+        <ol class="step-list">
+          <li class="step-item">
+            <div class="step-title"><span>1.</span>Edit and send normally</div>
+            <p class="step-desc">
+              Whenever you fix a native helpdesk AI draft or a reply pasted from ChatGPT or Claude
+              and hit Send, DiffLoop silently captures the before-and-after diff on sites you
+              explicitly enable.
             </p>
-          </div>
-
-          <div class="steps-grid">
-            <div class="step-card">
-              <div class="step-num">01</div>
-              <h3>Edit and send normally</h3>
-              <p>
-                Whenever a native AI draft or a reply pasted from ChatGPT or Claude gets edited
-                before Send, DiffLoop silently captures the diff.
-              </p>
-            </div>
-            <div class="step-card">
-              <div class="step-num">02</div>
-              <h3>Review clean, private diffs</h3>
-              <p>
-                Emails, phone numbers, cards, SSNs, and order IDs are masked on your device before
-                saving. Approve real fixes or mark rare tone calls as One-Off.
-              </p>
-            </div>
-            <div class="step-card">
-              <div class="step-num">03</div>
-              <h3>Lock in rules and test</h3>
-              <p>
-                Copy clean prompt rules into your AI tool, batch-check drafts, spot rule conflicts,
-                and run offline or local Ollama tests before shipping changes.
-              </p>
-            </div>
-          </div>
-        </div>
+          </li>
+          <li class="step-item">
+            <div class="step-title"><span>2.</span>Scrub PII on your device</div>
+            <p class="step-desc">
+              Emails, phone numbers, SSNs, Luhn-valid payment cards, order IDs, and custom org words
+              are replaced with placeholders before saving to IndexedDB. Password and hidden inputs
+              are ignored completely.
+            </p>
+          </li>
+          <li class="step-item">
+            <div class="step-title"><span>3.</span>Approve rules, skip one-offs</div>
+            <p class="step-desc">
+              Review side-by-side diffs, run live conflict checks against existing golden examples,
+              mark rare tone calls as One-Off exceptions so rules avoid overfitting, and prune rules
+              unused for 30+ days.
+            </p>
+          </li>
+          <li class="step-item">
+            <div class="step-title"><span>4.</span>Batch check or export</div>
+            <p class="step-desc">
+              Paste multiple drafts at once to check rules and apply fixes, run local Ollama or BYOK
+              prompt comparisons, or export Chat JSONL, DPO preference pairs, Promptfoo YAML, and
+              formula-safe CSV.
+            </p>
+          </li>
+        </ol>
       </section>
 
-      <!-- Calm 2x2 Capabilities -->
+      <!-- Clean Two-Column Capabilities (No Boxes) -->
       <section>
-        <div class="container">
-          <div class="section-head">
-            <div class="section-kicker">Built for real teams</div>
-            <h2>Everything you need without shipping ticket data to another cloud.</h2>
+        <h2>What it handles</h2>
+        <div class="two-col">
+          <div class="detail">
+            <h3>Cross-desk &amp; shadow AI capture</h3>
+            <p>
+              Built-in adapters for Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT,
+              and Claude. Works whether your team uses native helpdesk AI or copies drafts from
+              another tab.
+            </p>
           </div>
-
-          <div class="features-grid">
-            <div class="feature-card">
-              <h3>One inbox across every tool</h3>
-              <p>
-                Built-in adapters for Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT,
-                and Claude. Catch both native copilot drafts and pasted AI replies in one place.
-              </p>
-            </div>
-            <div class="feature-card">
-              <h3>Rule health that prevents drift</h3>
-              <p>
-                Flags contradicting rules and broken golden examples before you approve, keeps
-                One-Off tone calls from overfitting your prompt, and prunes unused rules after 30 days.
-              </p>
-            </div>
-            <div class="feature-card">
-              <h3>Batch check and apply fixes</h3>
-              <p>
-                Paste multiple drafts at once (or drop a text file) to mask personal info locally,
-                flag rule violations, apply fixes in one click, or export DPO pairs and Promptfoo YAML.
-              </p>
-            </div>
-            <div class="feature-card">
-              <h3>Free team sync you control</h3>
-              <p>
-                Use DiffLoop completely solo in IndexedDB, or connect your own private Google Sheet
-                or GitHub repo with a pre-upload diff preview so raw PII never leaves your browser.
-              </p>
-            </div>
+          <div class="detail">
+            <h3>Conflict &amp; drift protection</h3>
+            <p>
+              Flags contradicting phrases, opposite policy numbers (such as 30-day vs 14-day), and
+              broken golden examples before a rule is added, plus keeps One-Off exceptions
+              untouched.
+            </p>
+          </div>
+          <div class="detail">
+            <h3>Optional free team sync</h3>
+            <p>
+              Keep everything local on one machine, or sync already-redacted diffs across reps via
+              your own private Google Sheet or GitHub repo with a pre-upload preview where you can
+              drop lines or mask plain 6-digit IDs.
+            </p>
+          </div>
+          <div class="detail">
+            <h3>Zero vendor lock-in</h3>
+            <p>
+              MIT-licensed TypeScript with 45 Vitest tests and strict Manifest V3 CSP (zero inline
+              scripts, zero remote code, and zero developer servers). Export full backups with API
+              keys stripped automatically.
+            </p>
           </div>
         </div>
       </section>
 
-      <!-- Clean Final CTA + Collapsible Extension Install -->
-      <section style="padding-bottom: 88px;">
-        <div class="container">
-          <div class="cta-panel">
-            <h2>Try the full loop in 30 seconds.</h2>
-            <p>
-              No account, no credit card, and no install required to test the sandbox and local
-              workbench right in your browser.
-            </p>
-            <div class="hero-actions" style="margin-bottom: 0;">
-              <a class="btn btn-primary" href="./demo.html">Open Practice Sandbox</a>
-              <a class="btn btn-secondary" href="./dashboard.html">Explore Workbench</a>
-            </div>
-
-            <details class="install-drawer">
-              <summary>
-                <span>Install the Chrome Extension (zip or build from source)</span>
-                <span style="font-family: var(--mono); font-size: 12px;">+</span>
-              </summary>
-              <ol class="install-steps">
-                <li>
-                  Download the latest <a href="https://github.com/dannyz30w/diffloop/releases/latest" target="_blank" rel="noreferrer" style="color: var(--text); text-decoration: underline;">Chrome extension .zip</a> and unzip it (or build locally below).
-                </li>
-                <li>
-                  Open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped folder.
-                </li>
-                <li>
-                  Open Gmail or your support desk, click the DiffLoop icon, and click <strong>Enable on this site</strong> once.
-                </li>
-              </ol>
-              <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
+      <!-- Plain Install Section -->
+      <section id="install">
+        <h2>Install the Chrome extension</h2>
+        <div class="install-grid">
+          <ol class="install-steps">
+            <li>
+              Download the latest
+              <a
+                href="https://github.com/dannyz30w/diffloop/releases/latest"
+                target="_blank"
+                rel="noreferrer"
+                >Chrome extension .zip</a
+              >
+              and unzip it, or build <code>dist/</code> from source.
+            </li>
+            <li>
+              Open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, click
+              <strong>Load unpacked</strong>, and select the folder.
+            </li>
+            <li>
+              Open Gmail or a helpdesk tab, click the DiffLoop icon, and click
+              <strong>Enable on this site</strong> once.
+            </li>
+          </ol>
+          <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # runs 11 Vitest suites (45 tests)
-npm run build     # builds HTML views + IIFE MV3 scripts into dist/</pre>
-            </details>
-          </div>
+npm test          # 11 Vitest suites (45 tests)
+npm run build     # builds HTML + single-file MV3 scripts into dist/</pre>
         </div>
       </section>
     </main>
 
-    <footer class="container">
-      <span>DiffLoop · Local-First Chrome MV3 Extension</span>
+    <footer class="wrap">
+      <span>DiffLoop · MIT Open Source</span>
       <span>
-        MIT License · <a href="./privacy.html">Privacy Policy</a> ·
+        <a href="./demo.html">Sandbox</a> ·
+        <a href="./dashboard.html">Workbench</a> ·
+        <a href="./privacy.html">Privacy Policy</a> ·
         <a href="https://github.com/dannyz30w/diffloop" target="_blank" rel="noreferrer">GitHub</a>
       </span>
     </footer>

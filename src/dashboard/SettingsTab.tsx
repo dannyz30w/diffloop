@@ -434,7 +434,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-5 py-2 text-xs font-semibold cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold cursor-pointer transition"
           >
             <Save className="w-3.5 h-3.5" />
             Save Settings
@@ -442,11 +442,11 @@ export function SettingsTab({
         </div>
       </div>
 
-      {/* Focused 4-Tab Settings Switcher */}
+      {/* Focused 4-Tab Editorial Settings Switcher */}
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="flex flex-wrap items-center gap-1.5 border-b border-zinc-200/80 dark:border-white/[0.08] pb-3"
+        className="flex flex-wrap items-center gap-1 border-b border-stone-200 dark:border-stone-800"
       >
         {(
           [
@@ -465,10 +465,10 @@ export function SettingsTab({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveSection(sec.id)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-medium border-b-2 -mb-px transition cursor-pointer ${
                 active
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.05] hover:text-zinc-950 dark:hover:text-zinc-100'
+                  ? 'border-stone-900 text-stone-950 dark:border-stone-100 dark:text-stone-100 font-semibold'
+                  : 'border-transparent text-stone-500 hover:text-stone-900 dark:hover:text-stone-200'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -494,7 +494,7 @@ export function SettingsTab({
       {/* Section 1: Capture Websites + Privacy Auto-Redaction */}
       {activeSection === 'capture' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
+        <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-zinc-500" />
             <h2 className="text-sm font-semibold">Auto-Capture &amp; Allowed Websites</h2>
@@ -538,7 +538,7 @@ export function SettingsTab({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
+        <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
           <div>
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-emerald-500" />
@@ -608,7 +608,7 @@ export function SettingsTab({
 
       {/* Section 2: Free BYO Team Sync (Optional, Zero-Server) */}
       {activeSection === 'team' && (
-      <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
+      <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -825,11 +825,11 @@ export function SettingsTab({
                     </span>
                   )}
                   {teamSync.previewConfirmed ? (
-                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded bg-emerald-100 dark:bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
                       Confirmed
                     </span>
                   ) : (
-                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                    <span className="rounded bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                       Review before first upload
                     </span>
                   )}
@@ -1062,7 +1062,7 @@ export function SettingsTab({
 
       {/* Section 3: Optional AI Providers */}
       {activeSection === 'providers' && (
-      <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
+      <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-zinc-500" />
@@ -1244,7 +1244,7 @@ export function SettingsTab({
 
       {/* Section 4: Dedicated Backup, Share & Reset Card */}
       {activeSection === 'data' && (
-      <section className="rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 space-y-5">
+      <section className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 space-y-5">
         <div>
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-zinc-500" />

@@ -57,7 +57,7 @@ export function createDefaultSettings(): WorkspaceSettings {
     minChangeRatio: 0.05,
     piiToggles: { ...DEFAULT_PII_TOGGLES },
     customRedactionTerms: [],
-    theme: 'dark',
+    theme: 'light',
     byokKeys: {
       ollamaEndpoint: 'http://localhost:11434',
       ollamaModel: 'llama3.2',

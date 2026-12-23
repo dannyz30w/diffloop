@@ -27,7 +27,7 @@ export function DemoApp() {
     null,
   );
   const [notice, setNotice] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
 
   const ticket = DEMO_TICKETS.find((t) => t.id === selectedTicketId) ?? DEMO_TICKETS[0];
 
@@ -121,14 +121,14 @@ export function DemoApp() {
   return (
     <div
       data-diffloop-self-managed="true"
-      className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-[#08090a] dark:text-zinc-100"
+      className="min-h-screen bg-[#faf9f6] text-stone-950 dark:bg-[#111110] dark:text-stone-100"
     >
-      <header className="sticky top-0 z-20 border-b border-zinc-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#08090a]/90 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+      <header className="sticky top-0 z-20 border-b border-stone-200 dark:border-stone-800 bg-[#faf9f6]/95 dark:bg-[#111110]/95 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-15 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <a
               href="./index.html"
-              className="w-8 h-8 shrink-0 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-xs font-bold hover:opacity-85 transition"
+              className="w-7 h-7 shrink-0 rounded-md bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-950 flex items-center justify-center font-mono text-[11px] font-bold hover:opacity-85 transition"
               title="Back to DiffLoop overview"
             >
               ΔL
@@ -137,22 +137,22 @@ export function DemoApp() {
               <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">
                 DiffLoop Sandbox
               </span>
-              <span className="ml-2.5 text-xs text-zinc-500 hidden md:inline">
+              <span className="ml-2.5 text-xs text-stone-500 hidden md:inline">
                 v1.4 · Multi-desk practice sandbox
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <a
               href="./index.html"
-              className="hidden sm:inline-flex items-center rounded-full border border-zinc-200 dark:border-white/[0.1] px-3.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition"
+              className="hidden sm:inline-flex items-center rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-stone-100 dark:hover:bg-stone-800 transition"
             >
               Overview
             </a>
             <a
               href="./dashboard.html"
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-4 py-1.5 text-xs font-semibold whitespace-nowrap hover:opacity-90 transition"
+              className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-950 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap hover:bg-stone-800 dark:hover:bg-white transition"
             >
               Open Workbench
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -161,7 +161,7 @@ export function DemoApp() {
               href="https://github.com/dannyz30w/diffloop"
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:inline-flex items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.1] p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.05] shrink-0 transition"
+              className="hidden sm:inline-flex items-center justify-center rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-1.5 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 shrink-0 transition"
               title="View source on GitHub"
               aria-label="View source on GitHub"
             >
@@ -172,7 +172,7 @@ export function DemoApp() {
             <button
               type="button"
               onClick={() => void toggleTheme()}
-              className="rounded-full border border-zinc-200 dark:border-white/[0.1] p-2 hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer shrink-0 transition"
+              className="rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer shrink-0 transition"
               title="Toggle light/dark theme"
               aria-label="Toggle light/dark theme"
             >
@@ -190,10 +190,10 @@ export function DemoApp() {
         {lastCaptured && (
           <div
             role="status"
-            className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-5 flex flex-wrap items-center justify-between gap-4"
+            className="rounded-lg border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-4"
           >
-            <div className="flex items-start gap-3 text-sm text-emerald-900 dark:text-emerald-100">
-              <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 text-sm text-emerald-950 dark:text-emerald-100">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div>
                 <div className="font-semibold">
                   Edit captured for {lastCaptured.orderId} ({Math.round(lastCaptured.diff.changeRatio * 100)}% changed ·{' '}
@@ -207,7 +207,7 @@ export function DemoApp() {
             </div>
             <a
               href="./dashboard.html"
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-4 py-2 text-xs font-semibold shrink-0 transition"
+              className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold shrink-0 transition"
             >
               Review in Workbench
               <ArrowRight className="w-3.5 h-3.5" />
@@ -218,21 +218,21 @@ export function DemoApp() {
         {notice && (
           <div
             role="alert"
-            className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-5 py-3.5 text-sm text-amber-800 dark:text-amber-200 flex items-center gap-2.5"
+            className="rounded-lg border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{notice}</span>
           </div>
         )}
 
-        {/* Clean Borderless Section Intro + Inline Progress Pills */}
+        {/* Clean Borderless Section Intro + Inline Progress Steps */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">
                 Practice on 5 sample support tickets
               </h2>
-              <p className="text-sm text-zinc-500 mt-0.5">
+              <p className="text-sm text-stone-600 dark:text-stone-400 mt-0.5">
                 Pick a ticket, generate a flawed AI draft, fix it, and hit Send to watch PII mask
                 automatically.
               </p>
@@ -248,12 +248,12 @@ export function DemoApp() {
                 return (
                   <li
                     key={step.num}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 transition ${
                       step.done
-                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        ? 'border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
                         : isCurrent
-                          ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-semibold'
-                          : 'border-zinc-200 dark:border-white/[0.08] text-zinc-500'
+                          ? 'border-stone-900 dark:border-stone-100 bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-950 font-semibold'
+                          : 'border-stone-300 dark:border-stone-700 text-stone-500'
                     }`}
                   >
                     {step.done ? (
@@ -270,19 +270,19 @@ export function DemoApp() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Ticket Queue */}
-            <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-zinc-200/80 dark:border-white/[0.07] flex items-center justify-between">
+            <aside className="lg:col-span-4 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#161615] overflow-hidden">
+              <div className="px-4 py-3 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 flex items-center justify-between">
                 <span className="text-xs font-semibold flex items-center gap-2">
-                  <Inbox className="w-3.5 h-3.5 text-zinc-500" />
+                  <Inbox className="w-3.5 h-3.5 text-stone-500" />
                   Sample Tickets ({DEMO_TICKETS.length})
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                   <ShieldCheck className="w-3 h-3" />
                   PII Shield On
                 </span>
               </div>
 
-              <div className="divide-y divide-zinc-100 dark:divide-white/[0.05]">
+              <div className="divide-y divide-stone-200/80 dark:divide-stone-800">
                 {DEMO_TICKETS.map((t) => {
                   const active = t.id === ticket.id;
                   return (
@@ -292,18 +292,18 @@ export function DemoApp() {
                       onClick={() => selectTicket(t.id)}
                       className={`w-full text-left p-4 transition cursor-pointer ${
                         active
-                          ? 'bg-zinc-100/90 dark:bg-white/[0.06] border-l-2 border-l-zinc-900 dark:border-l-zinc-100'
-                          : 'hover:bg-zinc-50 dark:hover:bg-white/[0.025]'
+                          ? 'bg-stone-100/90 dark:bg-stone-800/70 border-l-2 border-l-stone-900 dark:border-l-stone-100'
+                          : 'hover:bg-stone-50 dark:hover:bg-stone-900/40'
                       }`}
                     >
                       <div className="flex items-center justify-between text-[11px] mb-1.5">
-                        <span className="font-mono text-zinc-500">{t.orderId}</span>
-                        <span className="rounded-full bg-zinc-200/70 dark:bg-white/[0.07] px-2 py-0.5 text-[10px] text-zinc-700 dark:text-zinc-300">
+                        <span className="font-mono text-stone-500">{t.orderId}</span>
+                        <span className="rounded border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 px-1.5 py-0.5 text-[10px] text-stone-700 dark:text-stone-300">
                           {t.category}
                         </span>
                       </div>
                       <div className="text-[13.5px] font-semibold leading-snug">{t.title}</div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-zinc-500 mt-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs text-stone-500 mt-1.5">
                         <span className="truncate">{t.customerName}</span>
                         <span className="font-mono text-[11px] shrink-0">{t.sourceDesk}</span>
                       </div>
@@ -314,18 +314,18 @@ export function DemoApp() {
             </aside>
 
             {/* Right Helpdesk Composer */}
-            <section className="lg:col-span-8 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 sm:p-7 space-y-6">
-              <div className="pb-4 border-b border-zinc-200/80 dark:border-white/[0.07] space-y-1.5">
+            <section className="lg:col-span-8 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#161615] p-6 space-y-6">
+              <div className="pb-4 border-b border-stone-200 dark:border-stone-800 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-semibold tracking-tight">{ticket.title}</h3>
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-zinc-100 dark:bg-white/[0.06] border border-zinc-200/80 dark:border-white/[0.08] px-2.5 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-300">
+                    <span className="rounded bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 px-2 py-0.5 font-mono text-[11px] text-stone-700 dark:text-stone-300">
                       {ticket.sourceDesk}
                     </span>
-                    <span className="font-mono text-xs text-zinc-500">{ticket.orderId}</span>
+                    <span className="font-mono text-xs text-stone-500">{ticket.orderId}</span>
                   </div>
                 </div>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-stone-500">
                   From {ticket.customerName} · {ticket.customerEmail} · {ticket.customerPhone}
                 </p>
               </div>
@@ -333,12 +333,12 @@ export function DemoApp() {
               {/* Incoming Customer Message */}
               <div
                 data-diffloop-context="true"
-                className="rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200/70 dark:border-white/[0.06] p-4 sm:p-5 space-y-1.5"
+                className="rounded-md bg-[#faf9f6] dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 p-4 space-y-1.5"
               >
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                   Customer Message
                 </div>
-                <p className="text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                <p className="text-sm leading-relaxed text-stone-800 dark:text-stone-200">
                   {ticket.customerMessage}
                 </p>
               </div>
@@ -348,7 +348,7 @@ export function DemoApp() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label
                     htmlFor="demo-reply-box"
-                    className="text-sm font-semibold text-zinc-800 dark:text-zinc-200"
+                    className="text-sm font-semibold text-stone-800 dark:text-stone-200"
                   >
                     Your Reply
                   </label>
@@ -357,10 +357,10 @@ export function DemoApp() {
                     <button
                       type="button"
                       onClick={handleGenerateAiDraft}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                         !hasDraft
-                          ? 'bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950'
-                          : 'border border-zinc-200 dark:border-white/[0.1] hover:bg-zinc-100 dark:hover:bg-white/[0.05]'
+                          ? 'bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950'
+                          : 'border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800'
                       }`}
                     >
                       <Bot className="w-3.5 h-3.5" />
@@ -369,10 +369,10 @@ export function DemoApp() {
                     <button
                       type="button"
                       onClick={handleApplySuggestedFix}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                         hasDraft && !hasEdited
-                          ? 'bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950'
-                          : 'border border-zinc-200 dark:border-white/[0.1] hover:bg-zinc-100 dark:hover:bg-white/[0.05]'
+                          ? 'bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950'
+                          : 'border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800'
                       }`}
                     >
                       <Wand2 className="w-3.5 h-3.5" />
@@ -384,16 +384,16 @@ export function DemoApp() {
                 {/* Contextual Guidance Callout */}
                 {hasDraft && (
                   <div
-                    className={`rounded-xl border px-4 py-3 text-xs flex items-start gap-2.5 leading-relaxed ${
+                    className={`rounded-md border px-4 py-3 text-xs flex items-start gap-2.5 leading-relaxed ${
                       hasEdited
-                        ? 'border-emerald-500/30 bg-emerald-500/[0.07] text-emerald-800 dark:text-emerald-200'
-                        : 'border-amber-500/30 bg-amber-500/[0.07] text-amber-900 dark:text-amber-200'
+                        ? 'border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/[0.08] text-emerald-900 dark:text-emerald-200'
+                        : 'border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/[0.08] text-amber-950 dark:text-amber-200'
                     }`}
                   >
                     {hasEdited ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     ) : (
-                      <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     )}
                     <div>
                       {hasEdited ? (
@@ -418,11 +418,11 @@ export function DemoApp() {
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder='Click "1. Generate AI Draft" above to see a flawed AI reply, then fix it before sending...'
-                  className="w-full rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-transparent p-4 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-zinc-400/40"
+                  className="w-full rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-stone-400/50"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-stone-500">
                     Leave the fake email, phone, or order ID in the reply to see them auto-masked.
                   </span>
                   <button
@@ -430,7 +430,7 @@ export function DemoApp() {
                     data-diffloop-send="true"
                     disabled={!replyText.trim()}
                     onClick={() => void handleSendReply()}
-                    className="inline-flex items-center gap-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40 shrink-0"
+                    className="inline-flex items-center gap-2 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-40 shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     3. Send Reply

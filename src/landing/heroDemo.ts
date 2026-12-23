@@ -17,15 +17,15 @@ if (btn && statusEl && outputEl && boxEl) {
       statusEl.textContent = 'AFTER RULE: PASS (100%)';
       statusEl.className = 'chip chip-pass';
       outputEl.textContent = AFTER_OUTPUT;
-      boxEl.style.borderColor = 'rgba(52, 211, 153, 0.35)';
-      boxEl.style.background = 'rgba(52, 211, 153, 0.06)';
+      boxEl.style.borderColor = '#a7f3d0';
+      boxEl.style.background = '#ecfdf5';
       btn.textContent = 'Reset to Before Rule';
     } else {
       statusEl.textContent = 'BEFORE RULE: FAIL (0%)';
       statusEl.className = 'chip chip-fail';
       outputEl.textContent = BEFORE_OUTPUT;
-      boxEl.style.borderColor = 'rgba(251, 113, 133, 0.35)';
-      boxEl.style.background = 'rgba(251, 113, 133, 0.06)';
+      boxEl.style.borderColor = '#fecdd3';
+      boxEl.style.background = '#fff1f2';
       btn.textContent = 'Approve Rule & Run on Ticket #2';
     }
   };

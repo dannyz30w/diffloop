@@ -45,7 +45,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 shadow-2xl space-y-3.5"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-5 shadow-2xl space-y-3.5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -80,7 +80,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
             First: Where do captured edits come from?
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
+            <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100">
                 Try it right now (no install)
               </div>
@@ -99,7 +99,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
               </a>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
+            <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-900/40 p-3 space-y-1.5">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                 <Chrome className="w-3.5 h-3.5 text-zinc-500" />
                 Use on Gmail, Zendesk, Gorgias, Freshdesk &amp; Front
@@ -145,10 +145,10 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
             ].map((item) => (
               <li
                 key={item.num}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 flex items-start justify-between gap-3"
+                className="rounded-lg border border-stone-200 dark:border-zinc-800 p-3 flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-3">
-                  <span className="w-6 h-6 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-6 h-6 rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                     {item.num}
                   </span>
                   <div className="space-y-0.5">

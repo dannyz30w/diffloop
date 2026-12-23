@@ -368,7 +368,7 @@ export function ReviewQueueTab({
 
   if (captures.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-8 sm:p-10 space-y-7 shadow-xs">
+      <div className="max-w-2xl mx-auto rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-8 sm:p-10 space-y-7 shadow-xs">
         <div className="space-y-2.5">
           <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.04]">
             <Inbox className="w-5 h-5 text-zinc-600 dark:text-zinc-300" />
@@ -412,19 +412,19 @@ export function ReviewQueueTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleSeedSampleWorkspace()}
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-5 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
           >
             <DatabaseZap className="w-4 h-4" />
             Load Sample Dataset (5 Desks)
           </button>
           <a
             href="./demo.html"
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-white/[0.12] px-4 py-2.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition"
+            className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs font-medium hover:bg-stone-100 dark:hover:bg-stone-800 transition"
           >
             Try Practice Sandbox
             <ExternalLink className="w-3.5 h-3.5" />
@@ -433,7 +433,7 @@ export function ReviewQueueTab({
             type="button"
             disabled={syncingTeam}
             onClick={() => void handleSyncTeamInbox()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.09] px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingTeam ? 'animate-spin' : ''}`} />
             {teamSyncReady ? 'Pull Team Inbox' : 'Set Up Free Team Sync'}
@@ -441,7 +441,7 @@ export function ReviewQueueTab({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5" />
             30-Second Guide
@@ -475,9 +475,9 @@ export function ReviewQueueTab({
                 ? 'Pull redacted edits from your connected Team Sync inbox'
                 : 'Connect a free Google Sheet, Webhook, or private GitHub repo in Settings'
             }
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-white/[0.1] bg-white dark:bg-[#101114] px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/[0.05] cursor-pointer disabled:opacity-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs font-medium hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer disabled:opacity-50 transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${syncingTeam ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-stone-500 ${syncingTeam ? 'animate-spin' : ''}`} />
             {syncingTeam
               ? 'Syncing...'
               : teamSyncReady
@@ -486,7 +486,7 @@ export function ReviewQueueTab({
           </button>
 
           {feedback && (
-            <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
+            <div className="rounded-md border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-3.5 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-3">
               <span>{feedback}</span>
               <button
                 type="button"
@@ -510,7 +510,7 @@ export function ReviewQueueTab({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Queue Sidebar */}
-        <aside className="lg:col-span-4 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] flex flex-col overflow-hidden">
+        <aside className="lg:col-span-4 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] flex flex-col overflow-hidden">
           <div className="p-3.5 border-b border-zinc-200/80 dark:border-white/[0.07] space-y-3">
             <div className="flex items-center gap-1 bg-zinc-100 dark:bg-white/[0.04] p-1 rounded-xl overflow-x-auto flex-nowrap">
               {(
@@ -685,7 +685,7 @@ export function ReviewQueueTab({
         </aside>
 
         {/* Right Inspection & Approval Pane */}
-        <section className="lg:col-span-8 rounded-2xl border border-zinc-200/90 dark:border-white/[0.09] bg-white dark:bg-[#101114] p-6 sm:p-7 space-y-6">
+        <section className="lg:col-span-8 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-6 sm:p-7 space-y-6">
           {!activeCapture ? (
             <div className="py-16 text-center space-y-2">
               <Inbox className="w-6 h-6 mx-auto text-zinc-400" />
@@ -699,7 +699,7 @@ export function ReviewQueueTab({
               {/* Compact Header & Privacy Strip */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-white/[0.07]">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     {activeCapture.redactionReport.totalRedacted} personal detail
                     {activeCapture.redactionReport.totalRedacted === 1 ? '' : 's'} auto-hidden
