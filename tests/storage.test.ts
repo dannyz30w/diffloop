@@ -17,6 +17,7 @@ import {
   listDatasets,
   listEvalRuns,
   manualScrubCaptureTerm,
+  markCaptureAsOneOff,
   mergeIncomingCaptures,
   pruneStaleCasesFromDataset,
   recordRuleMatchActivity,
@@ -314,5 +315,14 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(pruned.dataset.cases).toHaveLength(2);
     expect(pruned.dataset.cases.some((c) => c.id === ds.cases[1].id)).toBe(false);
     expect(pruned.dataset.cases.some((c) => c.id === ds.cases[0].id)).toBe(true);
+
+    // Marking an already-approved capture as One-Off unlinks and removes its case from datasets
+    const approvedCapId = pruned.dataset.cases[0].sourceCaptureId;
+    const demoted = await markCaptureAsOneOff(approvedCapId, 'Rare VIP exception');
+    expect(demoted.status).toBe('one_off');
+    expect(demoted.datasetId).toBeUndefined();
+    const afterDemote = (await listDatasets()).find((d) => d.id === ds.id)!;
+    expect(afterDemote.cases).toHaveLength(1);
+    expect(afterDemote.cases.some((c) => c.sourceCaptureId === approvedCapId)).toBe(false);
   });
 });

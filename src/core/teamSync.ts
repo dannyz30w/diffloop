@@ -70,10 +70,18 @@ export function dropLineFromCapture(capture: CapturedDiff, targetLine: string): 
 export function maskTermInCapturePreview(
   capture: CapturedDiff,
   rawTerm: string,
-  placeholder = '[ID_1]',
-): { capture: CapturedDiff; replacements: number } {
+  placeholder?: string,
+): { capture: CapturedDiff; replacements: number; placeholder: string } {
   const term = rawTerm.trim();
-  if (!term) return { capture, replacements: 0 };
+  if (!term) return { capture, replacements: 0, placeholder: placeholder || '[ID_1]' };
+
+  let resolvedPlaceholder = placeholder;
+  if (!resolvedPlaceholder) {
+    const combined = `${capture.customerContext}\n${capture.aiDraft}\n${capture.humanFinal}`;
+    const existingIds = Array.from(combined.matchAll(/\[ID_(\d+)\]/g));
+    const maxId = existingIds.reduce((max, m) => Math.max(max, Number(m[1]) || 0), 0);
+    resolvedPlaceholder = `[ID_${maxId + 1}]`;
+  }
 
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(escaped, 'gi');
@@ -82,17 +90,18 @@ export function maskTermInCapturePreview(
   const scrub = (text: string): string =>
     text.replace(re, () => {
       replacements += 1;
-      return placeholder;
+      return resolvedPlaceholder;
     });
 
   const nextContext = scrub(capture.customerContext);
   const nextDraft = scrub(capture.aiDraft);
   const nextFinal = scrub(capture.humanFinal);
-  if (replacements === 0) return { capture, replacements: 0 };
+  if (replacements === 0) return { capture, replacements: 0, placeholder: resolvedPlaceholder };
 
   const { diffHunks, changeRatio } = computeDiff(nextDraft, nextFinal);
   return {
     replacements,
+    placeholder: resolvedPlaceholder,
     capture: {
       ...capture,
       customerContext: nextContext,

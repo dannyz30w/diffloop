@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  auditDatasetRuleConflicts,
   checkApproveConflicts,
+  checkOneOffNegativeControls,
   getRuleFreshness,
   listStaleCases,
   runBatchDraftCheck,
@@ -229,5 +231,62 @@ describe('ruleHealth', () => {
     expect(summary.matchedCaseIds).toEqual(
       expect.arrayContaining(['case_refund', 'case_promo', 'case_dup']),
     );
+  });
+
+  it('audits internal dataset rule conflicts and verifies One-Off negative controls stay untouched', () => {
+    const conflictingDs = makeDataset([
+      {
+        id: 'case_1',
+        sourceCaptureId: 'cap_1',
+        inputContext: 'Refund inquiry',
+        badAiOutput: 'All sales are final after 14 days.',
+        expectedHumanOutput: 'Per our 30-day policy, I issued a full refund.',
+        tags: ['wrong_policy'],
+        rubric: { mustContain: ['30-day', 'full refund'], mustNotContain: ['14 days'] },
+      },
+      {
+        id: 'case_2',
+        sourceCaptureId: 'cap_2',
+        inputContext: 'Clearance inquiry',
+        badAiOutput: 'I issued a full refund.',
+        expectedHumanOutput: 'Clearance orders have a 14 days exchange window only.',
+        tags: ['wrong_policy'],
+        rubric: { mustContain: ['14 days'], mustNotContain: ['full refund'] },
+      },
+    ]);
+
+    const conflicts = auditDatasetRuleConflicts(conflictingDs);
+    expect(conflicts.length).toBeGreaterThanOrEqual(2);
+    expect(conflicts.some((c) => c.kind === 'phrase_contradiction')).toBe(true);
+    expect(conflicts.some((c) => c.kind === 'golden_regression')).toBe(true);
+
+    const cleanDs = makeDataset([conflictingDs.cases[0]]);
+    expect(auditDatasetRuleConflicts(cleanDs)).toHaveLength(0);
+
+    const safeOneOff = makeCapture({
+      id: 'cap_oneoff_safe',
+      status: 'one_off',
+      sourceDomain: 'mail.google.com',
+      humanFinal: 'Happy birthday! I waived your overnight shipping fee as a one-time courtesy.',
+    });
+    const flaggedOneOff = makeCapture({
+      id: 'cap_oneoff_flagged',
+      status: 'one_off',
+      sourceDomain: 'acme.zendesk.com',
+      humanFinal: 'Because this was a custom wholesale lot, the 14 days clearance clause applied.',
+    });
+
+    const cleanControlCheck = checkOneOffNegativeControls([safeOneOff], cleanDs);
+    expect(cleanControlCheck.totalControls).toBe(1);
+    expect(cleanControlCheck.untouchedCount).toBe(1);
+    expect(cleanControlCheck.allUntouched).toBe(true);
+
+    const overfitCheck = checkOneOffNegativeControls([safeOneOff, flaggedOneOff], cleanDs);
+    expect(overfitCheck.totalControls).toBe(2);
+    expect(overfitCheck.untouchedCount).toBe(1);
+    expect(overfitCheck.flaggedCount).toBe(1);
+    expect(overfitCheck.allUntouched).toBe(false);
+    expect(overfitCheck.violations[0].captureId).toBe('cap_oneoff_flagged');
+    expect(overfitCheck.violations[0].caseNumber).toBe(1);
   });
 });

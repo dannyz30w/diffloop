@@ -181,6 +181,13 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
         setPreviewIsSample(true);
       }
     });
+  }, [teamSync.mode]);
+
+  useEffect(() => {
+    if (teamSync.mode === 'off') return;
+    setPreviewCapture((prev) =>
+      prev ? { ...prev, capturedBy: teamSync.repLabel.trim().slice(0, 60) || undefined } : prev,
+    );
   }, [teamSync.mode, teamSync.repLabel]);
 
   async function handleReloadUploadPreview(): Promise<void> {
@@ -205,7 +212,11 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     if (!previewCapture) return;
     const raw = (termOverride ?? previewMaskTerm).trim();
     if (!raw) return;
-    const { capture: next, replacements } = maskTermInCapturePreview(previewCapture, raw, '[ID_1]');
+    const {
+      capture: next,
+      replacements,
+      placeholder,
+    } = maskTermInCapturePreview(previewCapture, raw);
     if (replacements === 0) {
       setTeamSyncFeedback({ kind: 'error', text: `No occurrences of "${raw}" found in preview.` });
       return;
@@ -223,7 +234,7 @@ export function SettingsTab({ settings, onRefresh }: SettingsTabProps) {
     }
     setTeamSyncFeedback({
       kind: 'success',
-      text: `Masked "${raw}" (${replacements} match${replacements === 1 ? '' : 'es'}) in preview payload.`,
+      text: `Masked "${raw}" as ${placeholder} (${replacements} match${replacements === 1 ? '' : 'es'}) in preview payload.`,
     });
   }
 

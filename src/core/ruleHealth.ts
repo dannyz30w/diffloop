@@ -179,6 +179,189 @@ export function checkApproveConflicts(
   };
 }
 
+export interface DatasetRuleConflict {
+  caseAIndex: number;
+  caseBIndex: number;
+  kind: 'phrase_contradiction' | 'golden_regression';
+  summary: string;
+}
+
+/**
+ * Audits all saved cases inside a dataset for pairwise contradictions or hard-guardrail
+ * conflicts (for example, after a user manually edits mustContain/mustNotContain in Test Sets).
+ */
+export function auditDatasetRuleConflicts(dataset: EvalDataset): DatasetRuleConflict[] {
+  const issues: DatasetRuleConflict[] = [];
+  const seenKeys = new Set<string>();
+
+  for (let i = 0; i < dataset.cases.length; i += 1) {
+    const a = dataset.cases[i];
+    for (let j = i + 1; j < dataset.cases.length; j += 1) {
+      const b = dataset.cases[j];
+
+      for (const reqA of a.rubric.mustContain) {
+        for (const banB of b.rubric.mustNotContain) {
+          if (phrasesOverlap(reqA, banB)) {
+            const key = `p:${i}:${j}:${reqA.toLowerCase()}:${banB.toLowerCase()}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              issues.push({
+                caseAIndex: i + 1,
+                caseBIndex: j + 1,
+                kind: 'phrase_contradiction',
+                summary: `Case #${i + 1} requires "${reqA}", while Case #${j + 1} forbids "${banB}".`,
+              });
+            }
+          }
+        }
+      }
+
+      for (const banA of a.rubric.mustNotContain) {
+        for (const reqB of b.rubric.mustContain) {
+          if (phrasesOverlap(banA, reqB)) {
+            const key = `p:${j}:${i}:${reqB.toLowerCase()}:${banA.toLowerCase()}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              issues.push({
+                caseAIndex: i + 1,
+                caseBIndex: j + 1,
+                kind: 'phrase_contradiction',
+                summary: `Case #${i + 1} forbids "${banA}", while Case #${j + 1} requires "${reqB}".`,
+              });
+            }
+          }
+        }
+      }
+
+      // Check if Case B's hard guardrails break Case A's golden expectedHumanOutput
+      const bHard: DeterministicRubric = {
+        mustContain: [],
+        mustNotContain: b.rubric.mustNotContain,
+        maxWords: b.rubric.maxWords,
+      };
+      if (bHard.mustNotContain.length > 0 || (bHard.maxWords && bHard.maxWords > 0)) {
+        const res = gradeDeterministic(a.expectedHumanOutput, a.expectedHumanOutput, bHard);
+        if (!res.passed) {
+          const key = `g:${i}:${j}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            issues.push({
+              caseAIndex: i + 1,
+              caseBIndex: j + 1,
+              kind: 'golden_regression',
+              summary: `Case #${i + 1}'s approved reply fails Case #${j + 1}'s guardrail (${res.failedChecks[0]}).`,
+            });
+          }
+        }
+      }
+
+      // Check if Case A's hard guardrails break Case B's golden expectedHumanOutput
+      const aHard: DeterministicRubric = {
+        mustContain: [],
+        mustNotContain: a.rubric.mustNotContain,
+        maxWords: a.rubric.maxWords,
+      };
+      if (aHard.mustNotContain.length > 0 || (aHard.maxWords && aHard.maxWords > 0)) {
+        const res = gradeDeterministic(b.expectedHumanOutput, b.expectedHumanOutput, aHard);
+        if (!res.passed) {
+          const key = `g:${j}:${i}`;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            issues.push({
+              caseAIndex: j + 1,
+              caseBIndex: i + 1,
+              kind: 'golden_regression',
+              summary: `Case #${j + 1}'s approved reply fails Case #${i + 1}'s guardrail (${res.failedChecks[0]}).`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
+export interface OneOffControlViolation {
+  captureId: string;
+  sourceDomain: string;
+  caseId: string;
+  caseNumber: number;
+  reason: string;
+}
+
+export interface OneOffControlReport {
+  totalControls: number;
+  untouchedCount: number;
+  flaggedCount: number;
+  allUntouched: boolean;
+  violations: OneOffControlViolation[];
+}
+
+/**
+ * Tests all saved "one_off" (Do Not Learn) negative controls against a dataset's
+ * hard guardrails to confirm the rules leave rare edge-case replies alone instead of overfitting.
+ */
+export function checkOneOffNegativeControls(
+  oneOffCaptures: CapturedDiff[],
+  dataset: EvalDataset | null,
+): OneOffControlReport {
+  const controls = oneOffCaptures.filter((c) => c.status === 'one_off');
+  if (!dataset || controls.length === 0) {
+    return {
+      totalControls: controls.length,
+      untouchedCount: controls.length,
+      flaggedCount: 0,
+      allUntouched: true,
+      violations: [],
+    };
+  }
+
+  const violations: OneOffControlViolation[] = [];
+  const flaggedCaptureIds = new Set<string>();
+
+  for (const control of controls) {
+    dataset.cases.forEach((evalCase, idx) => {
+      const hardRubric: DeterministicRubric = {
+        mustContain: [],
+        mustNotContain: evalCase.rubric.mustNotContain,
+        maxWords: evalCase.rubric.maxWords,
+        regexMustMatch: evalCase.rubric.regexMustMatch,
+      };
+      const hasHard =
+        hardRubric.mustNotContain.length > 0 ||
+        Boolean(hardRubric.maxWords && hardRubric.maxWords > 0) ||
+        Boolean(hardRubric.regexMustMatch?.trim());
+      if (!hasHard) return;
+
+      const grade = gradeDeterministic(
+        control.humanFinal,
+        evalCase.expectedHumanOutput,
+        hardRubric,
+      );
+      if (!grade.passed) {
+        flaggedCaptureIds.add(control.id);
+        violations.push({
+          captureId: control.id,
+          sourceDomain: control.sourceDomain,
+          caseId: evalCase.id,
+          caseNumber: idx + 1,
+          reason: grade.failedChecks[0] || 'Flagged by rule guardrail',
+        });
+      }
+    });
+  }
+
+  const flaggedCount = flaggedCaptureIds.size;
+  return {
+    totalControls: controls.length,
+    untouchedCount: controls.length - flaggedCount,
+    flaggedCount,
+    allUntouched: flaggedCount === 0,
+    violations,
+  };
+}
+
 export interface RuleFreshnessInfo {
   isStale: boolean;
   daysSinceActivity: number;

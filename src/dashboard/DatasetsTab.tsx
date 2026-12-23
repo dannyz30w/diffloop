@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -20,6 +22,8 @@ import {
   exportSopRulesMarkdown,
 } from '../core/exporters';
 import {
+  auditDatasetRuleConflicts,
+  checkOneOffNegativeControls,
   getRuleFreshness,
   listStaleCases,
   type RuleFreshnessInfo,
@@ -81,9 +85,21 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     [activeDataset],
   );
 
-  const oneOffCount = useMemo(
-    () => captures.filter((c) => c.status === 'one_off').length,
+  const datasetConflicts = useMemo(
+    () => (activeDataset ? auditDatasetRuleConflicts(activeDataset) : []),
+    [activeDataset],
+  );
+
+  const oneOffCaptures = useMemo(
+    () => captures.filter((c) => c.status === 'one_off'),
     [captures],
+  );
+
+  const oneOffCount = oneOffCaptures.length;
+
+  const oneOffControlReport = useMemo(
+    () => checkOneOffNegativeControls(oneOffCaptures, activeDataset),
+    [oneOffCaptures, activeDataset],
   );
 
   const sopMarkdown = useMemo(
@@ -430,6 +446,26 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             </div>
           )}
 
+          {datasetConflicts.length > 0 && (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 space-y-1.5"
+            >
+              <div className="flex items-center gap-1.5 font-semibold text-[11px]">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>
+                  {datasetConflicts.length} internal rule conflict
+                  {datasetConflicts.length === 1 ? '' : 's'} detected in this test set
+                </span>
+              </div>
+              <ul className="list-disc pl-5 space-y-0.5 text-[11px] opacity-90">
+                {datasetConflicts.map((c, idx) => (
+                  <li key={idx}>{c.summary}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {!activeDataset || activeDataset.cases.length === 0 ? (
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center space-y-3">
               <p className="text-xs text-zinc-500">
@@ -508,10 +544,28 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             </p>
             {oneOffCount > 0 && (
               <span
-                title="Edits marked One-Off (No Rule) are excluded so rare edge cases do not overfit your prompt."
-                className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-400"
+                title={
+                  oneOffControlReport.allUntouched
+                    ? 'All One-Off exceptions stay untouched by this test set (no overfitting).'
+                    : 'One or more One-Off exceptions are flagged by a rule in this test set.'
+                }
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium ${
+                  oneOffControlReport.allUntouched
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                }`}
               >
-                {oneOffCount} one-off edit{oneOffCount === 1 ? '' : 's'} excluded
+                {oneOffControlReport.allUntouched ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3" />
+                    {oneOffCount} one-off edit{oneOffCount === 1 ? '' : 's'} excluded &amp; untouched
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="w-3 h-3" />
+                    {oneOffControlReport.flaggedCount}/{oneOffCount} one-off flagged (check rules)
+                  </>
+                )}
               </span>
             )}
           </div>

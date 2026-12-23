@@ -786,6 +786,41 @@ export async function approveCaptureToDataset(
   return { capture: updatedCapture, dataset: updatedDataset, evalCase };
 }
 
+/**
+ * Marks a capture as a One-Off negative control ("Do Not Learn") and removes any
+ * previously approved EvalCase linked to this capture so it is never enforced as a rule.
+ */
+export async function markCaptureAsOneOff(
+  captureId: string,
+  qaNote?: string,
+): Promise<CapturedDiff> {
+  const existing = await getCapture(captureId);
+  if (!existing) {
+    throw new Error(`Capture not found: ${captureId}`);
+  }
+
+  const updated: CapturedDiff = {
+    ...existing,
+    status: 'one_off',
+    datasetId: undefined,
+    qaNote: qaNote?.trim() || existing.qaNote,
+  };
+  await saveCapture(updated);
+
+  // If this capture had previously been approved into any dataset, unlink and remove its rule case.
+  const allDatasets = await listDatasets();
+  for (const ds of allDatasets) {
+    if (ds.cases.some((c) => c.sourceCaptureId === captureId)) {
+      await saveDataset({
+        ...ds,
+        cases: ds.cases.filter((c) => c.sourceCaptureId !== captureId),
+      });
+    }
+  }
+
+  return updated;
+}
+
 export async function recordRuleMatchActivity(
   datasetId: string,
   matchedCaseIds: string[],

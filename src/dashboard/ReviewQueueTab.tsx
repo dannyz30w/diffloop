@@ -27,6 +27,7 @@ import {
   deriveRubricFromCapture,
   detectCandidateNamesInCapture,
   manualScrubCaptureTerm,
+  markCaptureAsOneOff,
   mergeIncomingCaptures,
   saveCapture,
   saveSettings,
@@ -143,7 +144,7 @@ export function ReviewQueueTab({
   );
 
   const conflictReport = useMemo(() => {
-    if (!activeCapture || !selectedTargetDataset) return null;
+    if (!activeCapture) return null;
     const proposedRubric = deriveRubricFromCapture(activeCapture);
     return checkApproveConflicts(
       activeCapture,
@@ -281,13 +282,9 @@ export function ReviewQueueTab({
     if (!activeCapture || busy) return;
     setBusy(true);
     try {
-      await saveCapture({
-        ...activeCapture,
-        status: 'one_off',
-        qaNote: qaNote.trim() || activeCapture.qaNote,
-      });
+      await markCaptureAsOneOff(activeCapture.id, qaNote);
       setFeedback(
-        'Saved as One-Off exception (kept out of prompt rules to avoid overfitting).',
+        'Saved as One-Off exception (excluded from prompt rules and test sets to avoid overfitting).',
       );
       await onRefresh();
     } finally {
@@ -312,13 +309,17 @@ export function ReviewQueueTab({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isTyping =
+      const isInteractiveTarget =
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.isContentEditable);
-      if (isTyping || !activeCapture) return;
+          target.tagName === 'BUTTON' ||
+          target.tagName === 'A' ||
+          target.isContentEditable ||
+          Boolean(target.closest('[role="dialog"]')));
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"]'));
+      if (isInteractiveTarget || dialogOpen || !activeCapture) return;
 
       const lower = e.key.toLowerCase();
       if (lower === 'j' || lower === 'k') {
@@ -922,7 +923,7 @@ export function ReviewQueueTab({
                 </div>
 
                 {/* Live Rule Conflict & Golden Regression Check */}
-                {conflictReport && conflictReport.checkedCasesCount > 0 && (
+                {conflictReport && (conflictReport.checkedCasesCount > 0 || conflictReport.hasIssues) && (
                   <div
                     className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
                       conflictReport.hasIssues

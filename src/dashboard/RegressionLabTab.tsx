@@ -23,6 +23,7 @@ import {
 import { runEvalSuite } from '../core/evalRunner';
 import { exportSopRulesMarkdown } from '../core/exporters';
 import {
+  checkOneOffNegativeControls,
   runBatchDraftCheck,
   SAMPLE_BATCH_DRAFTS,
   splitBatchDraftsInput,
@@ -77,6 +78,7 @@ export function RegressionLabTab({
   const [customDraftsOpen, setCustomDraftsOpen] = useState(false);
   const [offlineCandidateDrafts, setOfflineCandidateDrafts] = useState<Record<string, string>>({});
   const [batchInput, setBatchInput] = useState('');
+  const [lastCheckedBatchInput, setLastCheckedBatchInput] = useState('');
   const [batchSummary, setBatchSummary] = useState<BatchDraftCheckSummary | null>(null);
   const [batchCopied, setBatchCopied] = useState(false);
   const [running, setRunning] = useState(false);
@@ -126,6 +128,15 @@ export function RegressionLabTab({
   );
 
   const parsedBatchDrafts = useMemo(() => splitBatchDraftsInput(batchInput), [batchInput]);
+
+  const oneOffControlReport = useMemo(
+    () => checkOneOffNegativeControls(captures, activeDataset),
+    [captures, activeDataset],
+  );
+
+  const batchInputChangedSinceCheck = Boolean(
+    batchSummary && batchInput.trim() !== lastCheckedBatchInput.trim(),
+  );
 
   const activeRun = useMemo(
     () => evalRuns.find((r) => r.id === selectedRunId) ?? null,
@@ -274,6 +285,7 @@ export function RegressionLabTab({
       piiToggles: settings.piiToggles,
     });
     setBatchSummary(summary);
+    setLastCheckedBatchInput(batchInput);
     if (summary.matchedCaseIds.length > 0) {
       await recordRuleMatchActivity(activeDataset.id, summary.matchedCaseIds);
       await onRefresh();
@@ -492,10 +504,17 @@ export function RegressionLabTab({
               </div>
 
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-                <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-900 flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                    Per-Draft Guardrail Report ({batchSummary.results.length})
-                  </h2>
+                <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                      Per-Draft Guardrail Report ({batchSummary.results.length})
+                    </h2>
+                    {batchInputChangedSinceCheck && (
+                      <span className="rounded border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                        Input edited, click Check to refresh
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => void handleCopyBatchReport()}
@@ -563,6 +582,39 @@ export function RegressionLabTab({
                   ))}
                 </div>
               </div>
+            </div>
+          )}
+
+          {oneOffControlReport.totalControls > 0 && activeDataset && (
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
+                oneOffControlReport.allUntouched
+                  ? 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                {oneOffControlReport.allUntouched ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                )}
+                <span>
+                  {oneOffControlReport.allUntouched
+                    ? `Negative Controls: ${oneOffControlReport.untouchedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} left untouched by ${activeDataset.name} (no overfitting).`
+                    : `Overfitting check: ${oneOffControlReport.flaggedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} triggered a rule in ${activeDataset.name}.`}
+                </span>
+              </div>
+              {oneOffControlReport.violations.length > 0 && (
+                <ul className="list-disc pl-6 space-y-0.5 text-[11px] opacity-90">
+                  {oneOffControlReport.violations.map((v, idx) => (
+                    <li key={`${v.captureId}-${idx}`}>
+                      One-Off on <span className="font-mono">{v.sourceDomain}</span> flagged by
+                      Case #{v.caseNumber}: {v.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
@@ -993,6 +1045,39 @@ export function RegressionLabTab({
               </div>
             </div>
           </div>
+
+          {oneOffControlReport.totalControls > 0 && activeDataset && (
+            <div
+              className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
+                oneOffControlReport.allUntouched
+                  ? 'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                {oneOffControlReport.allUntouched ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                )}
+                <span>
+                  {oneOffControlReport.allUntouched
+                    ? `Negative Controls: ${oneOffControlReport.untouchedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} left untouched by ${activeDataset.name} (no overfitting).`
+                    : `Overfitting check: ${oneOffControlReport.flaggedCount}/${oneOffControlReport.totalControls} saved One-Off exception${oneOffControlReport.totalControls === 1 ? '' : 's'} triggered a rule in ${activeDataset.name}.`}
+                </span>
+              </div>
+              {oneOffControlReport.violations.length > 0 && (
+                <ul className="list-disc pl-6 space-y-0.5 text-[11px] opacity-90">
+                  {oneOffControlReport.violations.map((v, idx) => (
+                    <li key={`${v.captureId}-${idx}`}>
+                      One-Off on <span className="font-mono">{v.sourceDomain}</span> flagged by
+                      Case #{v.caseNumber}: {v.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           {/* Per-Case Breakdown */}
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 divide-y divide-zinc-100 dark:divide-zinc-900">
