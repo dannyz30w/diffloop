@@ -185,10 +185,10 @@ export function DashboardApp() {
             </div>
           </div>
 
-          {/* Compact Second-Row Tabs (< lg) so zero tabs ever clip on tablets or split-screen laptops */}
+          {/* Compact Second-Row Tabs (< lg) kept on a single clean horizontal row */}
           <nav
             aria-label="Workbench mobile tabs"
-            className="flex lg:hidden items-center gap-1 pb-2.5 flex-wrap"
+            className="flex lg:hidden items-center gap-1 pb-2.5 overflow-x-auto flex-nowrap"
           >
             {(
               [
@@ -201,7 +201,7 @@ export function DashboardApp() {
                 {
                   id: 'datasets',
                   label: '2. Test Sets & Export',
-                  shortLabel: '2. Test Sets',
+                  shortLabel: '2. Sets',
                   icon: Database,
                 },
                 {
@@ -220,7 +220,7 @@ export function DashboardApp() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
                       ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
                       : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'

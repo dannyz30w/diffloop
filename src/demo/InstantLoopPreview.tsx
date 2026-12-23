@@ -50,15 +50,15 @@ export function InstantLoopPreview() {
       aria-label="Preloaded ticket to rule example"
       className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden"
     >
-      <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-2 py-0.5 font-mono text-[10px] font-semibold">
+      <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+          <span className="inline-flex items-center rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-2 py-0.5 font-mono text-[10px] font-semibold shrink-0">
             Live Example
           </span>
           <h1 className="text-sm font-semibold">
             See one messy ticket edit turn into a tested prompt rule
           </h1>
-          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
             <ShieldCheck className="w-3.5 h-3.5" />
             PII masked on-device
           </span>
@@ -67,7 +67,7 @@ export function InstantLoopPreview() {
         <button
           type="button"
           onClick={() => setCollapsed((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer shrink-0 whitespace-nowrap"
         >
           {collapsed ? (
             <>
