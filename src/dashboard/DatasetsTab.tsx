@@ -1001,23 +1001,23 @@ function CaseRubricCard({
           {freshness.isStale ? (
             <span
               title={`Last fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired} days ago). Choose Keep for rare guardrails or Drop to remove.`}
-              className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300"
+              className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300 whitespace-nowrap"
             >
-              {`Stale · last fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired}d ago)`}
+              {`Stale · fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired}d)`}
             </span>
           ) : freshness.keptAt ? (
             <span
               title={`Kept manually as a rare-case guardrail. Last fired ${freshness.lastFiredLabel}.`}
-              className="inline-flex items-center gap-1 rounded border border-[#0071e3]/30 bg-[#e8f1fc] dark:bg-[#0071e3]/20 px-1.5 py-0.5 text-[10px] font-mono text-[#0066cc] dark:text-[#66b2ff]"
+              className="inline-flex items-center gap-1 rounded border border-[#0071e3]/30 bg-[#e8f1fc] dark:bg-[#0071e3]/20 px-1.5 py-0.5 text-[10px] font-mono text-[#0066cc] dark:text-[#66b2ff] whitespace-nowrap"
             >
-              {`Kept · last fired ${freshness.lastFiredLabel}`}
+              {`Kept · fired ${freshness.lastFiredLabel}`}
             </span>
           ) : (
             <span
               title={`Rule fired on ${freshness.lastFiredLabel}.`}
-              className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-400"
+              className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
             >
-              {`Active · last fired ${freshness.lastFiredLabel}${
+              {`Active · fired ${freshness.lastFiredLabel}${
                 evalCase.matchCount && evalCase.matchCount > 1 ? ` (${evalCase.matchCount}x)` : ''
               }`}
             </span>

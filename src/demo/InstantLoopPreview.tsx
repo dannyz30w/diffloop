@@ -99,8 +99,8 @@ export function InstantLoopPreview({ onFixSampleReply }: InstantLoopPreviewProps
               <span className="font-semibold text-stone-800 dark:text-stone-200">
                 1. Rep fixes a flawed Zendesk draft
               </span>
-              <span className="font-mono text-stone-500 dark:text-zinc-400">
-                {`${PRELOADED_TICKET_1.desk} · Rewrote ${Math.round(diff.changeRatio * 100)}% of draft`}
+              <span className="font-mono text-stone-500 dark:text-zinc-400 whitespace-nowrap">
+                {`${PRELOADED_TICKET_1.desk} · ${Math.round(diff.changeRatio * 100)}% rewritten`}
               </span>
             </div>
 
