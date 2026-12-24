@@ -863,7 +863,7 @@ export function SettingsTab({
                   {/* Compact Visual Red/Green Word-Level Diff Preview */}
                   <div className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2.5 space-y-1">
                     <div className="flex items-center justify-between text-[10px] font-sans font-semibold uppercase tracking-wider text-zinc-500">
-                      <span>Redacted Diff Preview ({Math.round(previewCapture.changeRatio * 100)}% edited)</span>
+                      <span>{`Redacted Diff Preview (${Math.round(previewCapture.changeRatio * 100)}% rewritten)`}</span>
                       <span className="text-emerald-600 dark:text-emerald-400">
                         {previewCapture.redactionReport.totalRedacted} PII masked
                       </span>

@@ -95,7 +95,7 @@ export function InstantLoopPreview({ onFixSampleReply }: InstantLoopPreviewProps
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-stone-200 dark:divide-stone-800">
           {/* Left: Preloaded Zendesk Edit */}
           <div className="lg:col-span-6 p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
               <span className="font-semibold text-stone-800 dark:text-stone-200">
                 1. Rep fixes a flawed Zendesk draft
               </span>
