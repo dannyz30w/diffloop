@@ -1,0 +1,28 @@
+# DiffLoop
+
+> Free, MIT open-source, 100% browser-local Chrome Manifest V3 extension and AI QA workbench that turns human edits to flawed AI drafts into reusable prompt rules, grounded DPO preference pairs, Promptfoo CI suites, and regression checks with client-side PII redaction and zero developer servers.
+
+DiffLoop works across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude. All data stays strictly inside the user's browser using IndexedDB and chrome.storage.local unless the user explicitly runs a local Ollama / BYOK test or configures their own private Google Sheet or GitHub team sync.
+
+## Core Pages
+
+- [Overview & Interactive Demo](https://diffloop.vercel.app/): Product overview, live ticket-to-rule demo, architecture specs, and 45-second Chrome unpacked install guide.
+- [30-Second Browser Sandbox](https://diffloop.vercel.app/sandbox): Zero-install, zero-signup interactive support desk sandbox with 5 realistic tickets and instant client-side PII redaction.
+- [Local AI QA Workbench](https://diffloop.vercel.app/workbench): 4-tab browser workspace for reviewing redacted diffs, managing versioned test sets, running batch and Ollama/BYOK prompt tests, and configuring privacy or free team sync.
+- [Privacy Policy](https://diffloop.vercel.app/privacy): Local-first data handling, Chrome Web Store Limited Use compliance, and zero-server guarantees.
+
+## Key Capabilities
+
+- **Passive Cross-Desk Capture**: Captures edits to native AI copilots and replies pasted from ChatGPT or Claude across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, and Front using per-origin optional host permissions.
+- **On-Device PII Redaction**: Synchronous, idempotent redactor scrubbing emails, phone numbers, US SSNs, Luhn-validated credit cards, order/ticket IDs, and custom org blocklist words before saving to IndexedDB.
+- **Conflict Severity & Rule Scopes**: Separates hard-blocking same-scope rule contradictions (such as 30-day vs 14-day refunds on Customer Replies) from non-blocking cross-scope warnings (such as Customer Replies vs Internal Notes).
+- **One-Off Negative Controls & Keep/Drop Stale Review**: Excludes rare VIP exceptions from prompt rules to avoid overfitting, and surfaces unused rules with exact last-fired dates for explicit Keep or Drop review.
+- **Grounded DPO Filtering**: Detects when a human added ungrounded external lookup facts (carrier tracking numbers, external URLs, new RMA/order IDs, unmentioned calendar dates or dollar amounts) and auto-skips them from DPO fine-tuning pairs by default.
+- **Pinned Deterministic CI Replay Gate**: Pins redaction, diffing, and deterministic grading to a fixed engine version hash (`eng_1.4.0_f5e7a34a`), replays stored drafts twice before gating merges, and embeds engine and dataset hashes into `promptfooconfig.yaml` and JSONL exports.
+- **Optional Free BYO Team Sync**: Pool already-redacted diffs via your own private Google Sheet Apps Script, webhook, or private GitHub repository with a pre-upload redacted diff preview, line drop buttons, and plain numeric ID masking.
+
+## Documentation & Source
+
+- [Full Technical Reference (llms-full.txt)](https://diffloop.vercel.app/llms-full.txt): Detailed architecture, data schemas, redaction rules, export formats, and FAQ.
+- [GitHub Repository (MIT License)](https://github.com/dannyz30w/diffloop): Source code, 56 Vitest unit and integration tests, and prebuilt Chrome extension releases.
+- [Latest Chrome Extension Release (.zip)](https://github.com/dannyz30w/diffloop/releases/latest): Prebuilt unpacked MV3 bundle.

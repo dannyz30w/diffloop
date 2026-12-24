@@ -1,0 +1,53 @@
+# DiffLoop Technical Reference (Full)
+
+## What DiffLoop Is
+DiffLoop is a free, MIT-licensed, 100% client-side Chrome Extension (Manifest V3) and browser-local AI QA workbench built for customer support teams, operations leads, and AI engineers. Whenever a human fixes a flawed AI draft in Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, or Claude and sends the reply, DiffLoop captures the word-level before-and-after diff locally, redacts customer PII on-device before persistence, and compiles recurring edits into paste-ready system prompt guardrails, grounded DPO preference pairs, Promptfoo CI test configs, formula-safe CSV spreadsheets, and local prompt regression tests.
+
+- Live website: https://diffloop.vercel.app/
+- Interactive sandbox (zero install, zero signup): https://diffloop.vercel.app/sandbox
+- Local AI QA workbench: https://diffloop.vercel.app/workbench
+- Privacy policy: https://diffloop.vercel.app/privacy
+- Open-source GitHub repository: https://github.com/dannyz30w/diffloop
+- License: MIT
+- Cost: Free forever ($0 infrastructure, zero developer cloud servers, zero user accounts, zero tracking scripts)
+
+## Architecture & Security Model
+- **Zero Developer Servers**: All captures, datasets, evaluation runs, and settings live strictly inside browser IndexedDB (`diffloop_db`) and `chrome.storage.local`.
+- **Strict Manifest V3 CSP**: Zero inline executable scripts, zero `eval()` or `new Function()`, zero remote scripts, and self-contained single-file IIFE bundles for `content.js` and `background.js`.
+- **Least-Privilege Permissions**: Uses `optional_host_permissions` per origin. DiffLoop has zero access to any site until the user clicks Enable on that specific tab. Password fields (`<input type="password">`) and hidden inputs are ignored completely.
+- **Secret Stripping on Export**: Exporting workspace backup JSON automatically strips BYOK API keys (`openaiApiKey`, `anthropicApiKey`, `geminiApiKey`) and team sync tokens (`webhookSecret`, `githubToken`).
+
+## On-Device PII Redaction
+Before any diff is persisted to IndexedDB, DiffLoop's synchronous, idempotent redactor replaces sensitive patterns with consistent numbered placeholders across the customer context, AI draft, and final sent reply:
+- Email addresses -> `[EMAIL_1]`
+- US and international phone numbers -> `[PHONE_1]`
+- US Social Security Numbers -> `[SSN_1]`
+- Payment card numbers (13 to 19 digits, strictly Luhn-validated so random tracking numbers stay intact) -> `[CARD_1]`
+- Order and ticket IDs (`ORD-88421`, `SHP-55192`, `INV-90214`, `ZEND-12345`) -> `[ORDER_1]`
+- Custom organization blocklist terms -> `[TERM_1]`
+- Manual 1-click unstructured scrubbing in Review Edits (customer names, street addresses, plain 6-digit account IDs) -> `[NAME_1]`, `[ADDRESS_1]`, `[ID_1]`
+
+## Core QA, Eval & CI Features
+1. **Conflict Severity & Rule Scopes**: Rules carry a scope (`Customer Replies`, `Internal Notes`, `VIP / Escalations`, `All Channels`). Same-scope contradictions (such as `30-day` vs `14-day` refunds or broken golden replies) trigger a red Blocking Conflict that locks approval until the scope is adjusted or an explicit override checkbox is checked. Cross-scope overlaps downgrade to non-blocking amber Soft Warnings.
+2. **One-Off Negative Controls**: Rare VIP or edge-case tone edits can be filed under `One-Off (No Rule)`. They stay excluded from compiled prompt rules and are checked automatically in Test Sets and Test Prompts to ensure active rules leave them untouched.
+3. **Safe Stale Rule Review (Keep / Drop)**: Rules inactive past a configurable window (14d, 30d, 60d, 90d) surface in a dedicated Review Stale panel showing the exact last-fired date and match count. Choosing `Keep` records `lastReviewedAt` cleanly without deleting the rule or faking firing history. Choosing `Drop` removes only that rule.
+4. **Grounded DPO Export Filtering**: Detects ungrounded external lookup facts introduced in the human final reply that never appeared in the customer message or original AI draft (carrier tracking numbers such as UPS `1Z...` or 12 to 22 digit USPS/FedEx codes, external URLs, newly added order/RMA codes or redacted placeholders such as `[ORDER_2]`, unmentioned calendar dates, and unmentioned exact dollar amounts). Auto-excludes those edits from DPO JSONL exports by default so fine-tuning avoids rewarding hallucinated facts.
+5. **Pinned Deterministic CI Replay Gate**: Pins redaction (`pii-redactor@1.4.0`), diffing (`diff-engine@1.4.0`), and grading (`rubric-grader@1.4.0`) to a fixed version hash (`eng_1.4.0_f5e7a34a`), stamps per-case diff hashes and dataset hashes, replays every stored draft twice for idempotency and grading determinism before gating CI merges, and embeds all hashes into `promptfooconfig.yaml`, DPO JSONL, and pinned Chat JSONL exports.
+6. **Batch Draft Check & Local / BYOK Regression Testing**:
+   - Offline Quick Check against derived phrase, regex, and max-word checks.
+   - Batch Check & Apply mode to paste or upload multiple drafts separated by `---`, mask PII locally, spot violations, and apply rule fixes in one click.
+   - Live before-vs-after prompt comparisons via Local Ollama (`http://localhost:11434`), OpenAI, Anthropic, or Gemini with optional 1 to 5 LLM grading, live progress bar, cancel support, and run-to-run regression comparison (`+Fixed` / `Regressions`).
+7. **Free BYO Team Sync**: Optional sync via your own Google Apps Script / Google Sheet, webhook, or private GitHub repository. Includes a mandatory Pre-Upload Redacted Diff Preview where reps can drop sensitive lines or mask plain 6-digit account IDs before uploading.
+
+## Export Formats
+- **Compiled Prompt Rules (Markdown SOP)**: Grouped by error category and ready to paste into ChatGPT, Claude, Zendesk AI, or custom system prompts.
+- **Promptfoo YAML (`promptfooconfig.yaml`)**: Includes compiled SOP prompt, deterministic assertions (`icontains`, `not-icontains`, `regex`, word-count JS checks, `llm-rubric`), and pinned engine/dataset hashes.
+- **DPO Preference Pairs JSONL**: `{ prompt, chosen, rejected, metadata }` with automatic ungrounded-fact filtering.
+- **Chat SFT JSONL**: `{ messages: [{ role: "user" }, { role: "assistant" }], metadata }`.
+- **Formula-Safe CSV**: RFC-4180 escaped spreadsheet export neutralizing leading `=`, `+`, `-`, `@`, tab, and carriage-return formula injection prefixes.
+
+## Frequently Asked Questions
+- **Does DiffLoop send ticket data to any developer server?** No. Everything runs locally in your browser with zero developer servers, accounts, or analytics.
+- **How does DiffLoop prevent hallucinated facts in DPO training datasets?** It runs a grounding check comparing each human reply against the original customer context and AI draft, flagging added tracking numbers, URLs, new IDs, or unmentioned dates/amounts and skipping them from DPO exports by default.
+- **Which helpdesks and AI tools are supported?** Built-in adapters for Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, plus generic fallback heuristics on any domain you explicitly enable.
+- **How is DiffLoop verified?** Covered by 13 automated Vitest test suites (56 tests) covering PII redaction, diff computation, site adapters, grounding checks, CI determinism replay, conflict severity, rule freshness, exporters, evaluation runner, team sync, and IndexedDB storage.

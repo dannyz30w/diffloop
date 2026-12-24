@@ -6,34 +6,60 @@
     <title>DiffLoop Workbench | Review AI Edits, Export DPO &amp; Promptfoo Tests</title>
     <meta
       name="description"
-      content="Local-first AI QA Workbench: review redacted edits across every helpdesk, compile prompt rules, export DPO pairs, CSV, JSONL, and Promptfoo YAML, and run offline or Ollama prompt tests."
+      content="Local-first AI QA Workbench: review redacted edits across every helpdesk, check blocking rule conflicts, run the pinned CI Replay Gate, export grounded DPO pairs, CSV, JSONL, and Promptfoo YAML, and run Ollama prompt tests."
     />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="DiffLoop" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://diffloop.vercel.app/workbench" />
+    <link rel="alternate" hreflang="en" href="https://diffloop.vercel.app/workbench" />
+    <link rel="alternate" hreflang="x-default" href="https://diffloop.vercel.app/workbench" />
+    <link rel="alternate" type="text/plain" title="DiffLoop LLM Context" href="https://diffloop.vercel.app/llms.txt" />
     <meta property="og:site_name" content="DiffLoop" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://diffloop.vercel.app/workbench" />
     <meta property="og:title" content="DiffLoop Workbench | Review Edits, Rules &amp; Prompt Tests" />
     <meta
       property="og:description"
-      content="Unified local inbox for AI draft edits with client-side PII masking, free BYO team sync, DPO/Promptfoo exports, and prompt regression scorecards."
+      content="Unified local inbox for AI draft edits with client-side PII masking, conflict severity checks, grounded DPO filtering, pinned CI replay, and local Ollama prompt scorecards."
     />
     <meta property="og:image" content="https://diffloop.vercel.app/og-preview.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="DiffLoop local AI QA workbench reviewing redacted AI draft diffs" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="DiffLoop Workbench | Review Edits, Rules &amp; Prompt Tests" />
     <meta
       name="twitter:description"
-      content="Review redacted AI edits across helpdesks, compile prompt guardrails, and run prompt regression tests in your browser."
+      content="Review redacted AI edits across helpdesks, compile prompt guardrails, export grounded DPO and Promptfoo CI suites, and run local prompt tests."
     />
     <meta name="twitter:image" content="https://diffloop.vercel.app/og-preview.png" />
+    <meta name="twitter:image:alt" content="DiffLoop local AI QA workbench" />
     <link rel="icon" type="image/png" href="./icons/icon-32.png" />
     <link rel="apple-touch-icon" href="./icons/icon-128.png" />
+    <script type="module" src="/src/seo/structuredData.ts"></script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:48px auto;padding:0 24px;font-family:system-ui,sans-serif;line-height:1.6;">
+        <h1>DiffLoop Local AI QA Workbench</h1>
+        <p>
+          Review PII-redacted AI draft edits across Gmail, Zendesk, Gorgias, Intercom, Freshdesk,
+          and Front, catch blocking same-scope rule conflicts, filter ungrounded lookup facts from
+          DPO exports, run the pinned CI Replay Gate, export Promptfoo YAML and formula-safe CSV,
+          and test prompts locally with Ollama or BYOK providers. Enable JavaScript to open the
+          local IndexedDB workbench.
+        </p>
+        <p>
+          <a href="./index.html">DiffLoop Overview</a> ·
+          <a href="./demo.html">30-Second Browser Sandbox</a> ·
+          <a href="./privacy.html">Privacy Policy</a>
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/dashboard/main.tsx"></script>
   </body>
 </html>

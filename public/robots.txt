@@ -4,4 +4,28 @@ Disallow: /sidepanel.html
 Disallow: /sidepanel
 Disallow: /landing/
 
+User-agent: Googlebot
+Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
 Sitemap: https://diffloop.vercel.app/sitemap.xml

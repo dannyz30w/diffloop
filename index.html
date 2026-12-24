@@ -10,21 +10,28 @@
     />
     <meta
       name="keywords"
-      content="AI QA workbench, Chrome extension, prompt regression testing, PII redaction, DPO dataset generator, Promptfoo YAML, Ollama evals, Gorgias AI QA, Zendesk AI QA, Intercom AI drafts, Freshdesk, local-first AI evals"
+      content="AI QA workbench, Chrome extension, prompt regression testing, PII redaction, grounded DPO dataset generator, Promptfoo YAML, Ollama evals, Gorgias AI QA, Zendesk AI QA, Intercom AI drafts, Freshdesk, local-first AI evals, CI replay gate"
     />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="author" content="DiffLoop" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="application-name" content="DiffLoop" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://diffloop.vercel.app/" />
+    <link rel="alternate" hreflang="en" href="https://diffloop.vercel.app/" />
+    <link rel="alternate" hreflang="x-default" href="https://diffloop.vercel.app/" />
+    <link rel="alternate" type="text/plain" title="DiffLoop LLM Context" href="https://diffloop.vercel.app/llms.txt" />
+    <link rel="manifest" href="./site.webmanifest" />
     <meta property="og:site_name" content="DiffLoop" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://diffloop.vercel.app/" />
     <meta property="og:title" content="DiffLoop | Turn AI Draft Fixes Into Prompt Rules &amp; Tests" />
     <meta
       property="og:description"
-      content="Capture word-level diffs across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, hide PII locally, sync teams for free, and run prompt regression checks."
+      content="Capture word-level diffs across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, hide PII locally, filter ungrounded DPO edits, and run deterministic prompt tests."
     />
     <meta property="og:image" content="https://diffloop.vercel.app/og-preview.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -35,13 +42,167 @@
     <meta name="twitter:title" content="DiffLoop | Turn AI Draft Fixes Into Prompt Rules &amp; Tests" />
     <meta
       name="twitter:description"
-      content="Free Chrome MV3 extension and local workbench turning human edits to AI drafts into prompt rules, DPO pairs, Promptfoo YAML, and regression checks."
+      content="Free Chrome MV3 extension and local workbench turning human edits to AI drafts into prompt rules, grounded DPO pairs, Promptfoo YAML, and deterministic regression checks."
     />
     <meta name="twitter:image" content="https://diffloop.vercel.app/og-preview.png" />
     <meta name="twitter:image:alt" content="DiffLoop cross-helpdesk AI diff review workbench" />
     <link rel="icon" type="image/png" href="./icons/icon-32.png" />
     <link rel="apple-touch-icon" href="./icons/icon-128.png" />
-    <script type="module" src="/src/seo/structuredData.ts"></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://diffloop.vercel.app/#website",
+            "name": "DiffLoop",
+            "alternateName": "DiffLoop AI QA Workbench",
+            "url": "https://diffloop.vercel.app/",
+            "inLanguage": "en-US"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://diffloop.vercel.app/#software",
+            "name": "DiffLoop",
+            "applicationCategory": "DeveloperApplication",
+            "applicationSubCategory": "AI Evaluation and Prompt QA",
+            "operatingSystem": "Chrome, Chromium, Web",
+            "browserRequirements": "Requires a Chromium-based browser or modern web browser with IndexedDB",
+            "softwareVersion": "1.4.0",
+            "isAccessibleForFree": true,
+            "url": "https://diffloop.vercel.app/",
+            "downloadUrl": "https://github.com/dannyz30w/diffloop/releases/latest",
+            "installUrl": "https://diffloop.vercel.app/#install",
+            "codeRepository": "https://github.com/dannyz30w/diffloop",
+            "license": "https://opensource.org/licenses/MIT",
+            "image": "https://diffloop.vercel.app/og-preview.png",
+            "screenshot": "https://diffloop.vercel.app/og-preview.png",
+            "sameAs": ["https://github.com/dannyz30w/diffloop"],
+            "description": "Free, MIT open-source Chrome Manifest V3 extension and browser-local AI QA workbench that records manual edits to flawed AI replies across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, masks customer PII on-device, filters ungrounded lookup facts from DPO exports, pins deterministic CI replay hashes, and runs local Ollama or BYOK prompt regression tests.",
+            "featureList": [
+              "Passive capture of native and pasted AI draft edits across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude",
+              "On-device idempotent PII redaction with strict Luhn payment card validation before IndexedDB persistence",
+              "Conflict severity checks with Rule Scopes separating blocking same-scope clashes from soft cross-scope warnings",
+              "One-Off negative controls and safe Keep/Drop stale rule review with exact last-fired dates",
+              "Grounded DPO export filtering that auto-skips ungrounded tracking numbers, URLs, new IDs, and unmentioned dates or amounts",
+              "Pinned deterministic engine version hash (eng_1.4.0_f5e7a34a) and 1-click CI Replay Gate for Promptfoo YAML and JSONL exports",
+              "Batch draft checking plus local Ollama, OpenAI, Anthropic, and Gemini prompt regression runs",
+              "Optional free BYO team sync via private Google Sheet Apps Script, webhook, or private GitHub repository with pre-upload redacted diff preview"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://diffloop.vercel.app/#webpage",
+            "url": "https://diffloop.vercel.app/",
+            "name": "DiffLoop | Turn AI Draft Fixes Into Prompt Rules & Regression Tests",
+            "isPartOf": { "@id": "https://diffloop.vercel.app/#website" },
+            "about": { "@id": "https://diffloop.vercel.app/#software" },
+            "inLanguage": "en-US"
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "DiffLoop",
+                "item": "https://diffloop.vercel.app/"
+              }
+            ]
+          },
+          {
+            "@type": "HowTo",
+            "name": "How to turn manual AI draft edits into tested prompt rules with DiffLoop",
+            "description": "Capture human edits to flawed AI replies locally, mask customer PII on-device, approve conflict-checked rules, and run regression checks.",
+            "totalTime": "PT1M",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Edit and send normally",
+                "text": "Fix a flawed native helpdesk AI draft or pasted ChatGPT/Claude reply in Gmail, Zendesk, Gorgias, Intercom, Freshdesk, or Front and click Send."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Mask PII before saving",
+                "text": "DiffLoop automatically replaces emails, phone numbers, SSNs, Luhn-valid payment cards, order IDs, and custom org words with placeholders on-device before saving to IndexedDB."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Approve rules and skip one-offs",
+                "text": "Review side-by-side diffs, catch blocking same-scope conflicts, assign Rule Scopes, file rare exceptions as One-Off, and review stale rules with Keep or Drop."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 4,
+                "name": "Test prompts or export for CI",
+                "text": "Run the pinned CI Replay Gate, batch-check pasted drafts, run local Ollama or BYOK prompt comparisons, or export Markdown SOP rules, grounded DPO JSONL, Promptfoo YAML, and formula-safe CSV."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does DiffLoop send customer support tickets or emails to a cloud server?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. DiffLoop is 100% browser-local with zero developer servers, zero accounts, and zero telemetry. All diffs, datasets, and settings stay inside your browser IndexedDB unless you explicitly configure a local Ollama or BYOK model key or connect your own private Google Sheet or GitHub repo."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does DiffLoop prevent hallucinated facts in DPO training datasets?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DiffLoop runs a grounding check comparing each human reply against the original customer context and AI draft. When a rep adds external lookup values absent from the ticket (such as carrier tracking numbers, external URLs, new order or RMA IDs, or unmentioned dates and dollar amounts), DiffLoop flags the edit and auto-excludes it from DPO preference pairs by default."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which helpdesks and AI tools does DiffLoop support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DiffLoop ships with dedicated site adapters for Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, plus generic fallback capture on any website you explicitly enable."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does DiffLoop keep CI evaluation exports deterministic?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DiffLoop pins redaction, diff computation, and rubric grading to a fixed engine version hash (eng_1.4.0_f5e7a34a), stamps per-case diff hashes and dataset content hashes, includes a 1-click CI Replay Gate that replays every stored draft twice, and embeds the pinned hashes directly into Promptfoo YAML and JSONL exports."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does DiffLoop stop new prompt rules from contradicting older rules?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Before approving an edit, DiffLoop checks existing rules for contradicting phrases, opposite numeric policies (such as 30-day vs 14-day refunds), and broken golden examples. Same-scope conflicts hard-block approval until scope is changed or an override is explicitly checked, while cross-scope overlaps (such as Customer Replies vs Internal Notes) appear as non-blocking soft warnings."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How can a support team share edits without paying for a SaaS backend?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DiffLoop includes optional free BYO Team Sync using your own Google Sheet Apps Script, webhook, or private GitHub repository, gated behind a Pre-Upload Redacted Diff Preview where reps can drop sensitive lines or mask plain 6-digit account IDs."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <script type="module" src="/src/landing/heroDemo.ts"></script>
     <style>
       :root {

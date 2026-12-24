@@ -1,39 +1,121 @@
-// Injects invisible Schema.org structured data strictly on web origins (never inside chrome-extension://)
-// while keeping zero inline <script> blocks in HTML for strict MV3 CSP compliance.
-if (typeof window !== 'undefined' && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+// Injects route-aware Schema.org JSON-LD structured data strictly on web origins
+// (never inside chrome-extension://) while keeping zero inline <script> blocks in extension HTML.
+if (
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+) {
   const existing = document.getElementById('diffloop-jsonld');
   if (!existing) {
-    const script = document.createElement('script');
-    script.id = 'diffloop-jsonld';
-    script.type = 'application/ld+json';
-    script.textContent = JSON.stringify({
-      '@context': 'https://schema.org',
+    const path = window.location.pathname.toLowerCase();
+    const isSandbox = path.includes('sandbox') || path.includes('demo.html');
+    const isWorkbench = path.includes('workbench') || path.includes('dashboard.html');
+    const isPrivacy = path.includes('privacy');
+
+    const softwareApp = {
       '@type': 'SoftwareApplication',
+      '@id': 'https://diffloop.vercel.app/#software',
       name: 'DiffLoop',
+      alternateName: 'DiffLoop AI QA Workbench',
       applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'Chrome, Web',
+      applicationSubCategory: 'AI Evaluation and Prompt QA',
+      operatingSystem: 'Chrome, Chromium, Web',
+      browserRequirements: 'Requires a Chromium-based browser or modern web browser with IndexedDB',
       softwareVersion: '1.4.0',
+      isAccessibleForFree: true,
       url: 'https://diffloop.vercel.app/',
       downloadUrl: 'https://github.com/dannyz30w/diffloop/releases/latest',
+      installUrl: 'https://diffloop.vercel.app/#install',
       codeRepository: 'https://github.com/dannyz30w/diffloop',
       license: 'https://opensource.org/licenses/MIT',
       image: 'https://diffloop.vercel.app/og-preview.png',
       screenshot: 'https://diffloop.vercel.app/og-preview.png',
+      sameAs: ['https://github.com/dannyz30w/diffloop'],
       description:
-        'Open-source Chrome Manifest V3 extension and local-first AI QA workbench that captures edits to AI drafts across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, redacts structured PII client-side, syncs teams via private Google Sheets or GitHub repos, and compiles prompt rules, DPO pairs, Promptfoo YAML, and regression tests.',
+        'Open-source Chrome Manifest V3 extension and local-first AI QA workbench that captures edits to AI drafts across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, redacts structured PII client-side, filters ungrounded lookup facts out of DPO pairs, pins deterministic CI replay hashes, and runs local Ollama or BYOK prompt regression tests.',
       featureList: [
         'Passive capture of native and pasted AI draft edits across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude',
-        'Client-side idempotent PII redaction with Luhn credit-card validation before persistence',
-        'Free BYO team sync via private Google Sheet Apps Script, webhook, or private GitHub repository',
-        'Exports to Chat JSONL, DPO preference pairs, Promptfoo YAML, formula-safe CSV, and compiled prompt rules',
-        'Rule conflict and golden regression checks before approving edits, plus One-Off negative controls and 30-day stale rule pruning',
-        'Batch check multiple pasted AI drafts with client-side PII redaction alongside offline checks and live Ollama, OpenAI, Anthropic, and Gemini runs',
+        'Client-side idempotent PII redaction with strict Luhn credit-card validation before IndexedDB storage',
+        'Blocking same-scope conflict checks and soft cross-scope warnings with Rule Scopes',
+        'One-Off negative controls and safe Keep/Drop stale rule review with exact last-fired dates',
+        'Automatic ungrounded lookup fact filtering for DPO preference pairs JSONL',
+        'Pinned deterministic engine version hash and 1-click CI Replay Gate for Promptfoo YAML and JSONL exports',
+        'Batch draft checking with client-side PII masking plus local Ollama, OpenAI, Anthropic, and Gemini regression runs',
+        'Optional free BYO team sync via private Google Sheet Apps Script, webhook, or private GitHub repository with pre-upload redacted diff preview',
       ],
       offers: {
         '@type': 'Offer',
         price: '0',
         priceCurrency: 'USD',
       },
+    };
+
+    const websiteNode = {
+      '@type': 'WebSite',
+      '@id': 'https://diffloop.vercel.app/#website',
+      name: 'DiffLoop',
+      url: 'https://diffloop.vercel.app/',
+      inLanguage: 'en-US',
+    };
+
+    const pageName = isSandbox
+      ? 'DiffLoop 30-Second Browser Sandbox'
+      : isWorkbench
+        ? 'DiffLoop Local AI QA Workbench'
+        : isPrivacy
+          ? 'DiffLoop Privacy Policy'
+          : 'DiffLoop Overview';
+
+    const pageUrl = isSandbox
+      ? 'https://diffloop.vercel.app/sandbox'
+      : isWorkbench
+        ? 'https://diffloop.vercel.app/workbench'
+        : isPrivacy
+          ? 'https://diffloop.vercel.app/privacy'
+          : 'https://diffloop.vercel.app/';
+
+    const breadcrumbs = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'DiffLoop',
+          item: 'https://diffloop.vercel.app/',
+        },
+        ...(isSandbox || isWorkbench || isPrivacy
+          ? [
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: pageName,
+                item: pageUrl,
+              },
+            ]
+          : []),
+      ],
+    };
+
+    const graph: Record<string, unknown>[] = [
+      websiteNode,
+      softwareApp,
+      {
+        '@type': 'WebPage',
+        '@id': `${pageUrl}#webpage`,
+        url: pageUrl,
+        name: pageName,
+        isPartOf: { '@id': 'https://diffloop.vercel.app/#website' },
+        about: { '@id': 'https://diffloop.vercel.app/#software' },
+        inLanguage: 'en-US',
+      },
+      breadcrumbs,
+    ];
+
+    const script = document.createElement('script');
+    script.id = 'diffloop-jsonld';
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': graph,
     });
     document.head.appendChild(script);
   }
