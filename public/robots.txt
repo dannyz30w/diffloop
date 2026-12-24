@@ -16,16 +16,40 @@ Disallow: /sidepanel.html
 Disallow: /sidepanel
 Disallow: /landing/
 
+User-agent: Applebot
+Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
+
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /sidepanel.html
+Disallow: /sidepanel
+Disallow: /landing/
 
 Sitemap: https://diffloop.vercel.app/sitemap.xml

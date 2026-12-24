@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { detectUngroundedFacts } from '../core/grounding';
+import { appRoute } from '../core/routes';
 import { checkApproveConflicts, RULE_SCOPE_OPTIONS } from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
@@ -467,7 +468,7 @@ export function ReviewQueueTab({
             Load Sample Dataset (5 Desks)
           </button>
           <a
-            href="./demo.html"
+            href={appRoute('sandbox')}
             className="inline-flex items-center gap-1.5 rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 transition whitespace-nowrap"
           >
             Practice Sandbox

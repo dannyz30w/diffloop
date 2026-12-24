@@ -9,6 +9,7 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
+import { appRoute } from '../core/routes';
 import {
   getSettings,
   listCaptures,
@@ -95,7 +96,7 @@ export function DashboardApp() {
                 </button>
               ) : (
                 <a
-                  href="./index.html"
+                  href={appRoute('home')}
                   className="flex items-center gap-2.5 hover:opacity-80 transition"
                   title="Back to DiffLoop overview"
                 >
@@ -154,7 +155,7 @@ export function DashboardApp() {
                 <span className="sm:hidden">Guide</span>
               </button>
               <a
-                href="./demo.html"
+                href={appRoute('sandbox')}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 transition"
               >
                 Sandbox

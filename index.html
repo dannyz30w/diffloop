@@ -53,30 +53,58 @@
         "@context": "https://schema.org",
         "@graph": [
           {
+            "@type": "Organization",
+            "@id": "https://diffloop.vercel.app/#organization",
+            "name": "DiffLoop",
+            "url": "https://diffloop.vercel.app/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://diffloop.vercel.app/icons/icon-128.png",
+              "width": 128,
+              "height": 128
+            },
+            "sameAs": ["https://github.com/dannyz30w/diffloop"]
+          },
+          {
+            "@type": "ImageObject",
+            "@id": "https://diffloop.vercel.app/#primaryimage",
+            "url": "https://diffloop.vercel.app/og-preview.png",
+            "contentUrl": "https://diffloop.vercel.app/og-preview.png",
+            "width": 1200,
+            "height": 630,
+            "encodingFormat": "image/png"
+          },
+          {
             "@type": "WebSite",
             "@id": "https://diffloop.vercel.app/#website",
             "name": "DiffLoop",
             "alternateName": "DiffLoop AI QA Workbench",
             "url": "https://diffloop.vercel.app/",
+            "publisher": { "@id": "https://diffloop.vercel.app/#organization" },
             "inLanguage": "en-US"
           },
           {
-            "@type": "SoftwareApplication",
+            "@type": ["SoftwareApplication", "SoftwareSourceCode"],
             "@id": "https://diffloop.vercel.app/#software",
             "name": "DiffLoop",
             "applicationCategory": "DeveloperApplication",
             "applicationSubCategory": "AI Evaluation and Prompt QA",
             "operatingSystem": "Chrome, Chromium, Web",
             "browserRequirements": "Requires a Chromium-based browser or modern web browser with IndexedDB",
+            "programmingLanguage": "TypeScript",
+            "runtimePlatform": "Chrome Manifest V3",
             "softwareVersion": "1.4.0",
+            "datePublished": "2026-12-20",
+            "dateModified": "2026-12-24",
             "isAccessibleForFree": true,
             "url": "https://diffloop.vercel.app/",
             "downloadUrl": "https://github.com/dannyz30w/diffloop/releases/latest",
             "installUrl": "https://diffloop.vercel.app/#install",
             "codeRepository": "https://github.com/dannyz30w/diffloop",
             "license": "https://opensource.org/licenses/MIT",
-            "image": "https://diffloop.vercel.app/og-preview.png",
-            "screenshot": "https://diffloop.vercel.app/og-preview.png",
+            "author": { "@id": "https://diffloop.vercel.app/#organization" },
+            "image": { "@id": "https://diffloop.vercel.app/#primaryimage" },
+            "screenshot": { "@id": "https://diffloop.vercel.app/#primaryimage" },
             "sameAs": ["https://github.com/dannyz30w/diffloop"],
             "description": "Free, MIT open-source Chrome Manifest V3 extension and browser-local AI QA workbench that records manual edits to flawed AI replies across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, masks customer PII on-device, filters ungrounded lookup facts from DPO exports, pins deterministic CI replay hashes, and runs local Ollama or BYOK prompt regression tests.",
             "featureList": [
@@ -100,8 +128,11 @@
             "@id": "https://diffloop.vercel.app/#webpage",
             "url": "https://diffloop.vercel.app/",
             "name": "DiffLoop | Turn AI Draft Fixes Into Prompt Rules & Regression Tests",
+            "datePublished": "2026-12-20",
+            "dateModified": "2026-12-24",
             "isPartOf": { "@id": "https://diffloop.vercel.app/#website" },
             "about": { "@id": "https://diffloop.vercel.app/#software" },
+            "primaryImageOfPage": { "@id": "https://diffloop.vercel.app/#primaryimage" },
             "inLanguage": "en-US"
           },
           {
@@ -1055,18 +1086,18 @@
   <body>
     <header>
       <div class="wrap nav">
-        <a class="brand" href="./index.html">
+        <a class="brand" href="/">
           <span class="mark">ΔL</span>
           <span>DiffLoop</span>
           <span class="ver">v1.4</span>
         </a>
         <nav class="nav-links" aria-label="Main navigation">
-          <a href="./demo.html">Sandbox</a>
-          <a href="./dashboard.html">Workbench</a>
-          <a href="./privacy.html">Privacy</a>
+          <a href="/sandbox">Sandbox</a>
+          <a href="/workbench">Workbench</a>
+          <a href="/privacy">Privacy</a>
           <a href="https://github.com/dannyz30w/diffloop" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
-        <a class="nav-cta" href="./demo.html">Try Sandbox</a>
+        <a class="nav-cta" href="/sandbox">Try Sandbox</a>
       </div>
     </header>
 
@@ -1081,8 +1112,8 @@
               browser, and compiles recurring edits into prompt guardrails and regression tests.
             </p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="./demo.html">Try 30-second sandbox</a>
-              <a class="link-chevron" href="./dashboard.html">Open workbench &rsaquo;</a>
+              <a class="btn btn-primary" href="/sandbox">Try 30-second sandbox</a>
+              <a class="link-chevron" href="/workbench">Open workbench &rsaquo;</a>
               <a
                 class="link-chevron"
                 href="https://github.com/dannyz30w/diffloop"
@@ -1173,7 +1204,7 @@
                       </button>
                       <a
                         id="hero-next-cta"
-                        href="./demo.html#practice-tickets"
+                        href="/sandbox#practice-tickets"
                         class="link-chevron"
                         style="font-size: 13px;"
                       >
@@ -1385,7 +1416,7 @@
 
               <p class="install-sandbox-note">
                 Prefer to skip setup first?
-                <a class="link-chevron" style="font-size: 13.5px;" href="./demo.html"
+                <a class="link-chevron" style="font-size: 13.5px;" href="/sandbox"
                   >Try the 30-second browser sandbox &rsaquo;</a
                 >
               </p>
@@ -1492,7 +1523,7 @@
             <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # 13 Vitest suites (56 tests)
+npm test          # 14 Vitest suites (61 tests)
 npm run build     # builds MV3 extension into dist/</pre>
           </details>
         </div>
@@ -1503,9 +1534,9 @@ npm run build     # builds MV3 extension into dist/</pre>
       <div class="wrap footer-row">
         <span>DiffLoop · MIT Open Source · Local-First Chrome MV3 Extension</span>
         <div class="footer-links">
-          <a href="./demo.html">Sandbox</a>
-          <a href="./dashboard.html">Workbench</a>
-          <a href="./privacy.html">Privacy Policy</a>
+          <a href="/sandbox">Sandbox</a>
+          <a href="/workbench">Workbench</a>
+          <a href="/privacy">Privacy Policy</a>
           <a href="https://github.com/dannyz30w/diffloop" target="_blank" rel="noreferrer">GitHub</a>
         </div>
       </div>

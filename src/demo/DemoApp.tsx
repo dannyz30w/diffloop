@@ -13,6 +13,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { buildCapturedDiff } from '../core/capturePipeline';
+import { appRoute } from '../core/routes';
 import { getSettings, saveCapture, saveSettings } from '../core/storage';
 import type { CapturedDiff } from '../core/types';
 import { applyThemeClass } from '../shared/uiUtils';
@@ -148,7 +149,7 @@ export function DemoApp() {
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <a
-              href="./index.html"
+              href={appRoute('home')}
               className="w-6 h-6 shrink-0 rounded-md bg-[#1d1d1f] dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center font-mono text-[10.5px] font-bold hover:opacity-80 transition"
               title="Back to DiffLoop overview"
             >
@@ -166,13 +167,13 @@ export function DemoApp() {
 
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href="./index.html"
+              href={appRoute('home')}
               className="hidden sm:inline-flex items-center rounded-md border border-[#d2d2d7] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[#1d1d1f] dark:text-zinc-200 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 transition"
             >
               Overview
             </a>
             <a
-              href="./dashboard.html"
+              href={appRoute('workbench')}
               className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3 sm:px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition"
             >
               <span className="hidden sm:inline">Open Workbench</span>
@@ -228,7 +229,7 @@ export function DemoApp() {
               </div>
             </div>
             <a
-              href="./dashboard.html"
+              href={appRoute('workbench')}
               className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 hover:bg-stone-800 text-white dark:bg-stone-100 dark:hover:bg-white dark:text-stone-950 px-4 py-2 text-xs font-semibold shrink-0 transition"
             >
               Review in Workbench

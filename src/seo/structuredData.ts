@@ -11,8 +11,32 @@ if (
     const isWorkbench = path.includes('workbench') || path.includes('dashboard.html');
     const isPrivacy = path.includes('privacy');
 
+    const organizationNode = {
+      '@type': 'Organization',
+      '@id': 'https://diffloop.vercel.app/#organization',
+      name: 'DiffLoop',
+      url: 'https://diffloop.vercel.app/',
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://diffloop.vercel.app/icons/icon-128.png',
+        width: 128,
+        height: 128,
+      },
+      sameAs: ['https://github.com/dannyz30w/diffloop'],
+    };
+
+    const primaryImageNode = {
+      '@type': 'ImageObject',
+      '@id': 'https://diffloop.vercel.app/#primaryimage',
+      url: 'https://diffloop.vercel.app/og-preview.png',
+      contentUrl: 'https://diffloop.vercel.app/og-preview.png',
+      width: 1200,
+      height: 630,
+      encodingFormat: 'image/png',
+    };
+
     const softwareApp = {
-      '@type': 'SoftwareApplication',
+      '@type': ['SoftwareApplication', 'SoftwareSourceCode'],
       '@id': 'https://diffloop.vercel.app/#software',
       name: 'DiffLoop',
       alternateName: 'DiffLoop AI QA Workbench',
@@ -20,15 +44,20 @@ if (
       applicationSubCategory: 'AI Evaluation and Prompt QA',
       operatingSystem: 'Chrome, Chromium, Web',
       browserRequirements: 'Requires a Chromium-based browser or modern web browser with IndexedDB',
+      programmingLanguage: 'TypeScript',
+      runtimePlatform: 'Chrome Manifest V3',
       softwareVersion: '1.4.0',
+      datePublished: '2026-12-20',
+      dateModified: '2026-12-24',
       isAccessibleForFree: true,
       url: 'https://diffloop.vercel.app/',
       downloadUrl: 'https://github.com/dannyz30w/diffloop/releases/latest',
       installUrl: 'https://diffloop.vercel.app/#install',
       codeRepository: 'https://github.com/dannyz30w/diffloop',
       license: 'https://opensource.org/licenses/MIT',
-      image: 'https://diffloop.vercel.app/og-preview.png',
-      screenshot: 'https://diffloop.vercel.app/og-preview.png',
+      author: { '@id': 'https://diffloop.vercel.app/#organization' },
+      image: { '@id': 'https://diffloop.vercel.app/#primaryimage' },
+      screenshot: { '@id': 'https://diffloop.vercel.app/#primaryimage' },
       sameAs: ['https://github.com/dannyz30w/diffloop'],
       description:
         'Open-source Chrome Manifest V3 extension and local-first AI QA workbench that captures edits to AI drafts across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, and Claude, redacts structured PII client-side, filters ungrounded lookup facts out of DPO pairs, pins deterministic CI replay hashes, and runs local Ollama or BYOK prompt regression tests.',
@@ -54,6 +83,7 @@ if (
       '@id': 'https://diffloop.vercel.app/#website',
       name: 'DiffLoop',
       url: 'https://diffloop.vercel.app/',
+      publisher: { '@id': 'https://diffloop.vercel.app/#organization' },
       inLanguage: 'en-US',
     };
 
@@ -96,6 +126,8 @@ if (
     };
 
     const graph: Record<string, unknown>[] = [
+      organizationNode,
+      primaryImageNode,
       websiteNode,
       softwareApp,
       {
@@ -103,8 +135,11 @@ if (
         '@id': `${pageUrl}#webpage`,
         url: pageUrl,
         name: pageName,
+        datePublished: '2026-12-20',
+        dateModified: '2026-12-24',
         isPartOf: { '@id': 'https://diffloop.vercel.app/#website' },
         about: { '@id': 'https://diffloop.vercel.app/#software' },
+        primaryImageOfPage: { '@id': 'https://diffloop.vercel.app/#primaryimage' },
         inLanguage: 'en-US',
       },
       breadcrumbs,

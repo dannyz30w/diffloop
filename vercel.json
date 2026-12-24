@@ -76,6 +76,55 @@
       ]
     },
     {
+      "source": "/\\.well-known/security\\.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://diffloop.vercel.app/>; rel=\"canonical\", <https://diffloop.vercel.app/llms.txt>; rel=\"alternate\"; type=\"text/plain\""
+        }
+      ]
+    },
+    {
+      "source": "/sandbox",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://diffloop.vercel.app/sandbox>; rel=\"canonical\""
+        }
+      ]
+    },
+    {
+      "source": "/workbench",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://diffloop.vercel.app/workbench>; rel=\"canonical\""
+        }
+      ]
+    },
+    {
+      "source": "/privacy",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://diffloop.vercel.app/privacy>; rel=\"canonical\""
+        }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         {

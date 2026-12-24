@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { appRoute } from '../core/routes';
 
 export type WorkbenchTabKey = 'review' | 'datasets' | 'regression' | 'settings';
 
@@ -91,7 +92,7 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
                 edit shows up here automatically.
               </p>
               <a
-                href="./demo.html"
+                href={appRoute('sandbox')}
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 underline"
               >
                 Open Practice Sandbox

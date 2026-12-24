@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
     <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
     <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/Tests-45%20passing-18181b?style=flat-square" alt="45 tests passing" />
+    <img src="https://img.shields.io/badge/Tests-61%20passing-18181b?style=flat-square" alt="61 tests passing" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
@@ -174,7 +174,7 @@ src/
 ├── sidepanel/               # Chrome Side Panel companion for per-origin permission grants & status
 ├── demo/                    # Guided 3-step practice sandbox with synthetic PII fixtures
 └── shared/                  # Inline / Side-by-Side DiffViewer and shared UI utilities
-tests/                       # 11 Vitest suites (unit, jsdom component, and fake-indexeddb integration tests)
+tests/                       # 14 Vitest suites (unit, jsdom component, SEO/CSP, and fake-indexeddb integration tests)
 ```
 
 </details>
@@ -216,7 +216,7 @@ Auto-deriving rules from raw word-diff fragments creates high false-negative rat
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # 11 Vitest suites (45 tests: unit, jsdom UI, fake-indexeddb)
+npm test            # 14 Vitest suites (61 tests: unit, jsdom UI, SEO/CSP, fake-indexeddb)
 npm run build       # Pass 1: HTML views -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```
