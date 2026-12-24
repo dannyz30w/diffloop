@@ -80,6 +80,7 @@ export function ReviewQueueTab({
   const [qaNote, setQaNote] = useState('');
   const [selectedScope, setSelectedScope] = useState<RuleScope>('customer_replies');
   const [overrideBlockingConflict, setOverrideBlockingConflict] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
   const [targetDatasetId, setTargetDatasetId] = useState<string>('');
   const [newDatasetName, setNewDatasetName] = useState('Support QA Suite');
 
@@ -181,11 +182,13 @@ export function ReviewQueueTab({
   );
 
   const isApprovalBlocked = Boolean(
-    conflictReport?.hasBlockingConflicts && !overrideBlockingConflict,
+    conflictReport?.hasBlockingConflicts &&
+      (!overrideBlockingConflict || overrideReason.trim().length === 0),
   );
 
   useEffect(() => {
     setOverrideBlockingConflict(false);
+    setOverrideReason('');
   }, [activeCapture?.id, selectedScope, targetDatasetId]);
 
   useEffect(() => {
@@ -286,6 +289,25 @@ export function ReviewQueueTab({
     if (!activeCapture || busy || isApprovalBlocked) return;
     setBusy(true);
     try {
+      const overriddenRules: Array<{
+        existingCaseId: string;
+        severity: 'blocking' | 'warning';
+      }> = [];
+      if (conflictReport) {
+        for (const item of conflictReport.contradictions) {
+          overriddenRules.push({
+            existingCaseId: item.existingCaseId,
+            severity: item.severity,
+          });
+        }
+        for (const item of conflictReport.goldenRegressions) {
+          overriddenRules.push({
+            existingCaseId: item.existingCaseId,
+            severity: item.severity,
+          });
+        }
+      }
+
       const { dataset } = await approveCaptureToDataset(activeCapture.id, {
         datasetId: targetDatasetId === '__new__' ? undefined : targetDatasetId,
         newDatasetName:
@@ -294,9 +316,17 @@ export function ReviewQueueTab({
         customTag,
         qaNote,
         scope: selectedScope,
+        overrideReason: overrideReason.trim() || undefined,
+        overriddenRules: overriddenRules.length > 0 ? overriddenRules : undefined,
       });
       setOverrideBlockingConflict(false);
-      setFeedback(`Saved to ${dataset.name} (${dataset.version}).`);
+      setOverrideReason('');
+      const uniqueOverriddenCount = new Set(overriddenRules.map((r) => r.existingCaseId)).size;
+      setFeedback(
+        uniqueOverriddenCount > 0
+          ? `Saved to ${dataset.name} (${dataset.version}) and logged override on ${uniqueOverriddenCount} rule${uniqueOverriddenCount === 1 ? '' : 's'}.`
+          : `Saved to ${dataset.name} (${dataset.version}).`,
+      );
       await onRefresh();
     } finally {
       setBusy(false);
@@ -1094,21 +1124,80 @@ export function ReviewQueueTab({
                           ))}
                         </ul>
 
-                        {conflictReport.hasBlockingConflicts && (
-                          <div className="pt-2 border-t border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                            <span className="opacity-85">
-                              Switch Rule Scope above if these belong to different channels, or
-                              confirm an override:
-                            </span>
-                            <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={overrideBlockingConflict}
-                                onChange={(e) => setOverrideBlockingConflict(e.target.checked)}
-                              />
-                              <span>Override blocking conflict</span>
-                            </label>
+                        {conflictReport.hasBlockingConflicts ? (
+                          <div className="pt-2 border-t border-rose-500/25 space-y-2 text-[11px]">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="opacity-85">
+                                Switch Rule Scope above if these belong to different channels, or
+                                log an override:
+                              </span>
+                              <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={overrideBlockingConflict}
+                                  onChange={(e) => setOverrideBlockingConflict(e.target.checked)}
+                                />
+                                <span>Override blocking conflict</span>
+                              </label>
+                            </div>
+                            {overrideBlockingConflict && (
+                              <div className="space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    aria-label="Override reason"
+                                    value={overrideReason}
+                                    onChange={(e) => setOverrideReason(e.target.value)}
+                                    placeholder="Required: why are you overriding this rule? (logged on overridden rule)"
+                                    className="flex-1 min-w-[200px] rounded-md border border-rose-500/40 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] text-zinc-900 dark:text-zinc-100"
+                                  />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[10px] opacity-80">Quick reasons:</span>
+                                  {['Policy updated', 'Temporary promo', 'VIP exception'].map(
+                                    (preset) => (
+                                      <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() => setOverrideReason(preset)}
+                                        className="rounded border border-rose-500/35 bg-white/80 dark:bg-zinc-950/80 px-2 py-0.5 text-[10px] font-medium hover:bg-white dark:hover:bg-zinc-900 cursor-pointer"
+                                      >
+                                        {preset}
+                                      </button>
+                                    ),
+                                  )}
+                                </div>
+                              </div>
+                            )}
                           </div>
+                        ) : (
+                          (conflictReport.contradictions.length > 0 ||
+                            conflictReport.goldenRegressions.length > 0) && (
+                            <div className="pt-2 border-t border-amber-500/25 space-y-1.5 text-[11px]">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  aria-label="Soft override reason"
+                                  value={overrideReason}
+                                  onChange={(e) => setOverrideReason(e.target.value)}
+                                  placeholder="Optional note: why override this cross-scope rule? (logged for drift tracking)"
+                                  className="flex-1 min-w-[200px] rounded-md border border-amber-500/35 bg-white dark:bg-zinc-950 px-2.5 py-1 text-[11px] text-zinc-900 dark:text-zinc-100"
+                                />
+                                {['Different channel', 'Policy updated', 'VIP exception'].map(
+                                  (preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() => setOverrideReason(preset)}
+                                      className="rounded border border-amber-500/35 bg-white/80 dark:bg-zinc-950/80 px-2 py-0.5 text-[10px] font-medium hover:bg-white dark:hover:bg-zinc-900 cursor-pointer"
+                                    >
+                                      {preset}
+                                    </button>
+                                  ),
+                                )}
+                              </div>
+                            </div>
+                          )
                         )}
                       </>
                     )}

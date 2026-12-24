@@ -1,5 +1,15 @@
-import { computeDatasetHash, ENGINE_PIN_HASH, ENGINE_VERSIONS } from './determinism';
-import { filterDpoSafeCases } from './grounding';
+import {
+  computeCaseRuleHash,
+  computeDatasetHash,
+  ENGINE_PIN_HASH,
+  ENGINE_VERSIONS,
+  getCaseRuleVersion,
+} from './determinism';
+import {
+  buildClarifyingLookupReply,
+  detectUngroundedFacts,
+  filterDpoSafeCases,
+} from './grounding';
 import { formatRuleScopeLabel } from './ruleHealth';
 import type { CapturedDiff, ErrorTag, EvalDataset, RuleScope } from './types';
 
@@ -7,6 +17,9 @@ export function exportJSONL(dataset: EvalDataset): string {
   const datasetHash = dataset.datasetHash || (dataset.enginePinHash ? computeDatasetHash(dataset) : undefined);
   const lines = dataset.cases.map((evalCase) => {
     const pinHash = evalCase.enginePinHash || dataset.enginePinHash;
+    const includeRulePin = Boolean(
+      pinHash || evalCase.ruleHash || typeof evalCase.ruleVersion === 'number',
+    );
     const record = {
       messages: [
         { role: 'user', content: evalCase.inputContext },
@@ -17,6 +30,12 @@ export function exportJSONL(dataset: EvalDataset): string {
         version: dataset.version,
         ...(pinHash ? { engine_pin_hash: pinHash } : {}),
         ...(datasetHash ? { dataset_hash: datasetHash } : {}),
+        ...(includeRulePin
+          ? {
+              rule_version: getCaseRuleVersion(evalCase),
+              rule_hash: evalCase.ruleHash || computeCaseRuleHash(evalCase),
+            }
+          : {}),
         tags: evalCase.tags,
         rejected_ai_draft: evalCase.badAiOutput,
         ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
@@ -27,37 +46,101 @@ export function exportJSONL(dataset: EvalDataset): string {
   return lines.join('\n');
 }
 
+export type DpoUngroundedMode = 'skip' | 'ask_for_info' | 'include_raw';
+
 export interface ExportDpoOptions {
   /**
-   * When true (default), excludes edits where the human introduced ungrounded external facts
-   * (such as tracking numbers, URLs, or lookup IDs absent from the original prompt) so DPO
-   * training does not reward hallucinations.
+   * Legacy boolean toggle: when false, behaves like ungroundedMode: 'include_raw'.
+   * Ignored when ungroundedMode is explicitly provided.
    */
   excludeUngrounded?: boolean;
+  /**
+   * Controls how edits introducing ungrounded external lookup facts are handled:
+   * - 'skip' (default): excludes ungrounded edits so DPO never rewards fabricated lookup values.
+   * - 'ask_for_info' (opt-in): converts ungrounded edits into clarifying/lookup replies teaching the model to ask or verify before guessing.
+   * - 'include_raw' (opt-in): exports ungrounded edits verbatim with metadata.grounding_warning = true.
+   */
+  ungroundedMode?: DpoUngroundedMode;
 }
 
 export function exportDpoJSONL(dataset: EvalDataset, options?: ExportDpoOptions): string {
-  const excludeUngrounded = options?.excludeUngrounded ?? true;
+  const resolvedMode: DpoUngroundedMode =
+    options?.ungroundedMode ?? (options?.excludeUngrounded === false ? 'include_raw' : 'skip');
   const datasetHash = dataset.datasetHash || computeDatasetHash(dataset);
-  const casesToExport = excludeUngrounded
-    ? filterDpoSafeCases(dataset).safeCases
-    : dataset.cases;
-  const lines = casesToExport.map((evalCase) =>
-    JSON.stringify({
-      prompt: evalCase.inputContext,
-      chosen: evalCase.expectedHumanOutput,
-      rejected: evalCase.badAiOutput,
-      metadata: {
-        dataset: dataset.name,
-        version: dataset.version,
-        engine_pin_hash: evalCase.enginePinHash || dataset.enginePinHash || ENGINE_PIN_HASH,
-        dataset_hash: datasetHash,
-        case_id: evalCase.id,
-        tags: evalCase.tags,
-        ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
-      },
-    }),
-  );
+
+  if (resolvedMode === 'skip') {
+    const casesToExport = filterDpoSafeCases(dataset).safeCases;
+    return casesToExport
+      .map((evalCase) =>
+        JSON.stringify({
+          prompt: evalCase.inputContext,
+          chosen: evalCase.expectedHumanOutput,
+          rejected: evalCase.badAiOutput,
+          metadata: {
+            dataset: dataset.name,
+            version: dataset.version,
+            engine_pin_hash: evalCase.enginePinHash || dataset.enginePinHash || ENGINE_PIN_HASH,
+            dataset_hash: datasetHash,
+            case_id: evalCase.id,
+            rule_version: getCaseRuleVersion(evalCase),
+            rule_hash: evalCase.ruleHash || computeCaseRuleHash(evalCase),
+            dpo_mode: 'grounded',
+            tags: evalCase.tags,
+            ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
+          },
+        }),
+      )
+      .join('\n');
+  }
+
+  const lines: string[] = [];
+  for (const evalCase of dataset.cases) {
+    if (evalCase.dpoEligible === false) continue;
+    const report = detectUngroundedFacts(
+      evalCase.inputContext,
+      evalCase.badAiOutput,
+      evalCase.expectedHumanOutput,
+    );
+    const isUngrounded = evalCase.dpoEligible !== true && report.hasUngroundedFacts;
+    const chosen =
+      isUngrounded && resolvedMode === 'ask_for_info'
+        ? buildClarifyingLookupReply(evalCase, report)
+        : evalCase.expectedHumanOutput;
+    const dpoMode = !isUngrounded
+      ? 'grounded'
+      : resolvedMode === 'ask_for_info'
+        ? 'ask_for_info'
+        : 'include_raw_ungrounded';
+
+    lines.push(
+      JSON.stringify({
+        prompt: evalCase.inputContext,
+        chosen,
+        rejected: evalCase.badAiOutput,
+        metadata: {
+          dataset: dataset.name,
+          version: dataset.version,
+          engine_pin_hash: evalCase.enginePinHash || dataset.enginePinHash || ENGINE_PIN_HASH,
+          dataset_hash: datasetHash,
+          case_id: evalCase.id,
+          rule_version: getCaseRuleVersion(evalCase),
+          rule_hash: evalCase.ruleHash || computeCaseRuleHash(evalCase),
+          dpo_mode: dpoMode,
+          ...(isUngrounded
+            ? {
+                grounding_warning: true,
+                missing_lookup_facts: report.facts.map((f) => ({
+                  kind: f.kind,
+                  value: f.value,
+                })),
+              }
+            : {}),
+          tags: evalCase.tags,
+          ...(evalCase.qaNote ? { qa_note: evalCase.qaNote } : {}),
+        },
+      }),
+    );
+  }
   return lines.join('\n');
 }
 
@@ -95,7 +178,13 @@ export function exportPromptfooYAML(dataset: EvalDataset): string {
 
   dataset.cases.forEach((evalCase, idx) => {
     const tagSummary = evalCase.tags.join(', ') || 'general';
+    const ruleVersion = getCaseRuleVersion(evalCase);
+    const ruleHash = evalCase.ruleHash || computeCaseRuleHash(evalCase);
     lines.push(`  - description: ${q(`Case #${idx + 1} (${tagSummary})`)}`);
+    lines.push('    metadata:');
+    lines.push(`      case_id: ${q(evalCase.id)}`);
+    lines.push(`      rule_version: ${ruleVersion}`);
+    lines.push(`      rule_hash: ${q(ruleHash)}`);
     lines.push('    vars:');
     lines.push(`      customer_context: ${q(evalCase.inputContext)}`);
     lines.push(`      expected_human_output: ${q(evalCase.expectedHumanOutput)}`);

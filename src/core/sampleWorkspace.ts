@@ -165,6 +165,7 @@ export async function seedSampleWorkspace(): Promise<SeedSampleWorkspaceResult> 
                 mustContain: ['standard 3-5 business day shipping'],
                 mustNotContain: ['Dec 18 holiday cutoff'],
               },
+              ruleHash: undefined,
               createdAt: staleIso,
               lastMatchedAt: staleIso,
               matchCount: 1,

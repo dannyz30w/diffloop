@@ -24,5 +24,5 @@ DiffLoop works across Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatG
 ## Documentation & Source
 
 - [Full Technical Reference (llms-full.txt)](https://diffloop.vercel.app/llms-full.txt): Detailed architecture, data schemas, redaction rules, export formats, and FAQ.
-- [GitHub Repository (MIT License)](https://github.com/dannyz30w/diffloop): Source code, 61 Vitest unit and integration tests, and prebuilt Chrome extension releases.
+- [GitHub Repository (MIT License)](https://github.com/dannyz30w/diffloop): Source code, 63 Vitest unit and integration tests, and prebuilt Chrome extension releases.
 - [Latest Chrome Extension Release (.zip)](https://github.com/dannyz30w/diffloop/releases/latest): Prebuilt unpacked MV3 bundle.

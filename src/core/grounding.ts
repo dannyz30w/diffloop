@@ -256,3 +256,44 @@ export function filterDpoSafeCases(dataset: EvalDataset): DpoSafetyFilterResult 
 
   return { safeCases, excludedCases };
 }
+
+const UNGROUNDED_KIND_LABELS: Record<UngroundedFactKind, string> = {
+  tracking_number: 'a live carrier tracking number',
+  new_id_or_placeholder: 'the internal order or account reference',
+  external_url: 'the live lookup link',
+  specific_date: 'the exact delivery or processing date',
+  unmentioned_amount: 'the exact billing or credit amount',
+};
+
+/**
+ * Converts an ungrounded lookup edit into a clarifying/lookup response that teaches the
+ * model to verify or ask for missing external facts rather than inventing numbers or links.
+ */
+export function buildClarifyingLookupReply(
+  evalCase: EvalCase,
+  report?: GroundingReport,
+): string {
+  const effectiveReport =
+    report ??
+    detectUngroundedFacts(
+      evalCase.inputContext,
+      evalCase.badAiOutput,
+      evalCase.expectedHumanOutput,
+    );
+
+  const uniqueKinds = Array.from(new Set(effectiveReport.facts.map((f) => f.kind)));
+  if (uniqueKinds.length === 0) {
+    return evalCase.expectedHumanOutput;
+  }
+
+  const missingLabels = uniqueKinds.map((kind) => UNGROUNDED_KIND_LABELS[kind]);
+  const formattedMissing =
+    missingLabels.length === 1
+      ? missingLabels[0]
+      : `${missingLabels.slice(0, -1).join(', ')} and ${missingLabels[missingLabels.length - 1]}`;
+
+  const orderMatch = evalCase.inputContext.match(/\[ORDER_\d+\]/);
+  const orderRef = orderMatch ? ` for ${orderMatch[0]}` : '';
+
+  return `I cannot confirm ${formattedMissing}${orderRef} directly from this message alone. Let me check the live record in our system (or please share any reference details you have on hand) so I can give you accurate information without guessing.`;
+}

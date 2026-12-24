@@ -22,6 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  compareEvalRuns,
   rewriteDraftWithProvider,
   runEvalSuite,
   type LiveProviderMode,
@@ -170,25 +171,7 @@ export function RegressionLabTab({
 
   const comparisonStats = useMemo(() => {
     if (!activeRun || !comparedRun) return null;
-    const prevByCase = new Map(comparedRun.candidateResults.map((r) => [r.caseId, r]));
-    let fixedCount = 0;
-    let regressedCount = 0;
-    const transitions = new Map<string, 'fixed' | 'regressed' | 'unchanged'>();
-
-    for (const curr of activeRun.candidateResults) {
-      const prev = prevByCase.get(curr.caseId);
-      if (!prev) continue;
-      if (!prev.passed && curr.passed) {
-        fixedCount += 1;
-        transitions.set(curr.caseId, 'fixed');
-      } else if (prev.passed && !curr.passed) {
-        regressedCount += 1;
-        transitions.set(curr.caseId, 'regressed');
-      } else {
-        transitions.set(curr.caseId, 'unchanged');
-      }
-    }
-    return { fixedCount, regressedCount, transitions };
+    return compareEvalRuns(activeRun, comparedRun);
   }, [activeRun, comparedRun]);
 
   const hasCustomOfflineDrafts = useMemo(
@@ -1198,8 +1181,16 @@ export function RegressionLabTab({
                 +{comparisonStats.fixedCount} Fixed (FAIL → PASS)
               </span>
               <span className="rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 px-2 py-0.5 font-mono font-medium">
-                {comparisonStats.regressedCount} Regressions (PASS → FAIL)
+                {comparisonStats.regressedCount} Model Regressions (PASS → FAIL)
               </span>
+              {comparisonStats.ruleEditedCount > 0 && (
+                <span
+                  title="These cases had their pinned rule version or rubric edited between runs, so outcome changes reflect rule edits rather than model drift."
+                  className="rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2 py-0.5 font-mono font-medium"
+                >
+                  {comparisonStats.ruleEditedCount} Rule Edited (not model drift)
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -1372,6 +1363,16 @@ export function RegressionLabTab({
                       )}
                       <span className="text-xs font-mono font-semibold">Case #{idx + 1}</span>
                       <span
+                        title={
+                          candRes.ruleHash
+                            ? `Pinned rule hash: ${candRes.ruleHash}`
+                            : 'Pinned rule version'
+                        }
+                        className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600 dark:text-zinc-400"
+                      >
+                        {`Rule v${candRes.ruleVersion ?? 1}`}
+                      </span>
+                      <span
                         className={`rounded px-2 py-0.5 text-[11px] font-medium ${
                           baseRes?.passed
                             ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
@@ -1397,14 +1398,22 @@ export function RegressionLabTab({
                         </span>
                       )}
 
-                      {transition === 'fixed' && (
+                      {transition?.kind === 'fixed' && (
                         <span className="rounded bg-emerald-600 text-white px-2 py-0.5 text-[10px] font-semibold">
                           Fixed
                         </span>
                       )}
-                      {transition === 'regressed' && (
+                      {transition?.kind === 'regressed' && (
                         <span className="rounded bg-rose-600 text-white px-2 py-0.5 text-[10px] font-semibold">
                           Regressed
+                        </span>
+                      )}
+                      {transition?.kind === 'rule_edited' && (
+                        <span
+                          title={`Rule version changed from v${transition.prevRuleVersion} to v${transition.currRuleVersion} since the compared run.`}
+                          className="rounded bg-amber-600 text-white px-2 py-0.5 text-[10px] font-semibold"
+                        >
+                          {`Rule Edited (v${transition.prevRuleVersion} -> v${transition.currRuleVersion})`}
                         </span>
                       )}
                     </div>
@@ -1422,7 +1431,17 @@ export function RegressionLabTab({
                   </button>
 
                   {isOpen && (
-                    <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-900 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-900 space-y-3 text-xs">
+                      {transition?.kind === 'rule_edited' && (
+                        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-950 dark:text-amber-200">
+                          {`Rule changed between runs (v${transition.prevRuleVersion}${
+                            transition.prevRuleHash ? ` ${transition.prevRuleHash}` : ''
+                          } -> v${transition.currRuleVersion}${
+                            transition.currRuleHash ? ` ${transition.currRuleHash}` : ''
+                          }). Pass/fail difference reflects the updated rule rather than model drift.`}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div
                         className={`rounded-lg border p-3 space-y-2 ${
                           baseRes?.passed
@@ -1501,6 +1520,7 @@ export function RegressionLabTab({
                             ))}
                           </ul>
                         )}
+                      </div>
                       </div>
                     </div>
                   )}

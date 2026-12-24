@@ -73,6 +73,23 @@ function canonicalizeRubric(rubric: DeterministicRubric): Record<string, unknown
   };
 }
 
+export function getCaseRuleVersion(evalCase: Pick<EvalCase, 'ruleVersion'>): number {
+  return typeof evalCase.ruleVersion === 'number' && evalCase.ruleVersion >= 1
+    ? Math.floor(evalCase.ruleVersion)
+    : 1;
+}
+
+export function computeCaseRuleHash(
+  evalCase: Pick<EvalCase, 'scope' | 'qaNote' | 'rubric'>,
+): string {
+  const canonical = JSON.stringify({
+    scope: evalCase.scope ?? 'customer_replies',
+    qaNote: (evalCase.qaNote ?? '').trim(),
+    rubric: canonicalizeRubric(evalCase.rubric),
+  });
+  return `rule_${computeDeterministicHash(canonical).slice(0, 10)}`;
+}
+
 export function computeDatasetHash(dataset: EvalDataset): string {
   const canonical = JSON.stringify({
     enginePinHash: ENGINE_PIN_HASH,
@@ -81,6 +98,8 @@ export function computeDatasetHash(dataset: EvalDataset): string {
     cases: dataset.cases.map((c) => ({
       id: c.id,
       scope: c.scope ?? 'customer_replies',
+      ruleVersion: getCaseRuleVersion(c),
+      ruleHash: computeCaseRuleHash(c),
       inputContext: c.inputContext,
       badAiOutput: c.badAiOutput,
       expectedHumanOutput: c.expectedHumanOutput,
@@ -95,6 +114,8 @@ export interface CiReplayCaseResult {
   caseNumber: number;
   passed: boolean;
   diffHash: string;
+  ruleVersion: number;
+  ruleHash: string;
   redactionIdempotent: boolean;
   diffDeterministic: boolean;
   gradingDeterministic: boolean;
@@ -213,11 +234,21 @@ export function replayStoredDraftsDeterminismCheck(
       );
     }
 
+    const computedRuleVersion = getCaseRuleVersion(evalCase);
+    const computedRuleHash = computeCaseRuleHash(evalCase);
+    if (evalCase.ruleHash && evalCase.ruleHash !== computedRuleHash) {
+      failures.push(
+        `Stored rule hash (${evalCase.ruleHash}) drifted from current rubric (${computedRuleHash}).`,
+      );
+    }
+
     return {
       caseId: evalCase.id,
       caseNumber: idx + 1,
       passed: failures.length === 0,
       diffHash: hash1,
+      ruleVersion: computedRuleVersion,
+      ruleHash: computedRuleHash,
       redactionIdempotent,
       diffDeterministic,
       gradingDeterministic,

@@ -69,6 +69,16 @@ export interface DeterministicRubric {
   minNgramSimilarity?: number; // 0.0 to 1.0 against humanFinal
 }
 
+export interface RuleOverrideEntry {
+  id: string;
+  overriddenByCaptureId: string;
+  overriddenByCaseId: string;
+  severity: 'blocking' | 'warning';
+  reason: string;
+  newRuleScope: RuleScope;
+  createdAt: string;
+}
+
 export interface EvalCase {
   id: string;
   sourceCaptureId: string;
@@ -85,6 +95,9 @@ export interface EvalCase {
   matchCount?: number;
   enginePinHash?: string;
   diffHash?: string;
+  ruleVersion?: number;
+  ruleHash?: string;
+  overrideLog?: RuleOverrideEntry[];
   dpoEligible?: boolean;
 }
 
@@ -108,6 +121,8 @@ export interface EvalCaseResult {
   error?: string;
   llmJudgeScore?: number; // 1 to 5
   llmJudgeRationale?: string;
+  ruleVersion?: number;
+  ruleHash?: string;
 }
 
 export interface EvalRunResult {

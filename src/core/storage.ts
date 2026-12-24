@@ -6,9 +6,11 @@ import {
   DEFAULT_PII_TOGGLES,
 } from './defaults';
 import {
+  computeCaseRuleHash,
   computeDatasetHash,
   computeDiffSignatureHash,
   ENGINE_PIN_HASH,
+  getCaseRuleVersion,
 } from './determinism';
 import { createDefaultTeamSync } from './teamSync';
 import { getRuleFreshness } from './ruleHealth';
@@ -20,6 +22,8 @@ import type {
   EvalCase,
   EvalDataset,
   EvalRunResult,
+  RuleOverrideEntry,
+  RuleScope,
   WorkspaceExportPayload,
   WorkspaceSettings,
 } from './types';
@@ -289,8 +293,14 @@ export async function getDataset(id: string): Promise<EvalDataset | undefined> {
 
 export async function saveDataset(dataset: EvalDataset): Promise<EvalDataset> {
   const db = await getDb();
+  const normalizedCases = dataset.cases.map((c) => ({
+    ...c,
+    ruleVersion: getCaseRuleVersion(c),
+    ruleHash: c.ruleHash || computeCaseRuleHash(c),
+  }));
   const base: EvalDataset = {
     ...dataset,
+    cases: normalizedCases,
     enginePinHash: dataset.enginePinHash || ENGINE_PIN_HASH,
     updatedAt: new Date().toISOString(),
   };
@@ -312,12 +322,59 @@ export async function repinDatasetEngineHash(datasetId: string): Promise<EvalDat
     ...c,
     enginePinHash: ENGINE_PIN_HASH,
     diffHash: computeDiffSignatureHash(c.badAiOutput, c.expectedHumanOutput),
+    ruleVersion: getCaseRuleVersion(c),
+    ruleHash: computeCaseRuleHash(c),
   }));
   return saveDataset({
     ...dataset,
     enginePinHash: ENGINE_PIN_HASH,
     cases: repinnedCases,
   });
+}
+
+export async function updateCaseRule(
+  datasetId: string,
+  caseId: string,
+  patch: { rubric?: Partial<EvalCase['rubric']>; scope?: RuleScope; qaNote?: string },
+): Promise<EvalDataset> {
+  const dataset = await getDataset(datasetId);
+  if (!dataset) {
+    throw new Error(`Dataset not found: ${datasetId}`);
+  }
+
+  const nextCases = dataset.cases.map((c) => {
+    if (c.id !== caseId) return c;
+    const prevHash = c.ruleHash || computeCaseRuleHash(c);
+    const nextCandidate: EvalCase = {
+      ...c,
+      scope: patch.scope ?? c.scope,
+      qaNote: patch.qaNote !== undefined ? patch.qaNote : c.qaNote,
+      rubric: patch.rubric ? { ...c.rubric, ...patch.rubric } : c.rubric,
+    };
+    const nextHash = computeCaseRuleHash(nextCandidate);
+    const changed = prevHash !== nextHash;
+    return {
+      ...nextCandidate,
+      ruleVersion: changed ? getCaseRuleVersion(c) + 1 : getCaseRuleVersion(c),
+      ruleHash: nextHash,
+    };
+  });
+
+  return saveDataset({ ...dataset, cases: nextCases });
+}
+
+export async function clearCaseOverrideLog(
+  datasetId: string,
+  caseId: string,
+): Promise<EvalDataset> {
+  const dataset = await getDataset(datasetId);
+  if (!dataset) {
+    throw new Error(`Dataset not found: ${datasetId}`);
+  }
+  const nextCases = dataset.cases.map((c) =>
+    c.id === caseId ? { ...c, overrideLog: [] } : c,
+  );
+  return saveDataset({ ...dataset, cases: nextCases });
 }
 
 export async function createDataset(name: string, version = 'v1.0'): Promise<EvalDataset> {
@@ -517,7 +574,7 @@ export async function manualScrubCaptureTerm(
         scrubbedMustNotContain.join('|') !== c.rubric.mustNotContain.join('|')
       ) {
         dsModified = true;
-        return {
+        const nextCaseDraft: EvalCase = {
           ...c,
           inputContext: scrubbedCtx,
           badAiOutput: scrubbedBad,
@@ -530,6 +587,14 @@ export async function manualScrubCaptureTerm(
             mustContain: scrubbedMustContain,
             mustNotContain: scrubbedMustNotContain,
           },
+        };
+        const prevRuleHash = c.ruleHash || computeCaseRuleHash(c);
+        const nextRuleHash = computeCaseRuleHash(nextCaseDraft);
+        return {
+          ...nextCaseDraft,
+          ruleVersion:
+            prevRuleHash !== nextRuleHash ? getCaseRuleVersion(c) + 1 : getCaseRuleVersion(c),
+          ruleHash: nextRuleHash,
         };
       }
       return c;
@@ -744,6 +809,11 @@ export function deriveRubricFromCapture(capture: CapturedDiff): DeterministicRub
   };
 }
 
+export interface ApproveOverrideTarget {
+  existingCaseId: string;
+  severity: 'blocking' | 'warning';
+}
+
 export interface ApproveCaptureInput {
   datasetId?: string;
   newDatasetName?: string;
@@ -751,6 +821,8 @@ export interface ApproveCaptureInput {
   customTag?: string;
   qaNote?: string;
   scope?: EvalCase['scope'];
+  overrideReason?: string;
+  overriddenRules?: ApproveOverrideTarget[];
 }
 
 export async function approveCaptureToDataset(
@@ -791,6 +863,17 @@ export async function approveCaptureToDataset(
   const existingCaseIdx = dataset.cases.findIndex((c) => c.sourceCaptureId === updatedCapture.id);
   const prevCase = existingCaseIdx >= 0 ? dataset.cases[existingCaseIdx] : null;
   const nowIso = new Date().toISOString();
+  const nextRuleHash = computeCaseRuleHash({
+    scope: effectiveScope,
+    qaNote: updatedCapture.qaNote,
+    rubric,
+  });
+  const prevRuleHash = prevCase ? prevCase.ruleHash || computeCaseRuleHash(prevCase) : null;
+  const nextRuleVersion = prevCase
+    ? prevRuleHash !== nextRuleHash
+      ? getCaseRuleVersion(prevCase) + 1
+      : getCaseRuleVersion(prevCase)
+    : 1;
   const evalCase: EvalCase = {
     id: prevCase ? prevCase.id : createId('case'),
     sourceCaptureId: updatedCapture.id,
@@ -806,13 +889,48 @@ export async function approveCaptureToDataset(
     matchCount: (prevCase?.matchCount ?? 0) + 1,
     enginePinHash: updatedCapture.enginePinHash || ENGINE_PIN_HASH,
     diffHash: computeDiffSignatureHash(updatedCapture.aiDraft, updatedCapture.humanFinal, updatedCapture.diffHunks),
+    ruleVersion: nextRuleVersion,
+    ruleHash: nextRuleHash,
+    overrideLog: prevCase?.overrideLog ? [...prevCase.overrideLog] : undefined,
   };
 
-  const nextCases = [...dataset.cases];
+  let nextCases = [...dataset.cases];
   if (existingCaseIdx >= 0) {
     nextCases[existingCaseIdx] = evalCase;
   } else {
     nextCases.push(evalCase);
+  }
+
+  // Record conflict override entries on every overridden existing rule so drift is traceable.
+  if (input.overriddenRules && input.overriddenRules.length > 0) {
+    const severityByCaseId = new Map<string, 'blocking' | 'warning'>();
+    for (const target of input.overriddenRules) {
+      if (target.existingCaseId === evalCase.id) continue;
+      const existingSev = severityByCaseId.get(target.existingCaseId);
+      if (!existingSev || target.severity === 'blocking') {
+        severityByCaseId.set(target.existingCaseId, target.severity);
+      }
+    }
+    const cleanReason =
+      input.overrideReason?.trim() || 'Approved despite conflict warning (no reason entered)';
+
+    nextCases = nextCases.map((c) => {
+      const severity = severityByCaseId.get(c.id);
+      if (!severity) return c;
+      const entry: RuleOverrideEntry = {
+        id: createId('ovr'),
+        overriddenByCaptureId: updatedCapture.id,
+        overriddenByCaseId: evalCase.id,
+        severity,
+        reason: cleanReason,
+        newRuleScope: effectiveScope,
+        createdAt: nowIso,
+      };
+      return {
+        ...c,
+        overrideLog: [...(c.overrideLog ?? []), entry],
+      };
+    });
   }
 
   const updatedDataset = await saveDataset({

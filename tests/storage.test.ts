@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCapturedDiff } from '../src/core/capturePipeline';
+import { replayStoredDraftsDeterminismCheck } from '../src/core/determinism';
 import { seedSampleWorkspace } from '../src/core/sampleWorkspace';
 import {
   approveCaptureToDataset,
   bumpDatasetVersion,
   clearAllWorkspaceData,
+  clearCaseOverrideLog,
   closeStorageConnection,
   createDefaultSettings,
   deriveRubricFromCapture,
@@ -27,6 +29,7 @@ import {
   saveDataset,
   saveEvalRun,
   saveSettings,
+  updateCaseRule,
 } from '../src/core/storage';
 import { runEvalSuite } from '../src/core/evalRunner';
 
@@ -345,5 +348,54 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     });
     expect(approved.capture.scope).toBe('internal_notes');
     expect(approved.evalCase.scope).toBe('internal_notes');
+  });
+
+  it('bumps per-case ruleVersion on edits, logs conflict overrides for drift tracking, and passes CI replay on seeded sample workspace', async () => {
+    const seeded = await seedSampleWorkspace();
+    const ds = (await listDatasets()).find((d) => d.id === seeded.datasetId)!;
+
+    // Seeded workspace passes CI Replay Gate cleanly (including backdated stale case ruleHash)
+    const replay = replayStoredDraftsDeterminismCheck(ds);
+    expect(replay.passed).toBe(true);
+    expect(replay.failedCasesCount).toBe(0);
+
+    const targetCase = ds.cases[0];
+    expect(targetCase.ruleVersion).toBe(1);
+    const v1Hash = targetCase.ruleHash;
+    expect(v1Hash).toMatch(/^rule_[0-9a-f]{10}$/);
+
+    // No-op update leaves ruleVersion at 1
+    const unchangedDs = await updateCaseRule(ds.id, targetCase.id, {
+      rubric: { mustContain: [...targetCase.rubric.mustContain] },
+    });
+    expect(unchangedDs.cases[0].ruleVersion).toBe(1);
+    expect(unchangedDs.cases[0].ruleHash).toBe(v1Hash);
+
+    // Real rubric edit increments ruleVersion to 2 and rotates ruleHash
+    const editedDs = await updateCaseRule(ds.id, targetCase.id, {
+      rubric: { mustContain: [...targetCase.rubric.mustContain, 'no restocking fee'] },
+    });
+    expect(editedDs.cases[0].ruleVersion).toBe(2);
+    expect(editedDs.cases[0].ruleHash).not.toBe(v1Hash);
+
+    // Approving a conflicting capture with overriddenRules appends an audit entry onto the overridden rule
+    const pending = (await listCaptures('pending'))[0];
+    const overriddenApproval = await approveCaptureToDataset(pending.id, {
+      datasetId: ds.id,
+      tags: ['wrong_policy'],
+      scope: 'customer_replies',
+      overrideReason: 'Temporary holiday exception',
+      overriddenRules: [{ existingCaseId: targetCase.id, severity: 'blocking' }],
+    });
+
+    const overriddenTarget = overriddenApproval.dataset.cases.find((c) => c.id === targetCase.id)!;
+    expect(overriddenTarget.overrideLog).toHaveLength(1);
+    expect(overriddenTarget.overrideLog?.[0].severity).toBe('blocking');
+    expect(overriddenTarget.overrideLog?.[0].reason).toBe('Temporary holiday exception');
+    expect(overriddenTarget.overrideLog?.[0].overriddenByCaptureId).toBe(pending.id);
+
+    // Clearing the override log after review resets drift tracking cleanly
+    const clearedDs = await clearCaseOverrideLog(ds.id, targetCase.id);
+    expect(clearedDs.cases.find((c) => c.id === targetCase.id)?.overrideLog).toHaveLength(0);
   });
 });

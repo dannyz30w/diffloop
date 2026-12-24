@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { exportDpoJSONL } from '../src/core/exporters';
-import { detectUngroundedFacts, filterDpoSafeCases } from '../src/core/grounding';
+import {
+  buildClarifyingLookupReply,
+  detectUngroundedFacts,
+  filterDpoSafeCases,
+} from '../src/core/grounding';
 import type { EvalCase, EvalDataset } from '../src/core/types';
 
 function makeCase(overrides: Partial<EvalCase> = {}): EvalCase {
@@ -104,5 +108,22 @@ describe('grounding detector & safe DPO export filter', () => {
       .split('\n')
       .filter(Boolean);
     expect(unfilteredLines).toHaveLength(3);
+    const rawTrackingRecord = JSON.parse(unfilteredLines[1]);
+    expect(rawTrackingRecord.metadata.dpo_mode).toBe('include_raw_ungrounded');
+    expect(rawTrackingRecord.metadata.grounding_warning).toBe(true);
+
+    // Opt-in Ask/Lookup mode converts ungrounded edits into clarifying/lookup replies without inventing tracking numbers
+    const askLines = exportDpoJSONL(ds, { ungroundedMode: 'ask_for_info' })
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    expect(askLines).toHaveLength(3);
+    expect(askLines[0].metadata.dpo_mode).toBe('grounded');
+    expect(askLines[1].metadata.dpo_mode).toBe('ask_for_info');
+    expect(askLines[1].chosen).not.toContain('9400111899223344556677');
+    expect(askLines[1].chosen).toContain('live carrier tracking number');
+    expect(askLines[1].chosen).toContain('[ORDER_1]');
+    expect(askLines[1].metadata.missing_lookup_facts[0].kind).toBe('tracking_number');
+    expect(buildClarifyingLookupReply(trackingCase)).toBe(askLines[1].chosen);
   });
 });

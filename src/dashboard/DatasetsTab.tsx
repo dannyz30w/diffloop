@@ -18,7 +18,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  computeCaseRuleHash,
   ENGINE_PIN_HASH,
+  getCaseRuleVersion,
   replayStoredDraftsDeterminismCheck,
   type CiReplayReport,
 } from '../core/determinism';
@@ -28,6 +30,7 @@ import {
   exportJSONL,
   exportPromptfooYAML,
   exportSopRulesMarkdown,
+  type DpoUngroundedMode,
 } from '../core/exporters';
 import { detectUngroundedFacts, filterDpoSafeCases } from '../core/grounding';
 import {
@@ -42,15 +45,16 @@ import {
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
 import {
   bumpDatasetVersion,
+  clearCaseOverrideLog,
   createDataset,
   deleteDataset,
   keepCaseInDataset,
   removeCaseFromDataset,
   repinDatasetEngineHash,
-  saveDataset,
+  updateCaseRule,
 } from '../core/storage';
 import type { CapturedDiff, ErrorTag, EvalCase, EvalDataset, RuleScope } from '../core/types';
-import { downloadTextFile, ERROR_TAG_META } from '../shared/uiUtils';
+import { downloadTextFile, ERROR_TAG_META, formatRelativeTime } from '../shared/uiUtils';
 
 function formatErrorTagLabel(tag: ErrorTag): string {
   return ERROR_TAG_META.find((t) => t.id === tag)?.label ?? tag;
@@ -75,6 +79,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [pruneNotice, setPruneNotice] = useState<string | null>(null);
   const [ciReplayReport, setCiReplayReport] = useState<CiReplayReport | null>(null);
   const [repining, setRepining] = useState(false);
+  const [dpoUngroundedMode, setDpoUngroundedMode] = useState<DpoUngroundedMode>('skip');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
 
@@ -119,6 +124,27 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
       activeDataset
         ? filterDpoSafeCases(activeDataset)
         : { safeCases: [], excludedCases: [] },
+    [activeDataset],
+  );
+
+  const dpoExportCount = useMemo(() => {
+    if (!activeDataset) return 0;
+    if (dpoUngroundedMode === 'skip') return dpoSafety.safeCases.length;
+    return activeDataset.cases.filter((c) => c.dpoEligible !== false).length;
+  }, [activeDataset, dpoUngroundedMode, dpoSafety.safeCases.length]);
+
+  const ungroundedCaseCount = useMemo(
+    () => dpoSafety.excludedCases.filter((e) => e.reason === 'ungrounded_fact').length,
+    [dpoSafety.excludedCases],
+  );
+
+  const driftingOverrideCases = useMemo(
+    () =>
+      activeDataset
+        ? activeDataset.cases
+            .map((evalCase, idx) => ({ evalCase, caseNumber: idx + 1 }))
+            .filter((item) => (item.evalCase.overrideLog?.length ?? 0) >= 2)
+        : [],
     [activeDataset],
   );
 
@@ -234,18 +260,17 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
     patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope },
   ): Promise<void> {
     if (!activeDataset) return;
-    const nextCases = activeDataset.cases.map((c) =>
-      c.id === caseId
-        ? {
-            ...c,
-            scope: patch.scope ?? c.scope,
-            rubric: { ...c.rubric, ...patch.rubric },
-          }
-        : c,
-    );
-    await saveDataset({ ...activeDataset, cases: nextCases });
+    await updateCaseRule(activeDataset.id, caseId, patch);
     setSavedCaseId(caseId);
     window.setTimeout(() => setSavedCaseId(null), 1500);
+    await onRefresh();
+  }
+
+  async function handleClearOverrideLog(caseId: string, caseNum: number): Promise<void> {
+    if (!activeDataset) return;
+    await clearCaseOverrideLog(activeDataset.id, caseId);
+    setPruneNotice(`Cleared override drift log on Case #${caseNum}.`);
+    window.setTimeout(() => setPruneNotice(null), 4000);
     await onRefresh();
   }
 
@@ -449,39 +474,70 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
               Chat JSONL
             </button>
 
-            <button
-              type="button"
-              disabled={!canExport || dpoSafety.safeCases.length === 0}
-              title={
-                dpoSafety.excludedCases.length > 0
-                  ? `Download ${dpoSafety.safeCases.length} grounded DPO pair(s) and auto-skip ${dpoSafety.excludedCases.length} edit(s) that added ungrounded lookup facts (like tracking numbers)`
-                  : 'Download preference pairs (prompt, chosen, rejected) for DPO fine-tuning (auto-filters ungrounded lookup facts)'
-              }
-              onClick={() => {
-                if (!activeDataset) return;
-                downloadTextFile(
-                  `${slugBase}-dpo.jsonl`,
-                  exportDpoJSONL(activeDataset, { excludeUngrounded: true }),
-                  'application/x-ndjson',
-                );
-                if (dpoSafety.excludedCases.length > 0) {
-                  setPruneNotice(
-                    `Exported ${dpoSafety.safeCases.length} grounded DPO pair${
-                      dpoSafety.safeCases.length === 1 ? '' : 's'
-                    } (auto-skipped ${dpoSafety.excludedCases.length} case${
-                      dpoSafety.excludedCases.length === 1 ? '' : 's'
-                    } with ungrounded lookup facts).`,
-                  );
-                  window.setTimeout(() => setPruneNotice(null), 4500);
+            <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+              <button
+                type="button"
+                disabled={!canExport || dpoExportCount === 0}
+                title={
+                  dpoUngroundedMode === 'skip'
+                    ? `Download ${dpoSafety.safeCases.length} grounded DPO pair(s) (auto-skips edits that introduced ungrounded tracking numbers, URLs, dates, or amounts)`
+                    : dpoUngroundedMode === 'ask_for_info'
+                      ? `Opt-in: download ${dpoExportCount} DPO pair(s), converting ungrounded lookup edits into clarifying/lookup replies that teach the model to ask or verify before guessing`
+                      : `Opt-in: download all ${dpoExportCount} DPO pair(s) verbatim (flags ungrounded lookup edits with grounding_warning)`
                 }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
-            >
-              <Download className="w-3 h-3 text-zinc-500" />
-              {dpoSafety.excludedCases.length > 0
-                ? `DPO Pairs (${dpoSafety.safeCases.length}/${activeDataset?.cases.length ?? 0} grounded)`
-                : 'DPO Pairs'}
-            </button>
+                onClick={() => {
+                  if (!activeDataset) return;
+                  downloadTextFile(
+                    `${slugBase}-dpo.jsonl`,
+                    exportDpoJSONL(activeDataset, { ungroundedMode: dpoUngroundedMode }),
+                    'application/x-ndjson',
+                  );
+                  if (ungroundedCaseCount > 0) {
+                    const detail =
+                      dpoUngroundedMode === 'skip'
+                        ? `Exported ${dpoSafety.safeCases.length} grounded DPO pair${
+                            dpoSafety.safeCases.length === 1 ? '' : 's'
+                          } (skipped ${ungroundedCaseCount} ungrounded lookup edit${
+                            ungroundedCaseCount === 1 ? '' : 's'
+                          }).`
+                        : dpoUngroundedMode === 'ask_for_info'
+                          ? `Exported ${dpoExportCount} DPO pair${
+                              dpoExportCount === 1 ? '' : 's'
+                            } (converted ${ungroundedCaseCount} ungrounded edit${
+                              ungroundedCaseCount === 1 ? '' : 's'
+                            } into Ask/Lookup training pairs).`
+                          : `Exported ${dpoExportCount} raw DPO pair${
+                              dpoExportCount === 1 ? '' : 's'
+                            } (included ${ungroundedCaseCount} ungrounded edit${
+                              ungroundedCaseCount === 1 ? '' : 's'
+                            } with grounding_warning).`;
+                    setPruneNotice(detail);
+                    window.setTimeout(() => setPruneNotice(null), 4500);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+              >
+                <Download className="w-3 h-3 text-zinc-500" />
+                {ungroundedCaseCount > 0
+                  ? dpoUngroundedMode === 'skip'
+                    ? `DPO Pairs (${dpoSafety.safeCases.length}/${activeDataset?.cases.length ?? 0} grounded)`
+                    : dpoUngroundedMode === 'ask_for_info'
+                      ? `DPO Pairs (${dpoExportCount} w/ Ask)`
+                      : `DPO Pairs (${dpoExportCount} raw)`
+                  : 'DPO Pairs'}
+              </button>
+              <select
+                aria-label="DPO ungrounded lookup handling"
+                title="Choose how DPO export handles edits that added ungrounded external facts (like tracking numbers or dates)"
+                value={dpoUngroundedMode}
+                onChange={(e) => setDpoUngroundedMode(e.target.value as DpoUngroundedMode)}
+                className="border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-[10.5px] text-zinc-700 dark:text-zinc-300 cursor-pointer"
+              >
+                <option value="skip">Skip ungrounded</option>
+                <option value="ask_for_info">Ask / Lookup (opt-in)</option>
+                <option value="include_raw">Include raw (opt-in)</option>
+              </select>
+            </div>
 
             <button
               type="button"
@@ -636,6 +692,9 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                       <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                         {`Case #${res.caseNumber}`}
                       </span>
+                      <span className="font-mono text-[10px] text-zinc-600 dark:text-zinc-300">
+                        {`Rule v${res.ruleVersion} · ${res.ruleHash}`}
+                      </span>
                       <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                         {res.diffHash}
                       </span>
@@ -762,6 +821,22 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
             </div>
           )}
 
+          {driftingOverrideCases.length > 0 && (
+            <div
+              role="status"
+              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-1.5 font-medium text-[11px]">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>
+                  {`Override drift: ${driftingOverrideCases
+                    .map((item) => `Case #${item.caseNumber} (${item.evalCase.overrideLog?.length}x)`)
+                    .join(', ')} overridden repeatedly. Review whether these rules are outdated or too broad.`}
+                </span>
+              </div>
+            </div>
+          )}
+
           {datasetConflicts.length > 0 && (
             <div
               role="alert"
@@ -838,9 +913,11 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
                 evalCase={evalCase}
                 index={index}
                 freshness={getRuleFreshness(evalCase, activeDataset.createdAt, staleDays)}
+                dpoUngroundedMode={dpoUngroundedMode}
                 justSaved={savedCaseId === evalCase.id}
                 onSave={(patch) => void handleUpdateCase(evalCase.id, patch)}
                 onKeep={() => void handleKeepCase(evalCase.id, index + 1)}
+                onClearOverrideLog={() => void handleClearOverrideLog(evalCase.id, index + 1)}
                 onRemove={() => void handleRemoveCase(evalCase.id)}
               />
             ))
@@ -931,17 +1008,21 @@ function CaseRubricCard({
   evalCase,
   index,
   freshness,
+  dpoUngroundedMode,
   justSaved,
   onSave,
   onKeep,
+  onClearOverrideLog,
   onRemove,
 }: {
   evalCase: EvalCase;
   index: number;
   freshness: RuleFreshnessInfo;
+  dpoUngroundedMode: DpoUngroundedMode;
   justSaved: boolean;
   onSave: (patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope }) => void;
   onKeep: () => void;
+  onClearOverrideLog: () => void;
   onRemove: () => void;
 }) {
   const [mustContain, setMustContain] = useState(evalCase.rubric.mustContain.join(', '));
@@ -954,6 +1035,11 @@ function CaseRubricCard({
   const [advancedOpen, setAdvancedOpen] = useState(
     Boolean(evalCase.rubric.regexMustMatch || evalCase.rubric.maxWords),
   );
+  const [overrideLogOpen, setOverrideLogOpen] = useState(false);
+
+  const ruleVersion = getCaseRuleVersion(evalCase);
+  const ruleHash = evalCase.ruleHash || computeCaseRuleHash(evalCase);
+  const overrideLog = evalCase.overrideLog ?? [];
 
   useEffect(() => {
     setMustContain(evalCase.rubric.mustContain.join(', '));
@@ -998,6 +1084,12 @@ function CaseRubricCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono font-semibold">Case #{index + 1}</span>
+          <span
+            title={`Pinned per-case rule version and hash (${ruleHash}). Increments when rubric or scope changes so CI separates rule edits from model regressions.`}
+            className="rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-600 dark:text-zinc-400 whitespace-nowrap"
+          >
+            {`Rule v${ruleVersion}`}
+          </span>
           {freshness.isStale ? (
             <span
               title={`Last fired ${freshness.lastFiredLabel} (${freshness.daysSinceFired} days ago). Choose Keep for rare guardrails or Drop to remove.`}
@@ -1046,12 +1138,32 @@ function CaseRubricCard({
               {formatErrorTagLabel(t)}
             </span>
           ))}
+          {overrideLog.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setOverrideLogOpen((prev) => !prev)}
+              title="Inspect logged conflict overrides for this rule"
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                overrideLog.length >= 2
+                  ? 'border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              {overrideLog.length >= 2
+                ? `Overridden ${overrideLog.length}x · Review`
+                : `Overridden ${overrideLog.length}x`}
+            </button>
+          )}
           {groundingReport.hasUngroundedFacts && (
             <span
-              title={`${groundingReport.summary} Auto-skipped from DPO pairs so the model is not rewarded for guessing lookup facts.`}
+              title={`${groundingReport.summary} Controlled by the DPO ungrounded selector in the export bar above.`}
               className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300"
             >
-              Ungrounded fact · skipped in DPO
+              {dpoUngroundedMode === 'skip'
+                ? 'Ungrounded fact · skipped in DPO'
+                : dpoUngroundedMode === 'ask_for_info'
+                  ? 'Ungrounded fact · Ask/Lookup in DPO'
+                  : 'Ungrounded fact · raw in DPO'}
             </span>
           )}
         </div>
@@ -1112,6 +1224,55 @@ function CaseRubricCard({
           </button>
         </div>
       </div>
+
+      {overrideLogOpen && overrideLog.length > 0 && (
+        <div className="rounded-lg border border-amber-500/35 bg-amber-50/70 dark:bg-amber-500/[0.08] p-3 space-y-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-amber-950 dark:text-amber-200">
+              {`Override Audit Log (${overrideLog.length})`}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onClearOverrideLog();
+                setOverrideLogOpen(false);
+              }}
+              className="rounded border border-amber-600/35 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              Mark Reviewed (Clear Log)
+            </button>
+          </div>
+          <ul className="space-y-1.5">
+            {overrideLog.map((entry) => (
+              <li
+                key={entry.id}
+                className="rounded border border-amber-500/20 bg-white dark:bg-zinc-950 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded px-1.5 py-0.25 font-mono text-[9.5px] font-semibold uppercase ${
+                      entry.severity === 'blocking'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-amber-500/20 text-amber-900 dark:text-amber-200'
+                    }`}
+                  >
+                    {entry.severity}
+                  </span>
+                  <span className="text-zinc-800 dark:text-zinc-200 font-medium">
+                    {entry.reason}
+                  </span>
+                  <span className="text-[10px] text-zinc-500">
+                    {`(${formatRuleScopeLabel(entry.newRuleScope)})`}
+                  </span>
+                </div>
+                <span className="font-mono text-[10px] text-zinc-400">
+                  {formatRelativeTime(entry.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2">
         <strong className="text-zinc-800 dark:text-zinc-200">Customer asked:</strong>{' '}

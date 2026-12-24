@@ -33,8 +33,15 @@ describe('DatasetsTab selection & delete confirmation', () => {
     const existing = await createDataset('Existing Suite', 'v1.0');
     render(<DatasetsTabHarness initial={[existing]} />);
 
-    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    const select = screen.getByRole('combobox', { name: 'Select test set' }) as HTMLSelectElement;
     expect(select.value).toBe(existing.id);
+
+    const dpoModeSelect = screen.getByRole('combobox', {
+      name: 'DPO ungrounded lookup handling',
+    }) as HTMLSelectElement;
+    expect(dpoModeSelect.value).toBe('skip');
+    fireEvent.change(dpoModeSelect, { target: { value: 'ask_for_info' } });
+    expect(dpoModeSelect.value).toBe('ask_for_info');
 
     const input = screen.getByPlaceholderText('New dataset name...');
     fireEvent.change(input, { target: { value: 'Temp Suite' } });
@@ -44,7 +51,9 @@ describe('DatasetsTab selection & delete confirmation', () => {
       const all = await listDatasets();
       const created = all.find((d) => d.name === 'Temp Suite');
       expect(created).toBeDefined();
-      expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(created!.id);
+      expect(
+        (screen.getByRole('combobox', { name: 'Select test set' }) as HTMLSelectElement).value,
+      ).toBe(created!.id);
     });
 
     // Clicking delete icon opens confirmation without immediately deleting Temp Suite

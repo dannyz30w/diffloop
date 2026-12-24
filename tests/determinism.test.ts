@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeCaseRuleHash,
   computeDatasetHash,
   computeDeterministicHash,
   computeDiffSignatureHash,
@@ -7,6 +8,7 @@ import {
   ENGINE_VERSIONS,
   replayStoredDraftsDeterminismCheck,
 } from '../src/core/determinism';
+import { compareEvalRuns, runEvalSuite } from '../src/core/evalRunner';
 import { exportDpoJSONL, exportJSONL, exportPromptfooYAML } from '../src/core/exporters';
 import type { EvalCase, EvalDataset } from '../src/core/types';
 
@@ -127,5 +129,60 @@ describe('CI determinism, pinned engine hashes, and stored draft replay gate', (
     const dpoRow = JSON.parse(exportDpoJSONL(ds));
     expect(dpoRow.metadata.engine_pin_hash).toBe(ENGINE_PIN_HASH);
     expect(dpoRow.metadata.dataset_hash).toBe(expectedDatasetHash);
+    expect(dpoRow.metadata.rule_version).toBe(1);
+    expect(dpoRow.metadata.rule_hash).toMatch(/^rule_[0-9a-f]{10}$/);
+    expect(yaml).toContain('rule_version: 1');
+    expect(yaml).toContain(`rule_hash: "${computeCaseRuleHash(ds.cases[0])}"`);
+  });
+
+  it('pins per-case ruleVersion/ruleHash into eval runs and attributes rule edits separately from model regressions', async () => {
+    const v1Case = makePinnedCase({
+      id: 'case_rv_1',
+      ruleVersion: 1,
+      rubric: {
+        mustContain: ['30-day'],
+        mustNotContain: ['14 days'],
+      },
+    });
+    v1Case.ruleHash = computeCaseRuleHash(v1Case);
+
+    const dsV1 = makeDataset([v1Case]);
+    const run1 = await runEvalSuite(dsV1, {
+      mode: 'offline_rubric',
+      offlineCandidateOutputs: {
+        case_rv_1: 'Per our 30-day policy, I issued a refund.',
+      },
+    });
+    expect(run1.candidateResults[0].passed).toBe(true);
+    expect(run1.candidateResults[0].ruleVersion).toBe(1);
+    expect(run1.candidateResults[0].ruleHash).toBe(v1Case.ruleHash);
+
+    // Edit the case rubric (bumping to v2 with a stricter phrase) while model output stays identical
+    const v2Case: EvalCase = {
+      ...v1Case,
+      ruleVersion: 2,
+      rubric: {
+        mustContain: ['30-day', '3-5 business days'],
+        mustNotContain: ['14 days'],
+      },
+    };
+    v2Case.ruleHash = computeCaseRuleHash(v2Case);
+    expect(v2Case.ruleHash).not.toBe(v1Case.ruleHash);
+
+    const run2 = await runEvalSuite(makeDataset([v2Case]), {
+      mode: 'offline_rubric',
+      offlineCandidateOutputs: {
+        case_rv_1: 'Per our 30-day policy, I issued a refund.',
+      },
+    });
+    expect(run2.candidateResults[0].passed).toBe(false);
+    expect(run2.candidateResults[0].ruleVersion).toBe(2);
+
+    const diff = compareEvalRuns(run2, run1);
+    expect(diff.regressedCount).toBe(0);
+    expect(diff.ruleEditedCount).toBe(1);
+    expect(diff.transitions.get('case_rv_1')?.kind).toBe('rule_edited');
+    expect(diff.transitions.get('case_rv_1')?.prevRuleVersion).toBe(1);
+    expect(diff.transitions.get('case_rv_1')?.currRuleVersion).toBe(2);
   });
 });

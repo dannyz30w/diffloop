@@ -1,4 +1,5 @@
 import { createId } from './defaults';
+import { computeCaseRuleHash, getCaseRuleVersion } from './determinism';
 import type {
   ByokKeys,
   DeterministicRubric,
@@ -364,6 +365,8 @@ async function evaluateCaseWithProvider(
   systemPrompt: string,
   config: EvalRunConfig,
 ): Promise<EvalCaseResult> {
+  const ruleVersion = getCaseRuleVersion(evalCase);
+  const ruleHash = evalCase.ruleHash || computeCaseRuleHash(evalCase);
   try {
     const output = await callProviderPrompt(mode, systemPrompt, evalCase.inputContext, config);
     const det = gradeDeterministic(output, evalCase.expectedHumanOutput, evalCase.rubric);
@@ -375,6 +378,8 @@ async function evaluateCaseWithProvider(
         passed: det.passed,
         score: det.score,
         failedChecks: det.failedChecks,
+        ruleVersion,
+        ruleHash,
       };
     }
 
@@ -405,6 +410,8 @@ async function evaluateCaseWithProvider(
       failedChecks,
       llmJudgeScore: judge.score,
       llmJudgeRationale: judge.rationale,
+      ruleVersion,
+      ruleHash,
     };
   } catch (err) {
     if (config.signal?.aborted) {
@@ -415,6 +422,8 @@ async function evaluateCaseWithProvider(
         score: 0,
         failedChecks: ['Run cancelled by user'],
         error: 'Cancelled',
+        ruleVersion,
+        ruleHash,
       };
     }
     const message = err instanceof Error ? err.message : 'Unknown provider error';
@@ -425,6 +434,8 @@ async function evaluateCaseWithProvider(
       score: 0,
       failedChecks: [`Provider error: ${message}`],
       error: message,
+      ruleVersion,
+      ruleHash,
     };
   }
 }
@@ -513,6 +524,8 @@ export async function runEvalSuite(
         break;
       }
       const c = dataset.cases[i];
+      const ruleVersion = getCaseRuleVersion(c);
+      const ruleHash = c.ruleHash || computeCaseRuleHash(c);
       const baseGrade = gradeDeterministic(c.badAiOutput, c.expectedHumanOutput, c.rubric);
       baselineResults.push({
         caseId: c.id,
@@ -520,6 +533,8 @@ export async function runEvalSuite(
         passed: baseGrade.passed,
         score: baseGrade.score,
         failedChecks: baseGrade.failedChecks,
+        ruleVersion,
+        ruleHash,
       });
 
       const candText = config.offlineCandidateOutputs?.[c.id] ?? c.expectedHumanOutput;
@@ -530,6 +545,8 @@ export async function runEvalSuite(
         passed: candGrade.passed,
         score: candGrade.score,
         failedChecks: candGrade.failedChecks,
+        ruleVersion,
+        ruleHash,
       });
 
       config.onProgress?.({
@@ -634,4 +651,73 @@ export async function rewriteDraftWithProvider(
     fetchImpl,
   });
   return rewritten.trim();
+}
+
+export interface RunComparisonCaseDiff {
+  caseId: string;
+  kind: 'fixed' | 'regressed' | 'rule_edited' | 'unchanged';
+  prevRuleVersion: number;
+  currRuleVersion: number;
+  prevRuleHash?: string;
+  currRuleHash?: string;
+  prevPassed: boolean;
+  currPassed: boolean;
+}
+
+export interface RunComparisonSummary {
+  fixedCount: number;
+  regressedCount: number;
+  ruleEditedCount: number;
+  transitions: Map<string, RunComparisonCaseDiff>;
+}
+
+/**
+ * Compares a current eval run against an earlier baseline run, separating true model
+ * fixes/regressions from cases whose pinned rule version/hash was edited between runs.
+ */
+export function compareEvalRuns(
+  activeRun: EvalRunResult,
+  comparedRun: EvalRunResult,
+): RunComparisonSummary {
+  const prevByCase = new Map(comparedRun.candidateResults.map((r) => [r.caseId, r]));
+  let fixedCount = 0;
+  let regressedCount = 0;
+  let ruleEditedCount = 0;
+  const transitions = new Map<string, RunComparisonCaseDiff>();
+
+  for (const curr of activeRun.candidateResults) {
+    const prev = prevByCase.get(curr.caseId);
+    if (!prev) continue;
+
+    const prevRuleVersion = prev.ruleVersion ?? 1;
+    const currRuleVersion = curr.ruleVersion ?? 1;
+    const ruleChanged =
+      Boolean(prev.ruleHash && curr.ruleHash && prev.ruleHash !== curr.ruleHash) ||
+      Boolean(prev.ruleVersion && curr.ruleVersion && prev.ruleVersion !== curr.ruleVersion);
+
+    let kind: RunComparisonCaseDiff['kind'] = 'unchanged';
+    if (ruleChanged) {
+      kind = 'rule_edited';
+      ruleEditedCount += 1;
+    } else if (!prev.passed && curr.passed) {
+      kind = 'fixed';
+      fixedCount += 1;
+    } else if (prev.passed && !curr.passed) {
+      kind = 'regressed';
+      regressedCount += 1;
+    }
+
+    transitions.set(curr.caseId, {
+      caseId: curr.caseId,
+      kind,
+      prevRuleVersion,
+      currRuleVersion,
+      prevRuleHash: prev.ruleHash,
+      currRuleHash: curr.ruleHash,
+      prevPassed: prev.passed,
+      currPassed: curr.passed,
+    });
+  }
+
+  return { fixedCount, regressedCount, ruleEditedCount, transitions };
 }
