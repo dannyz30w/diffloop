@@ -67,7 +67,7 @@ if (btn && statusEl && outputEl && boxEl) {
       outputEl.textContent = BEFORE_OUTPUT;
       boxEl.style.borderColor = '#fecdd3';
       boxEl.style.background = '#fff1f2';
-      btn.textContent = 'Approve Rule & Run on Ticket #2';
+      btn.textContent = 'Approve Rule & Run on Email #2';
       btn.className = 'btn btn-primary btn-sm';
       if (nextCtaEl) {
         nextCtaEl.className = 'link-chevron';

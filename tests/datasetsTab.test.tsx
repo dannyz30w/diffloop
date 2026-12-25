@@ -36,6 +36,12 @@ describe('DatasetsTab selection & delete confirmation', () => {
     const select = screen.getByRole('combobox', { name: 'Select test set' }) as HTMLSelectElement;
     expect(select.value).toBe(existing.id);
 
+    // Developer & CI Exports stay tucked away by default and expand cleanly in 1 click
+    expect(
+      screen.queryByRole('combobox', { name: 'DPO ungrounded lookup handling' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Developer & CI Exports/i }));
+
     const dpoModeSelect = screen.getByRole('combobox', {
       name: 'DPO ungrounded lookup handling',
     }) as HTMLSelectElement;

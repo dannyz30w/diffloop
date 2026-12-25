@@ -1127,24 +1127,24 @@
 
           <div class="stage-wrap">
             <div class="stage-mat">
-              <div class="demo-sheet" aria-label="Live ticket to rule example">
+              <div class="demo-sheet" aria-label="Live Gmail edit to rule example">
                 <div class="demo-bar">
                   <span>
-                    <code>harborroast.zendesk.com</code> · Live example of one edited ticket becoming
-                    a tested rule
+                    <code>mail.google.com</code> · Live example of one Gmail edit becoming a tested
+                    prompt rule
                   </span>
-                  <span style="color: var(--ins-ink); font-weight: 600;">PII masked before saving</span>
+                  <span style="color: var(--ins-ink); font-weight: 600;">Personal details hidden locally</span>
                 </div>
 
                 <div class="demo-grid">
                   <div class="demo-col">
                     <div class="col-head">
-                      <span>1. Rep edits a flawed Zendesk draft</span>
+                      <span>1. You fix a flawed AI reply in Gmail</span>
                       <span class="meta-mono">Rewrote 90% of draft</span>
                     </div>
 
                     <div class="context-line">
-                      <strong>Ticket #1:</strong> Export crashes whenever I download a CSV on
+                      <strong>Email #1:</strong> Export crashes whenever I download a CSV on
                       [ORDER_1] ([EMAIL_1]).
                     </div>
 
@@ -1160,7 +1160,7 @@
                       <div class="diff-row diff-row-ins">
                         <span class="diff-sign">+</span>
                         <div>
-                          <span class="diff-tag">Human Sent (Asks version first)</span>
+                          <span class="diff-tag">Sent Reply (Asks version first)</span>
                           Before we troubleshoot [ORDER_1], could you confirm which product version
                           (v1 or v2) you are using? Export reset steps differ between versions.
                         </div>
@@ -1170,7 +1170,7 @@
 
                   <div class="demo-col">
                     <div class="col-head">
-                      <span>2. Proposed rule &amp; test on Ticket #2</span>
+                      <span>2. Saved rule &amp; test on Email #2</span>
                       <span class="meta-mono">Missing step</span>
                     </div>
 
@@ -1191,7 +1191,7 @@
 
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                       <div class="col-head" style="font-weight: 500; color: var(--ink-secondary);">
-                        <span>Ticket #2: &quot;Workspace sync freezes on [EMAIL_2]&quot;</span>
+                        <span>Email #2: &quot;Workspace sync freezes on [EMAIL_2]&quot;</span>
                         <span id="hero-ticket2-status" class="chip chip-fail">BEFORE RULE: FAIL (0%)</span>
                       </div>
                       <div id="hero-ticket2-reason" style="font-size: 12px; font-weight: 500; color: var(--del-ink);">Why it failed: Jumps straight to v2 steps without asking the product version.</div>
@@ -1200,7 +1200,7 @@
 
                     <div class="demo-foot">
                       <button id="hero-run-rule-btn" type="button" class="btn btn-primary btn-sm">
-                        Approve Rule &amp; Run on Ticket #2
+                        Approve Rule &amp; Run on Email #2
                       </button>
                       <a
                         id="hero-next-cta"
@@ -1246,27 +1246,25 @@
                 </p>
               </li>
               <li class="step-item">
-                <div class="step-title"><span class="step-num">02</span>Mask PII before saving</div>
+                <div class="step-title"><span class="step-num">02</span>Hide personal details before saving</div>
                 <p class="step-desc">
-                  Emails, phone numbers, SSNs, Luhn-valid payment cards, order IDs, and custom org
-                  terms are replaced with placeholders inside your browser before anything touches
-                  IndexedDB.
+                  Emails, phone numbers, SSNs, payment card numbers, order IDs, and custom words
+                  are replaced with placeholders inside your browser before anything is saved.
                 </p>
               </li>
               <li class="step-item">
                 <div class="step-title"><span class="step-num">03</span>Approve rules and skip one-offs</div>
                 <p class="step-desc">
-                  Inspect side-by-side diffs, catch rule conflicts against golden examples, file
-                  rare exceptions under One-Off so prompts stay general, and prune stale rules older
-                  than 30 days.
+                  Review side-by-side changes, catch conflicting rules before saving, file rare
+                  exceptions under One-Off so prompts stay general, and review unused rules with
+                  Keep or Drop.
                 </p>
               </li>
               <li class="step-item">
-                <div class="step-title"><span class="step-num">04</span>Test prompts or export</div>
+                <div class="step-title"><span class="step-num">04</span>Paste rules back or test replies</div>
                 <p class="step-desc">
-                  Batch-check pasted drafts offline, run local Ollama or BYOK prompt comparisons, or
-                  export prompt rules, Chat JSONL, DPO preference pairs, Promptfoo YAML, and
-                  formula-safe CSV.
+                  Copy plain Markdown rules straight into ChatGPT, Claude, or your helpdesk AI,
+                  check new drafts offline, or download spreadsheets and engineering test files.
                 </p>
               </li>
             </ol>
@@ -1288,10 +1286,8 @@
   sending reset or export steps.
 - Avoid: "Open v2 Settings"</pre>
               <div class="artifact-foot">
-                <span class="chip">Markdown SOP</span>
-                <span class="chip">Promptfoo YAML</span>
-                <span class="chip">DPO JSONL</span>
-                <span class="chip">Safe CSV</span>
+                <span class="chip">Copy Prompt Rules (.md)</span>
+                <span class="chip">Spreadsheet (.csv)</span>
               </div>
             </aside>
           </div>
@@ -1313,19 +1309,19 @@
             <div>
               <h3>Your support text stays on your machine.</h3>
               <p>
-                DiffLoop is a pure client-side Manifest V3 extension and local browser workbench.
-                Nothing leaves your device unless you explicitly run a BYOK model check or connect
-                your own team sync destination.
+                DiffLoop runs strictly inside your browser with zero developer servers. Nothing
+                leaves your device unless you explicitly run a model test with your own key or
+                connect your own team sync destination.
               </p>
             </div>
             <div class="spec-table">
               <div class="spec-row">
                 <span class="spec-key">Local storage</span>
-                <span class="spec-val">Browser IndexedDB &amp; chrome.storage.local only</span>
+                <span class="spec-val">Your browser storage only (zero developer cloud)</span>
               </div>
               <div class="spec-row">
-                <span class="spec-key">On-device PII mask</span>
-                <span class="spec-val">Emails, phones, SSNs, Luhn cards, order IDs, custom terms</span>
+                <span class="spec-key">On-device privacy</span>
+                <span class="spec-val">Emails, phones, SSNs, payment cards, order IDs, custom words</span>
               </div>
               <div class="spec-row">
                 <span class="spec-key">Excluded inputs</span>
@@ -1333,7 +1329,7 @@
               </div>
               <div class="spec-row">
                 <span class="spec-key">Backup exports</span>
-                <span class="spec-val">BYOK API keys and sync tokens stripped automatically</span>
+                <span class="spec-val">API keys and sync tokens stripped automatically</span>
               </div>
             </div>
           </div>
@@ -1345,11 +1341,11 @@
                 <p style="margin-top: 10px;">
                   Approving a new rule checks your existing test set for contradicting phrases,
                   opposite policy numbers (such as 30-day vs 14-day), and broken golden examples.
-                  One-Off exceptions stay excluded and verified untouched, and unused rules expire
-                  cleanly after 30 days.
+                  Overridden rules log reasons for drift review, One-Off exceptions stay untouched,
+                  and unused rules surface for Keep or Drop review.
                 </p>
               </div>
-              <div class="tile-meta">Live approve checks · One-Off negative controls · Stale rule pruning</div>
+              <div class="tile-meta">Blocking vs soft conflicts · Override audit log · Keep/Drop review</div>
             </div>
 
             <div class="tonal-tile">
@@ -1364,6 +1360,28 @@
               <div class="tile-meta">Google Sheet · Private GitHub repo · Custom webhook</div>
             </div>
           </div>
+
+          <details class="dev-source">
+            <summary>For AI &amp; ML engineers: CI Replay Gate, Promptfoo YAML, DPO exports, and Ollama evals &rsaquo;</summary>
+            <div class="spec-table">
+              <div class="spec-row">
+                <span class="spec-key">CI &amp; versioning</span>
+                <span class="spec-val">Pinned engine hash, per-case Rule v1/v2 hashes, 2x CI Replay Gate, and Promptfoo YAML export</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-key">Fine-tuning exports</span>
+                <span class="spec-val">Chat SFT JSONL and grounded DPO pairs (auto-skips ungrounded lookup facts, with opt-in Ask/Lookup mode)</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-key">Live prompt evals</span>
+                <span class="spec-val">Before-vs-after runs via local Ollama, OpenAI, Anthropic, or Gemini with optional 1 to 5 LLM grading</span>
+              </div>
+              <div class="spec-row">
+                <span class="spec-key">Storage &amp; security</span>
+                <span class="spec-val">Chrome Manifest V3, IndexedDB, Luhn-validated card masking, and zero inline executable scripts</span>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
 

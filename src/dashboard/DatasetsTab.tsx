@@ -79,6 +79,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
   const [pruneNotice, setPruneNotice] = useState<string | null>(null);
   const [ciReplayReport, setCiReplayReport] = useState<CiReplayReport | null>(null);
   const [repining, setRepining] = useState(false);
+  const [devExportsOpen, setDevExportsOpen] = useState(false);
   const [dpoUngroundedMode, setDpoUngroundedMode] = useState<DpoUngroundedMode>('skip');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const pendingSelectIdRef = useRef<string | null>(null);
@@ -345,17 +346,6 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
               Save New Version
             </button>
 
-            <button
-              type="button"
-              disabled={!canExport}
-              onClick={handleRunCiReplayGate}
-              title={`Replay stored drafts twice against pinned engine ${ENGINE_PIN_HASH} before gating CI merges`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#0071e3]/35 bg-[#e8f1fc] hover:bg-[#d8e8fa] text-[#0066cc] dark:bg-[#0071e3]/20 dark:hover:bg-[#0071e3]/30 dark:text-[#66b2ff] px-3 py-2 text-xs font-medium cursor-pointer disabled:opacity-40 whitespace-nowrap"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              CI Replay Gate
-            </button>
-
             {activeDataset &&
               (!confirmDeleteDs ? (
                 <button
@@ -415,148 +405,183 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
           </div>
         </div>
 
-        {/* Compact Single-Row Export Bar */}
-        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-900 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium text-zinc-500">Download or copy:</span>
-            <span
-              title="Fixed engine version hash pinned to redactor, diff engine, and deterministic grader"
-              className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-600 dark:text-zinc-400"
-            >
-              <Lock className="w-2.5 h-2.5" />
-              {`Pin: ${activeDataset?.enginePinHash || ENGINE_PIN_HASH}`}
+        {/* Primary Plain-English Export Row + Collapsible Developer & CI Tray */}
+        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-900 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-zinc-500">
+              Use your rules right away:
             </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleCopySop()}
-              title="Copy formatted system prompt rules to paste into ChatGPT, Claude, or your AI config"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
-            >
-              <Copy className="w-3 h-3" />
-              {copiedMsg || 'Copy Prompt Rules'}
-            </button>
-
-            <button
-              type="button"
-              disabled={!canExport}
-              title="Download spreadsheet-safe CSV (Excel & Google Sheets compatible)"
-              onClick={() => {
-                if (!activeDataset) return;
-                downloadTextFile(
-                  `${slugBase}.csv`,
-                  exportCSV(activeDataset),
-                  'text/csv;charset=utf-8',
-                );
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
-            >
-              <Download className="w-3 h-3 text-zinc-500" />
-              Spreadsheet (.csv)
-            </button>
-
-            <button
-              type="button"
-              disabled={!canExport}
-              title="Download OpenAI / SFT chat training JSONL"
-              onClick={() => {
-                if (!activeDataset) return;
-                downloadTextFile(
-                  `${slugBase}.jsonl`,
-                  exportJSONL(activeDataset),
-                  'application/x-ndjson',
-                );
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
-            >
-              <Download className="w-3 h-3 text-zinc-500" />
-              Chat JSONL
-            </button>
-
-            <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                disabled={!canExport || dpoExportCount === 0}
-                title={
-                  dpoUngroundedMode === 'skip'
-                    ? `Download ${dpoSafety.safeCases.length} grounded DPO pair(s) (auto-skips edits that introduced ungrounded tracking numbers, URLs, dates, or amounts)`
-                    : dpoUngroundedMode === 'ask_for_info'
-                      ? `Opt-in: download ${dpoExportCount} DPO pair(s), converting ungrounded lookup edits into clarifying/lookup replies that teach the model to ask or verify before guessing`
-                      : `Opt-in: download all ${dpoExportCount} DPO pair(s) verbatim (flags ungrounded lookup edits with grounding_warning)`
-                }
+                onClick={() => void handleCopySop()}
+                title="Copy formatted system prompt rules to paste into ChatGPT, Claude, or your AI config"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+              >
+                <Copy className="w-3 h-3" />
+                {copiedMsg || 'Copy Prompt Rules'}
+              </button>
+
+              <button
+                type="button"
+                disabled={!canExport}
+                title="Download spreadsheet-safe CSV (Excel & Google Sheets compatible)"
                 onClick={() => {
                   if (!activeDataset) return;
                   downloadTextFile(
-                    `${slugBase}-dpo.jsonl`,
-                    exportDpoJSONL(activeDataset, { ungroundedMode: dpoUngroundedMode }),
-                    'application/x-ndjson',
+                    `${slugBase}.csv`,
+                    exportCSV(activeDataset),
+                    'text/csv;charset=utf-8',
                   );
-                  if (ungroundedCaseCount > 0) {
-                    const detail =
-                      dpoUngroundedMode === 'skip'
-                        ? `Exported ${dpoSafety.safeCases.length} grounded DPO pair${
-                            dpoSafety.safeCases.length === 1 ? '' : 's'
-                          } (skipped ${ungroundedCaseCount} ungrounded lookup edit${
-                            ungroundedCaseCount === 1 ? '' : 's'
-                          }).`
-                        : dpoUngroundedMode === 'ask_for_info'
-                          ? `Exported ${dpoExportCount} DPO pair${
-                              dpoExportCount === 1 ? '' : 's'
-                            } (converted ${ungroundedCaseCount} ungrounded edit${
-                              ungroundedCaseCount === 1 ? '' : 's'
-                            } into Ask/Lookup training pairs).`
-                          : `Exported ${dpoExportCount} raw DPO pair${
-                              dpoExportCount === 1 ? '' : 's'
-                            } (included ${ungroundedCaseCount} ungrounded edit${
-                              ungroundedCaseCount === 1 ? '' : 's'
-                            } with grounding_warning).`;
-                    setPruneNotice(detail);
-                    window.setTimeout(() => setPruneNotice(null), 4500);
-                  }
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
               >
                 <Download className="w-3 h-3 text-zinc-500" />
-                {ungroundedCaseCount > 0
-                  ? dpoUngroundedMode === 'skip'
-                    ? `DPO Pairs (${dpoSafety.safeCases.length}/${activeDataset?.cases.length ?? 0} grounded)`
-                    : dpoUngroundedMode === 'ask_for_info'
-                      ? `DPO Pairs (${dpoExportCount} w/ Ask)`
-                      : `DPO Pairs (${dpoExportCount} raw)`
-                  : 'DPO Pairs'}
+                Spreadsheet (.csv)
               </button>
-              <select
-                aria-label="DPO ungrounded lookup handling"
-                title="Choose how DPO export handles edits that added ungrounded external facts (like tracking numbers or dates)"
-                value={dpoUngroundedMode}
-                onChange={(e) => setDpoUngroundedMode(e.target.value as DpoUngroundedMode)}
-                className="border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-[10.5px] text-zinc-700 dark:text-zinc-300 cursor-pointer"
-              >
-                <option value="skip">Skip ungrounded</option>
-                <option value="ask_for_info">Ask / Lookup (opt-in)</option>
-                <option value="include_raw">Include raw (opt-in)</option>
-              </select>
-            </div>
 
-            <button
-              type="button"
-              disabled={!canExport}
-              title="Download drop-in Promptfoo CI test config (promptfooconfig.yaml)"
-              onClick={() => {
-                if (!activeDataset) return;
-                downloadTextFile(
-                  `${slugBase}-promptfoo.yaml`,
-                  exportPromptfooYAML(activeDataset),
-                  'text/yaml;charset=utf-8',
-                );
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
-            >
-              <Download className="w-3 h-3 text-zinc-500" />
-              Promptfoo YAML
-            </button>
+              <button
+                type="button"
+                aria-expanded={devExportsOpen}
+                onClick={() => setDevExportsOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer whitespace-nowrap"
+              >
+                {devExportsOpen ? (
+                  <ChevronDown className="w-3 h-3 text-zinc-500" />
+                ) : (
+                  <ChevronRight className="w-3 h-3 text-zinc-500" />
+                )}
+                Developer &amp; CI Exports
+              </button>
+            </div>
           </div>
+
+          {devExportsOpen && (
+            <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 p-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!canExport}
+                  onClick={handleRunCiReplayGate}
+                  title={`Replay stored drafts twice against pinned engine ${ENGINE_PIN_HASH} before gating CI merges`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#0071e3]/35 bg-[#e8f1fc] hover:bg-[#d8e8fa] text-[#0066cc] dark:bg-[#0071e3]/20 dark:hover:bg-[#0071e3]/30 dark:text-[#66b2ff] px-2.5 py-1.5 text-[11px] font-medium cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  CI Replay Gate
+                </button>
+                <span
+                  title="Fixed engine version hash pinned to redactor, diff engine, and deterministic grader"
+                  className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-1 font-mono text-[10px] text-zinc-600 dark:text-zinc-400"
+                >
+                  <Lock className="w-2.5 h-2.5" />
+                  {`Pin: ${activeDataset?.enginePinHash || ENGINE_PIN_HASH}`}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!canExport}
+                  title="Download OpenAI / SFT chat training JSONL"
+                  onClick={() => {
+                    if (!activeDataset) return;
+                    downloadTextFile(
+                      `${slugBase}.jsonl`,
+                      exportJSONL(activeDataset),
+                      'application/x-ndjson',
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+                >
+                  <Download className="w-3 h-3 text-zinc-500" />
+                  Chat JSONL
+                </button>
+
+                <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
+                  <button
+                    type="button"
+                    disabled={!canExport || dpoExportCount === 0}
+                    title={
+                      dpoUngroundedMode === 'skip'
+                        ? `Download ${dpoSafety.safeCases.length} grounded DPO pair(s) (auto-skips edits that introduced ungrounded tracking numbers, URLs, dates, or amounts)`
+                        : dpoUngroundedMode === 'ask_for_info'
+                          ? `Opt-in: download ${dpoExportCount} DPO pair(s), converting ungrounded lookup edits into clarifying/lookup replies that teach the model to ask or verify before guessing`
+                          : `Opt-in: download all ${dpoExportCount} DPO pair(s) verbatim (flags ungrounded lookup edits with grounding_warning)`
+                    }
+                    onClick={() => {
+                      if (!activeDataset) return;
+                      downloadTextFile(
+                        `${slugBase}-dpo.jsonl`,
+                        exportDpoJSONL(activeDataset, { ungroundedMode: dpoUngroundedMode }),
+                        'application/x-ndjson',
+                      );
+                      if (ungroundedCaseCount > 0) {
+                        const detail =
+                          dpoUngroundedMode === 'skip'
+                            ? `Exported ${dpoSafety.safeCases.length} grounded DPO pair${
+                                dpoSafety.safeCases.length === 1 ? '' : 's'
+                              } (skipped ${ungroundedCaseCount} ungrounded lookup edit${
+                                ungroundedCaseCount === 1 ? '' : 's'
+                              }).`
+                            : dpoUngroundedMode === 'ask_for_info'
+                              ? `Exported ${dpoExportCount} DPO pair${
+                                  dpoExportCount === 1 ? '' : 's'
+                                } (converted ${ungroundedCaseCount} ungrounded edit${
+                                  ungroundedCaseCount === 1 ? '' : 's'
+                                } into Ask/Lookup training pairs).`
+                              : `Exported ${dpoExportCount} raw DPO pair${
+                                  dpoExportCount === 1 ? '' : 's'
+                                } (included ${ungroundedCaseCount} ungrounded edit${
+                                  ungroundedCaseCount === 1 ? '' : 's'
+                                } with grounding_warning).`;
+                        setPruneNotice(detail);
+                        window.setTimeout(() => setPruneNotice(null), 4500);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+                  >
+                    <Download className="w-3 h-3 text-zinc-500" />
+                    {ungroundedCaseCount > 0
+                      ? dpoUngroundedMode === 'skip'
+                        ? `DPO Pairs (${dpoSafety.safeCases.length}/${activeDataset?.cases.length ?? 0} grounded)`
+                        : dpoUngroundedMode === 'ask_for_info'
+                          ? `DPO Pairs (${dpoExportCount} w/ Ask)`
+                          : `DPO Pairs (${dpoExportCount} raw)`
+                      : 'DPO Pairs'}
+                  </button>
+                  <select
+                    aria-label="DPO ungrounded lookup handling"
+                    title="Choose how DPO export handles edits that added ungrounded external facts (like tracking numbers or dates)"
+                    value={dpoUngroundedMode}
+                    onChange={(e) => setDpoUngroundedMode(e.target.value as DpoUngroundedMode)}
+                    className="border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-[10.5px] text-zinc-700 dark:text-zinc-300 cursor-pointer"
+                  >
+                    <option value="skip">Skip ungrounded</option>
+                    <option value="ask_for_info">Ask / Lookup (opt-in)</option>
+                    <option value="include_raw">Include raw (opt-in)</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!canExport}
+                  title="Download drop-in Promptfoo CI test config (promptfooconfig.yaml)"
+                  onClick={() => {
+                    if (!activeDataset) return;
+                    downloadTextFile(
+                      `${slugBase}-promptfoo.yaml`,
+                      exportPromptfooYAML(activeDataset),
+                      'text/yaml;charset=utf-8',
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-40"
+                >
+                  <Download className="w-3 h-3 text-zinc-500" />
+                  Promptfoo YAML
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

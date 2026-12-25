@@ -245,7 +245,7 @@ export function DashboardApp() {
       <main className="max-w-7xl mx-auto px-5 sm:px-8 py-8">
         {!settings ? (
           <div className="py-20 text-center text-xs text-zinc-500">
-            Loading local IndexedDB workspace...
+            Loading local workspace...
           </div>
         ) : (
           <>

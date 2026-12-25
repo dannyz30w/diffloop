@@ -903,13 +903,13 @@ export function ReviewQueueTab({
                     <div className="font-semibold flex items-center gap-1.5 text-[11px]">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>
-                        Ungrounded lookup fact added (auto-excluded from DPO training pairs)
+                        External lookup detail added (skipped from fine-tuning exports by default)
                       </span>
                     </div>
                     <p className="text-[11px] opacity-90 leading-relaxed">
-                      {groundingReport.summary} This edit still compiles into prompt rules, and
-                      DiffLoop skips it from DPO preference pairs by default so the model is never
-                      rewarded for making up external lookup values.
+                      {groundingReport.summary} This edit still compiles into prompt rules, while
+                      fine-tuning exports skip it by default so AI models do not learn to guess
+                      external lookup numbers.
                     </p>
                   </div>
                 )}
