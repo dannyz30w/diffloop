@@ -3,13 +3,72 @@ import { redactPii } from './piiRedactor';
 import type {
   CapturedDiff,
   DeterministicRubric,
+  ErrorTag,
   EvalCase,
   EvalDataset,
   PiiToggles,
   RuleScope,
+  RuleTier,
 } from './types';
 
 export type ConflictSeverity = 'blocking' | 'warning';
+
+export const RULE_TIER_OPTIONS: Array<{
+  id: RuleTier;
+  rank: 1 | 2 | 3;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: 'facts_policy',
+    rank: 1,
+    label: 'P1: Facts & Policy',
+    shortLabel: 'P1 · Facts',
+    description: 'Accuracy, refund windows, and required steps (always wins conflicts).',
+  },
+  {
+    id: 'tone_voice',
+    rank: 2,
+    label: 'P2: Voice & Tone',
+    shortLabel: 'P2 · Tone',
+    description: 'Brand voice and phrasing habits (outranks length rules).',
+  },
+  {
+    id: 'brevity_format',
+    rank: 3,
+    label: 'P3: Brevity & Format',
+    shortLabel: 'P3 · Format',
+    description: 'Length and formatting preferences (yields when Facts or Tone need detail).',
+  },
+];
+
+export function inferRuleTier(tags?: ErrorTag[], explicitTier?: RuleTier): RuleTier {
+  if (explicitTier) return explicitTier;
+  const list = tags ?? [];
+  if (
+    list.includes('wrong_policy') ||
+    list.includes('hallucinated_fact') ||
+    list.includes('missing_step')
+  ) {
+    return 'facts_policy';
+  }
+  if (list.includes('formatting') && !list.includes('wrong_tone') && !list.includes('custom')) {
+    return 'brevity_format';
+  }
+  return 'tone_voice';
+}
+
+export function getRuleTierRank(tier: RuleTier): 1 | 2 | 3 {
+  if (tier === 'facts_policy') return 1;
+  if (tier === 'tone_voice') return 2;
+  return 3;
+}
+
+export function formatRuleTierLabel(tier: RuleTier, short = false): string {
+  const found = RULE_TIER_OPTIONS.find((t) => t.id === tier) ?? RULE_TIER_OPTIONS[0];
+  return short ? found.shortLabel : found.label;
+}
 
 export const RULE_SCOPE_OPTIONS: Array<{ id: RuleScope; label: string; shortLabel: string }> = [
   { id: 'customer_replies', label: 'Customer Replies', shortLabel: 'Customer Replies' },
@@ -683,6 +742,8 @@ export interface BatchDraftViolation {
   caseId: string;
   caseNumber: number;
   ruleLabel: string;
+  tier: RuleTier;
+  tierRank: 1 | 2 | 3;
   reason: string;
   suggestedFix: string;
   requiredPhrases: string[];
@@ -772,6 +833,8 @@ export function runBatchDraftCheck(
       if (hasHard) {
         const grade = gradeDeterministic(redactedText, evalCase.expectedHumanOutput, hardRubric);
         if (!grade.passed) {
+          const tier = inferRuleTier(evalCase.tags, evalCase.tier);
+          const tierRank = getRuleTierRank(tier);
           matchedRuleIds.push(evalCase.id);
           matchedSet.add(evalCase.id);
           for (const check of grade.failedChecks) {
@@ -779,6 +842,8 @@ export function runBatchDraftCheck(
               caseId: evalCase.id,
               caseNumber,
               ruleLabel,
+              tier,
+              tierRank,
               reason: check,
               suggestedFix: evalCase.expectedHumanOutput,
               requiredPhrases: evalCase.rubric.mustContain,
@@ -796,6 +861,8 @@ export function runBatchDraftCheck(
         matchedSet.add(evalCase.id);
       }
     });
+
+    violations.sort((a, b) => a.tierRank - b.tierRank || a.caseNumber - b.caseNumber);
 
     results.push({
       index,
@@ -841,6 +908,20 @@ export function buildOfflineRuleAppliedDraft(item: BatchDraftItemResult): string
     return `${draftGreeting[0]}${template.slice(templateGreeting[0].length)}`;
   }
   return template;
+}
+
+export function describeAppliedRuleFix(item: BatchDraftItemResult): string | null {
+  if (item.passed || item.violations.length === 0) return null;
+  const primary = item.violations[0];
+  const primaryLabel = `${formatRuleTierLabel(primary.tier, true)} · Case #${primary.caseNumber} (${primary.ruleLabel})`;
+  const yielded = item.violations
+    .slice(1)
+    .filter((v) => v.caseId !== primary.caseId)
+    .map((v) => `${formatRuleTierLabel(v.tier, true)} Case #${v.caseNumber}`);
+  if (yielded.length === 0) {
+    return `Applied ${primaryLabel}.`;
+  }
+  return `Applied ${primaryLabel} (outranked ${Array.from(new Set(yielded)).join(', ')}).`;
 }
 
 /**

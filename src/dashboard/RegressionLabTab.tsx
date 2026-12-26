@@ -32,6 +32,8 @@ import {
   applyOfflineBatchRuleFixes,
   buildOfflineRuleAppliedDraft,
   checkOneOffNegativeControls,
+  describeAppliedRuleFix,
+  formatRuleTierLabel,
   runBatchDraftCheck,
   SAMPLE_BATCH_DRAFTS,
   splitBatchDraftsInput,
@@ -92,6 +94,7 @@ export function RegressionLabTab({
   const [batchDraftsCopied, setBatchDraftsCopied] = useState(false);
   const [batchRewriting, setBatchRewriting] = useState(false);
   const [batchActionNotice, setBatchActionNotice] = useState<string | null>(null);
+  const [appliedTraces, setAppliedTraces] = useState<Record<number, string>>({});
   const [showOneOffDetails, setShowOneOffDetails] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<EvalProgressUpdate | null>(null);
@@ -295,6 +298,7 @@ export function RegressionLabTab({
     setBatchSummary(summary);
     setLastCheckedBatchInput(batchInput);
     setBatchActionNotice(null);
+    setAppliedTraces({});
     if (summary.matchedCaseIds.length > 0) {
       await recordRuleMatchActivity(activeDataset.id, summary.matchedCaseIds);
       await onRefresh();
@@ -303,6 +307,13 @@ export function RegressionLabTab({
 
   async function handleApplyOfflineFixes(singleIndex?: number): Promise<void> {
     if (!batchSummary || !activeDataset) return;
+    const nextTraces: Record<number, string> = { ...appliedTraces };
+    for (const item of batchSummary.results) {
+      if (typeof singleIndex === 'number' && item.index !== singleIndex) continue;
+      const trace = describeAppliedRuleFix(item);
+      if (trace) nextTraces[item.index] = trace;
+    }
+
     const fixedDrafts =
       typeof singleIndex === 'number'
         ? batchSummary.results.map((item) =>
@@ -317,6 +328,7 @@ export function RegressionLabTab({
       piiToggles: settings.piiToggles,
     });
     setBatchSummary(rechecked);
+    setAppliedTraces(nextTraces);
     setLastCheckedBatchInput(nextText);
     setBatchActionNotice(
       typeof singleIndex === 'number'
@@ -728,6 +740,12 @@ export function RegressionLabTab({
                         {item.redactedDraft}
                       </p>
 
+                      {appliedTraces[item.index] && (
+                        <div className="rounded-md border border-[#0071e3]/30 bg-[#e8f1fc]/70 dark:bg-[#0071e3]/15 px-2.5 py-1.5 text-[11px] text-[#005bb5] dark:text-[#7cc0ff]">
+                          {appliedTraces[item.index]}
+                        </div>
+                      )}
+
                       {item.violations.length > 0 ? (
                         <ul className="space-y-1 text-xs">
                           {item.violations.map((v, vi) => (
@@ -735,6 +753,9 @@ export function RegressionLabTab({
                               key={`${v.caseId}-${vi}`}
                               className="rounded-md border border-rose-500/25 bg-rose-500/5 px-2.5 py-1.5 text-rose-700 dark:text-rose-300"
                             >
+                              <span className="mr-1.5 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                                {formatRuleTierLabel(v.tier, true)}
+                              </span>
                               <strong className="font-mono">Case #{v.caseNumber}:</strong>{' '}
                               {v.reason}{' '}
                               <span className="text-zinc-500 dark:text-zinc-400">

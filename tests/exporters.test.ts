@@ -123,6 +123,9 @@ describe('exporters', () => {
     const policyIdx = md.indexOf('`wrong_policy`: 2 corrections');
     const toneIdx = md.indexOf('`wrong_tone`: 1 correction');
 
+    expect(md).toContain('## Precedence Order (Highest Wins)');
+    expect(md).toContain('[P1: Facts & Policy]');
+    expect(md).toContain('[P2: Voice & Tone]');
     expect(policyIdx).toBeGreaterThan(-1);
     expect(toneIdx).toBeGreaterThan(policyIdx);
     expect(md).not.toContain('hallucinated_fact');

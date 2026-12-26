@@ -80,10 +80,11 @@ export function getCaseRuleVersion(evalCase: Pick<EvalCase, 'ruleVersion'>): num
 }
 
 export function computeCaseRuleHash(
-  evalCase: Pick<EvalCase, 'scope' | 'qaNote' | 'rubric'>,
+  evalCase: Pick<EvalCase, 'scope' | 'tier' | 'qaNote' | 'rubric'>,
 ): string {
   const canonical = JSON.stringify({
     scope: evalCase.scope ?? 'customer_replies',
+    tier: evalCase.tier ?? null,
     qaNote: (evalCase.qaNote ?? '').trim(),
     rubric: canonicalizeRubric(evalCase.rubric),
   });

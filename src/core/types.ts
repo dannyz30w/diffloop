@@ -30,6 +30,8 @@ export type RuleScope =
   | 'vip_escalations'
   | 'all_channels';
 
+export type RuleTier = 'facts_policy' | 'tone_voice' | 'brevity_format';
+
 export type CaptureSource =
   | 'passive_copilot'
   | 'pasted_draft'
@@ -53,6 +55,7 @@ export interface CapturedDiff {
   customTag?: string;
   qaNote?: string;
   scope?: RuleScope;
+  tier?: RuleTier;
   datasetId?: string;
   capturedBy?: string;
   captureSource?: CaptureSource;
@@ -88,6 +91,7 @@ export interface EvalCase {
   tags: ErrorTag[];
   qaNote?: string;
   scope?: RuleScope;
+  tier?: RuleTier;
   rubric: DeterministicRubric;
   createdAt?: string;
   lastMatchedAt?: string;

@@ -378,6 +378,13 @@ describe('storage (IndexedDB via fake-indexeddb)', () => {
     expect(editedDs.cases[0].ruleVersion).toBe(2);
     expect(editedDs.cases[0].ruleHash).not.toBe(v1Hash);
 
+    // Explicit rule tier update persists and bumps ruleVersion to 3
+    const tieredDs = await updateCaseRule(ds.id, targetCase.id, {
+      tier: 'tone_voice',
+    });
+    expect(tieredDs.cases[0].tier).toBe('tone_voice');
+    expect(tieredDs.cases[0].ruleVersion).toBe(3);
+
     // Approving a conflicting capture with overriddenRules appends an audit entry onto the overridden rule
     const pending = (await listCaptures('pending'))[0];
     const overriddenApproval = await approveCaptureToDataset(pending.id, {

@@ -1253,11 +1253,11 @@
                 </p>
               </li>
               <li class="step-item">
-                <div class="step-title"><span class="step-num">03</span>Approve rules and skip one-offs</div>
+                <div class="step-title"><span class="step-num">03</span>Approve rules, set priority, or remove anytime</div>
                 <p class="step-desc">
-                  Review side-by-side changes, catch conflicting rules before saving, file rare
-                  exceptions under One-Off so prompts stay general, and review unused rules with
-                  Keep or Drop.
+                  Review side-by-side changes, separate Facts &amp; Policy from Voice &amp; Tone by
+                  priority, catch conflicting rules before saving, file rare exceptions under
+                  One-Off, and edit or remove any rule in 1 click.
                 </p>
               </li>
               <li class="step-item">
@@ -1337,15 +1337,15 @@
           <div class="arch-split">
             <div class="tonal-tile">
               <div>
-                <h3>Conflict detection and drift protection</h3>
+                <h3>Priority order, conflict checks, and easy cleanup</h3>
                 <p style="margin-top: 10px;">
-                  Approving a new rule checks your existing test set for contradicting phrases,
-                  opposite policy numbers (such as 30-day vs 14-day), and broken golden examples.
-                  Overridden rules log reasons for drift review, One-Off exceptions stay untouched,
-                  and unused rules surface for Keep or Drop review.
+                  Compiled prompts separate P1 Facts &amp; Policy above P2 Voice &amp; Tone and P3
+                  Brevity so policies never get watered down. Approving a new rule checks for
+                  contradictions, logs override reasons for drift review, keeps One-Off exceptions
+                  separate, and lets you remove any outdated rule anytime.
                 </p>
               </div>
-              <div class="tile-meta">Blocking vs soft conflicts · Override audit log · Keep/Drop review</div>
+              <div class="tile-meta">P1 Facts &gt; P2 Tone &gt; P3 Format · Override audit log · 1-click remove</div>
             </div>
 
             <div class="tonal-tile">
@@ -1541,7 +1541,7 @@
             <pre class="cli">git clone https://github.com/dannyz30w/diffloop.git
 cd diffloop
 npm install
-npm test          # 14 Vitest suites (63 tests)
+npm test          # 14 Vitest suites (64 tests)
 npm run build     # builds MV3 extension into dist/</pre>
           </details>
         </div>

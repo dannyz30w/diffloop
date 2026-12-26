@@ -38,8 +38,10 @@ import {
   checkOneOffNegativeControls,
   formatRuleScopeLabel,
   getRuleFreshness,
+  inferRuleTier,
   listStaleCases,
   RULE_SCOPE_OPTIONS,
+  RULE_TIER_OPTIONS,
   type RuleFreshnessInfo,
 } from '../core/ruleHealth';
 import { seedSampleWorkspace } from '../core/sampleWorkspace';
@@ -53,7 +55,14 @@ import {
   repinDatasetEngineHash,
   updateCaseRule,
 } from '../core/storage';
-import type { CapturedDiff, ErrorTag, EvalCase, EvalDataset, RuleScope } from '../core/types';
+import type {
+  CapturedDiff,
+  ErrorTag,
+  EvalCase,
+  EvalDataset,
+  RuleScope,
+  RuleTier,
+} from '../core/types';
 import { downloadTextFile, ERROR_TAG_META, formatRelativeTime } from '../shared/uiUtils';
 
 function formatErrorTagLabel(tag: ErrorTag): string {
@@ -258,7 +267,7 @@ export function DatasetsTab({ datasets, captures, onRefresh }: DatasetsTabProps)
 
   async function handleUpdateCase(
     caseId: string,
-    patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope },
+    patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope; tier?: RuleTier },
   ): Promise<void> {
     if (!activeDataset) return;
     await updateCaseRule(activeDataset.id, caseId, patch);
@@ -1045,7 +1054,7 @@ function CaseRubricCard({
   freshness: RuleFreshnessInfo;
   dpoUngroundedMode: DpoUngroundedMode;
   justSaved: boolean;
-  onSave: (patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope }) => void;
+  onSave: (patch: { rubric: Partial<EvalCase['rubric']>; scope?: RuleScope; tier?: RuleTier }) => void;
   onKeep: () => void;
   onClearOverrideLog: () => void;
   onRemove: () => void;
@@ -1053,6 +1062,7 @@ function CaseRubricCard({
   const [mustContain, setMustContain] = useState(evalCase.rubric.mustContain.join(', '));
   const [mustNotContain, setMustNotContain] = useState(evalCase.rubric.mustNotContain.join(', '));
   const [scope, setScope] = useState<RuleScope>(evalCase.scope ?? 'customer_replies');
+  const [tier, setTier] = useState<RuleTier>(inferRuleTier(evalCase.tags, evalCase.tier));
   const [regexMustMatch, setRegexMustMatch] = useState(evalCase.rubric.regexMustMatch ?? '');
   const [maxWords, setMaxWords] = useState(
     evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '',
@@ -1070,6 +1080,7 @@ function CaseRubricCard({
     setMustContain(evalCase.rubric.mustContain.join(', '));
     setMustNotContain(evalCase.rubric.mustNotContain.join(', '));
     setScope(evalCase.scope ?? 'customer_replies');
+    setTier(inferRuleTier(evalCase.tags, evalCase.tier));
     setRegexMustMatch(evalCase.rubric.regexMustMatch ?? '');
     setMaxWords(evalCase.rubric.maxWords ? String(evalCase.rubric.maxWords) : '');
     if (evalCase.rubric.regexMustMatch || evalCase.rubric.maxWords) {
@@ -1139,6 +1150,23 @@ function CaseRubricCard({
               }`}
             </span>
           )}
+          <select
+            aria-label={`Priority tier for Case ${index + 1}`}
+            title="Rule priority: P1 Facts & Policy outranks P2 Voice & Tone, which outranks P3 Brevity & Format."
+            value={tier}
+            onChange={(e) => {
+              const nextTier = e.target.value as RuleTier;
+              setTier(nextTier);
+              onSave({ tier: nextTier, rubric: {} });
+            }}
+            className="rounded bg-[#e8f1fc] dark:bg-[#0071e3]/20 border border-[#0071e3]/30 px-1.5 py-0.5 text-[10px] font-medium text-[#0066cc] dark:text-[#66b2ff] cursor-pointer"
+          >
+            {RULE_TIER_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
           <select
             aria-label={`Scope for Case ${index + 1}`}
             value={scope}
@@ -1221,6 +1249,7 @@ function CaseRubricCard({
               const parsedMaxWords = Number(maxWords.trim());
               onSave({
                 scope,
+                tier,
                 rubric: {
                   mustContain: splitCommaList(mustContain),
                   mustNotContain: splitCommaList(mustNotContain),
@@ -1240,12 +1269,13 @@ function CaseRubricCard({
 
           <button
             type="button"
-            title="Remove case from test set"
+            title="Remove this rule from the test set anytime"
             aria-label={`Remove case ${index + 1} from dataset`}
             onClick={onRemove}
-            className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 p-1 text-zinc-400 hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/35 hover:bg-rose-500/10 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3 h-3 shrink-0" />
+            <span className="hidden sm:inline">Remove</span>
           </button>
         </div>
       </div>

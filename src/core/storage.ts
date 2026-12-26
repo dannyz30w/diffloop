@@ -24,6 +24,7 @@ import type {
   EvalRunResult,
   RuleOverrideEntry,
   RuleScope,
+  RuleTier,
   WorkspaceExportPayload,
   WorkspaceSettings,
 } from './types';
@@ -335,7 +336,12 @@ export async function repinDatasetEngineHash(datasetId: string): Promise<EvalDat
 export async function updateCaseRule(
   datasetId: string,
   caseId: string,
-  patch: { rubric?: Partial<EvalCase['rubric']>; scope?: RuleScope; qaNote?: string },
+  patch: {
+    rubric?: Partial<EvalCase['rubric']>;
+    scope?: RuleScope;
+    tier?: RuleTier;
+    qaNote?: string;
+  },
 ): Promise<EvalDataset> {
   const dataset = await getDataset(datasetId);
   if (!dataset) {
@@ -348,6 +354,7 @@ export async function updateCaseRule(
     const nextCandidate: EvalCase = {
       ...c,
       scope: patch.scope ?? c.scope,
+      tier: patch.tier ?? c.tier,
       qaNote: patch.qaNote !== undefined ? patch.qaNote : c.qaNote,
       rubric: patch.rubric ? { ...c.rubric, ...patch.rubric } : c.rubric,
     };
@@ -821,6 +828,7 @@ export interface ApproveCaptureInput {
   customTag?: string;
   qaNote?: string;
   scope?: EvalCase['scope'];
+  tier?: RuleTier;
   overrideReason?: string;
   overriddenRules?: ApproveOverrideTarget[];
 }
@@ -848,6 +856,7 @@ export async function approveCaptureToDataset(
   }
 
   const effectiveScope = input.scope ?? existing.scope ?? 'customer_replies';
+  const effectiveTier = input.tier ?? existing.tier;
   const updatedCapture: CapturedDiff = {
     ...existing,
     status: 'approved',
@@ -855,6 +864,7 @@ export async function approveCaptureToDataset(
     customTag: input.customTag?.trim() || undefined,
     qaNote: input.qaNote?.trim() || undefined,
     scope: effectiveScope,
+    tier: effectiveTier,
     datasetId: dataset.id,
   };
   await saveCapture(updatedCapture);
@@ -865,6 +875,7 @@ export async function approveCaptureToDataset(
   const nowIso = new Date().toISOString();
   const nextRuleHash = computeCaseRuleHash({
     scope: effectiveScope,
+    tier: effectiveTier,
     qaNote: updatedCapture.qaNote,
     rubric,
   });
@@ -883,6 +894,7 @@ export async function approveCaptureToDataset(
     tags: [...updatedCapture.tags],
     qaNote: updatedCapture.qaNote,
     scope: effectiveScope,
+    tier: effectiveTier,
     rubric,
     createdAt: prevCase?.createdAt || nowIso,
     lastMatchedAt: nowIso,

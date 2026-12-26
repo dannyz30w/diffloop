@@ -4,7 +4,9 @@ import {
   auditDatasetRuleConflicts,
   checkApproveConflicts,
   checkOneOffNegativeControls,
+  describeAppliedRuleFix,
   getRuleFreshness,
+  inferRuleTier,
   listStaleCases,
   runBatchDraftCheck,
   SAMPLE_BATCH_DRAFTS,
@@ -474,5 +476,53 @@ describe('ruleHealth', () => {
     expect(freshAfterKeep.lastFiredLabel).toBe('Oct 15, 2026');
     expect(freshAfterKeep.daysSinceFired).toBe(69);
     expect(freshAfterKeep.keptAt).toBe('2026-12-20T00:00:00.000Z');
+  });
+
+  it('orders batch violations by rule tier precedence (P1 Facts > P2 Tone > P3 Format) and reports applied rule attribution', () => {
+    expect(inferRuleTier(['wrong_policy'])).toBe('facts_policy');
+    expect(inferRuleTier(['wrong_tone'])).toBe('tone_voice');
+    expect(inferRuleTier(['formatting'])).toBe('brevity_format');
+    expect(inferRuleTier(['wrong_tone'], 'facts_policy')).toBe('facts_policy');
+
+    const ds = makeDataset([
+      {
+        id: 'case_format_first',
+        sourceCaptureId: 'cap_fmt',
+        inputContext: 'Keep replies short.',
+        badAiOutput: 'Long filler response',
+        expectedHumanOutput: 'Short reply.',
+        tags: ['formatting'],
+        qaNote: 'Stay under 5 words',
+        rubric: { mustContain: [], mustNotContain: [], maxWords: 5 },
+      },
+      {
+        id: 'case_fact_second',
+        sourceCaptureId: 'cap_fact',
+        inputContext: 'Refund question',
+        badAiOutput: 'All sales are final after 14 days.',
+        expectedHumanOutput: 'Per our 30-day policy, I have initiated a full refund right away.',
+        tags: ['wrong_policy'],
+        qaNote: '30-day refund window',
+        rubric: { mustContain: ['30-day'], mustNotContain: ['14 days'] },
+      },
+    ]);
+
+    const summary = runBatchDraftCheck(
+      ['Sorry, all sales are final after 14 days for this order.'],
+      ds,
+    );
+    expect(summary.failedDrafts).toBe(1);
+    const violations = summary.results[0].violations;
+    expect(violations).toHaveLength(2);
+    // P1 Facts & Policy (Case #2) must outrank P3 Brevity & Format (Case #1)
+    expect(violations[0].tier).toBe('facts_policy');
+    expect(violations[0].caseId).toBe('case_fact_second');
+    expect(violations[1].tier).toBe('brevity_format');
+    expect(violations[1].caseId).toBe('case_format_first');
+
+    const trace = describeAppliedRuleFix(summary.results[0]);
+    expect(trace).toContain('P1 · Facts');
+    expect(trace).toContain('Case #2');
+    expect(trace).toContain('outranked P3 · Format Case #1');
   });
 });

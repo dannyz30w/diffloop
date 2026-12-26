@@ -10,8 +10,13 @@ import {
   detectUngroundedFacts,
   filterDpoSafeCases,
 } from './grounding';
-import { formatRuleScopeLabel } from './ruleHealth';
-import type { CapturedDiff, ErrorTag, EvalDataset, RuleScope } from './types';
+import {
+  formatRuleScopeLabel,
+  formatRuleTierLabel,
+  getRuleTierRank,
+  inferRuleTier,
+} from './ruleHealth';
+import type { CapturedDiff, ErrorTag, EvalDataset, RuleScope, RuleTier } from './types';
 
 export function exportJSONL(dataset: EvalDataset): string {
   const datasetHash = dataset.datasetHash || (dataset.enginePinHash ? computeDatasetHash(dataset) : undefined);
@@ -286,6 +291,7 @@ interface SopRuleItem {
   tags: ErrorTag[];
   qaNote?: string;
   scope?: RuleScope;
+  tier?: RuleTier;
   sourceLabel: string;
   avoidText: string;
   preferText: string;
@@ -307,6 +313,7 @@ export function exportSopRulesMarkdown(
         tags: c.tags,
         qaNote: c.qaNote,
         scope: c.scope,
+        tier: c.tier,
         sourceLabel: `${scopedDataset.name} ${scopedDataset.version}`,
         avoidText: c.badAiOutput,
         preferText: c.expectedHumanOutput,
@@ -317,6 +324,7 @@ export function exportSopRulesMarkdown(
           tags: c.tags,
           qaNote: c.qaNote || c.customTag,
           scope: c.scope,
+          tier: c.tier,
           sourceLabel: c.sourceDomain,
           avoidText: c.aiDraft,
           preferText: c.humanFinal,
@@ -342,7 +350,17 @@ export function exportSopRulesMarkdown(
     }
   }
 
-  const sortedClusters = Array.from(buckets.entries()).sort((a, b) => b[1].length - a[1].length);
+  const clusterTier = (tag: ErrorTag, clusterItems: SopRuleItem[]): RuleTier => {
+    const explicit = clusterItems.find((i) => i.tier)?.tier;
+    return inferRuleTier([tag], explicit);
+  };
+
+  const sortedClusters = Array.from(buckets.entries()).sort((a, b) => {
+    const rankDiff =
+      getRuleTierRank(clusterTier(a[0], a[1])) - getRuleTierRank(clusterTier(b[0], b[1]));
+    if (rankDiff !== 0) return rankDiff;
+    return b[1].length - a[1].length;
+  });
 
   const scopeHeader = scopedDataset
     ? `Compiled locally from **${items.length}** case(s) in dataset **${scopedDataset.name} (${scopedDataset.version})**. Paste directly into your LLM system prompt:`
@@ -353,14 +371,23 @@ export function exportSopRulesMarkdown(
     '',
     scopeHeader,
     '',
+    '## Precedence Order (Highest Wins)',
+    '1. **P1: Facts & Policy** (accuracy, refund windows, required steps): always outranks Voice & Tone and Brevity.',
+    '2. **P2: Voice & Tone** (brand voice habits): outranks Brevity & Format.',
+    '3. **P3: Brevity & Format** (length and structure): yields when Facts or Tone need more detail.',
+    '4. **One-Off Exceptions**: apply only to that single draft, never as a permanent rule.',
+    '> If two rules clash on the same draft, follow the higher-priority tier and note which rule applied (and which lower-priority rule yielded).',
+    '',
   ];
 
   sortedClusters.forEach(([tag, clusterItems], idx) => {
     const title = TAG_TITLES[tag] ?? tag;
+    const tier = clusterTier(tag, clusterItems);
+    const tierLabel = formatRuleTierLabel(tier);
     lines.push(
       `## ${idx + 1}. ${title} (\`${tag}\`: ${clusterItems.length} correction${
         clusterItems.length === 1 ? '' : 's'
-      })`,
+      }) [${tierLabel}]`,
     );
     lines.push('');
 
