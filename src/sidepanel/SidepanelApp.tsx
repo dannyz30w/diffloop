@@ -24,6 +24,7 @@ interface ActiveTabStatus {
   hostname: string;
   originPattern: string | null;
   isSystemPage: boolean;
+  needsActionClick?: boolean;
   hasPermission: boolean;
   isAllowlisted: boolean;
   agentInjected: boolean;
@@ -57,8 +58,24 @@ export function SidepanelApp() {
 
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!tab?.id || !tab.url) {
+      if (!tab?.id) {
         setTabStatus(null);
+        return;
+      }
+
+      // Without the broad "tabs" permission, Chrome only exposes tab.url on tabs where
+      // the user either clicked the DiffLoop toolbar icon (activeTab) or already granted host access.
+      if (!tab.url) {
+        setTabStatus({
+          tabId: tab.id,
+          hostname: '',
+          originPattern: null,
+          isSystemPage: false,
+          needsActionClick: true,
+          hasPermission: false,
+          isAllowlisted: false,
+          agentInjected: false,
+        });
         return;
       }
 
@@ -313,9 +330,16 @@ export function SidepanelApp() {
             Side Panel Preview Mode
           </div>
           <p>
-            Load <code className="font-mono">dist/</code> as an unpacked extension at{' '}
-            <code className="font-mono">chrome://extensions</code> to enable active-tab host
-            permissions and passive capture controls.
+            Install DiffLoop from the{' '}
+            <a
+              href="https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj"
+              target="_blank"
+              rel="noreferrer"
+              className="underline font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Chrome Web Store
+            </a>{' '}
+            to enable per-site host permissions and passive capture controls.
           </p>
         </div>
       )}
@@ -323,7 +347,26 @@ export function SidepanelApp() {
       {/* Active Tab Host Permission & Connection Card */}
       {tabStatus && (
         <div className="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#161615] p-3.5 space-y-2.5">
-          {tabStatus.isSystemPage ? (
+          {tabStatus.needsActionClick ? (
+            <div className="space-y-2 text-[11px] text-zinc-600 dark:text-zinc-400">
+              <div className="text-xs font-medium text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>Ready to enable on this tab?</span>
+              </div>
+              <p>
+                Click the <strong>DiffLoop</strong> icon in your Chrome toolbar while viewing this
+                tab to unlock one-time site access (DiffLoop never requests background browsing
+                history).
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadData()}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Refresh Tab Status
+              </button>
+            </div>
+          ) : tabStatus.isSystemPage ? (
             <div className="text-[11px] text-zinc-500 flex items-center gap-2">
               <Globe className="w-3.5 h-3.5 shrink-0" />
               <span>Open a support desk or AI chat tab (Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, Claude) to capture.</span>
