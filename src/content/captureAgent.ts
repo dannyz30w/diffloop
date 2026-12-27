@@ -125,6 +125,18 @@ function readElementText(el: HTMLElement | null): string {
   return '';
 }
 
+function isVisibleEditable(el: HTMLElement): boolean {
+  if (el === document.activeElement) return true;
+  if (el.offsetParent !== null) return true;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (style.position === 'fixed') return true;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function findPrimaryEditable(): HTMLElement | null {
   if (activeField && document.contains(activeField) && isEditableElement(activeField)) {
     return activeField;
@@ -142,7 +154,7 @@ function findPrimaryEditable(): HTMLElement | null {
   for (const selector of selectorGroups) {
     const candidates = Array.from(document.querySelectorAll(selector));
     for (const node of candidates) {
-      if (isEditableElement(node) && (node.offsetParent !== null || node === document.activeElement)) {
+      if (isEditableElement(node) && isVisibleEditable(node)) {
         return node;
       }
     }
@@ -357,30 +369,55 @@ export async function snapshotAiDraft(
   explicitContext?: string,
   mode: 'manual' | 'passive' | 'pasted' = 'manual',
 ): Promise<boolean> {
-  await refreshConfig();
-  if (!activeConfig.captureEnabled) return false;
-  if (!isDomainAllowed(window.location.hostname, activeConfig.allowlistedDomains)) return false;
-
-  ensureDomListenersAttached();
-
+  // Capture DOM text and customer context synchronously before any async storage read,
+  // so fast host-page DOM updates or immediate edits never race with chrome.storage.local.
   const target = findPrimaryEditable();
   const text = explicitDraft !== undefined ? explicitDraft : readElementText(target);
   if (!text.trim()) return false;
+  const contextSnapshot =
+    explicitContext !== undefined ? explicitContext : inferCustomerContext();
 
-  lastAiDraft = text;
-  lastAiDraftMode = mode;
-  if (target) {
-    observedTextByField.set(target, text);
-    if (mode === 'manual') {
-      dismissedFields.delete(target);
+  // Arm synchronously if current in-memory config already permits capture, then reconcile with latest storage.
+  const armedSync =
+    activeConfig.captureEnabled &&
+    isDomainAllowed(window.location.hostname, activeConfig.allowlistedDomains);
+  if (armedSync) {
+    ensureDomListenersAttached();
+    lastAiDraft = text;
+    lastAiDraftMode = mode;
+    lastCustomerContext = contextSnapshot;
+    if (target) {
+      observedTextByField.set(target, text);
+      if (mode === 'manual') {
+        dismissedFields.delete(target);
+      }
     }
+    updateFloatingPill();
   }
-  if (explicitContext !== undefined) {
-    lastCustomerContext = explicitContext;
-  } else {
-    lastCustomerContext = inferCustomerContext();
+
+  await refreshConfig();
+  if (!activeConfig.captureEnabled || !isDomainAllowed(window.location.hostname, activeConfig.allowlistedDomains)) {
+    if (armedSync && lastAiDraft === text) {
+      lastAiDraft = '';
+      lastAiDraftMode = null;
+      updateFloatingPill();
+    }
+    return false;
   }
-  updateFloatingPill();
+
+  if (!armedSync) {
+    ensureDomListenersAttached();
+    lastAiDraft = text;
+    lastAiDraftMode = mode;
+    lastCustomerContext = contextSnapshot;
+    if (target) {
+      observedTextByField.set(target, text);
+      if (mode === 'manual') {
+        dismissedFields.delete(target);
+      }
+    }
+    updateFloatingPill();
+  }
   return true;
 }
 
@@ -388,43 +425,72 @@ export async function captureCurrentEdit(
   forcePin = false,
   explicitFinal?: string,
 ): Promise<CapturedDiff | null> {
-  await refreshConfig();
-  if (!activeConfig.captureEnabled) return null;
-  if (!isDomainAllowed(window.location.hostname, activeConfig.allowlistedDomains)) return null;
-
+  // CRITICAL: Read the composer text, AI draft snapshot, and customer context SYNCHRONOUSLY
+  // before awaiting chrome.storage.local. On real Gmail, Zendesk, Gorgias, and Intercom,
+  // clicking Send synchronously clears or unmounts the composer right after capture-phase listeners.
   const target = findPrimaryEditable();
+  const aiDraftSnapshot = lastAiDraft;
+  const aiDraftModeSnapshot = lastAiDraftMode;
   const humanFinal = explicitFinal !== undefined ? explicitFinal : readElementText(target);
-  if (!humanFinal.trim() || !lastAiDraft.trim()) return null;
+  if (!humanFinal.trim() || !aiDraftSnapshot.trim()) return null;
+
+  const customerContext = inferCustomerContext();
+  const sourceDomain = window.location.hostname || 'localhost';
+  const sourceUrl = window.location.href;
+
+  // Claim the draft synchronously so double-triggers (e.g. Ctrl+Enter + form submit + click) never double-capture.
+  lastAiDraft = '';
+  lastAiDraftMode = null;
+  updateFloatingPill();
+
+  await refreshConfig();
+  if (!activeConfig.captureEnabled || !isDomainAllowed(sourceDomain, activeConfig.allowlistedDomains)) {
+    if (!lastAiDraft) {
+      lastAiDraft = aiDraftSnapshot;
+      lastAiDraftMode = aiDraftModeSnapshot;
+      updateFloatingPill();
+    }
+    return null;
+  }
 
   const captureSource =
-    lastAiDraftMode === 'pasted'
+    aiDraftModeSnapshot === 'pasted'
       ? 'pasted_draft'
-      : lastAiDraftMode === 'passive'
+      : aiDraftModeSnapshot === 'passive'
         ? 'passive_copilot'
         : 'manual_snapshot';
 
   const capture = buildCapturedDiff({
-    customerContext: inferCustomerContext(),
-    aiDraft: lastAiDraft,
+    customerContext,
+    aiDraft: aiDraftSnapshot,
     humanFinal,
-    sourceDomain: window.location.hostname || 'localhost',
-    sourceUrl: window.location.href,
+    sourceDomain,
+    sourceUrl,
     settings: activeConfig,
     forcePin,
     captureSource,
   });
 
-  if (!capture) return null;
+  if (!capture) {
+    if (target) {
+      observedTextByField.delete(target);
+    }
+    return null;
+  }
 
   const saved = await persistCapture(capture);
-  if (!saved) return null;
+  if (!saved) {
+    if (!lastAiDraft) {
+      lastAiDraft = aiDraftSnapshot;
+      lastAiDraftMode = aiDraftModeSnapshot;
+      updateFloatingPill();
+    }
+    return null;
+  }
 
-  lastAiDraft = '';
-  lastAiDraftMode = null;
   if (target) {
     observedTextByField.delete(target);
   }
-  updateFloatingPill();
 
   if (!isSelfManagedDemoPage()) {
     showFloatingToast(

@@ -22,7 +22,7 @@
     <a href="https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml"><img src="https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml/badge.svg" alt="CI &amp; Deploy GitHub Pages" /></a>
     <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
     <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
-    <img src="https://img.shields.io/badge/Tests-64%20passing-18181b?style=flat-square" alt="64 tests passing" />
+    <img src="https://img.shields.io/badge/Tests-65%20passing-18181b?style=flat-square" alt="65 tests passing" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
@@ -218,7 +218,7 @@ Auto-deriving rules from raw word-diff fragments creates high false-negative rat
 ```bash
 npm install
 npm run typecheck   # tsc --noEmit (strict TypeScript)
-npm test            # 14 Vitest suites (64 tests: unit, jsdom UI, SEO/CSP, fake-indexeddb)
+npm test            # 14 Vitest suites (65 tests: unit, jsdom UI, SEO/CSP, fake-indexeddb)
 npm run build       # Pass 1: HTML views -> dist/ | Pass 2: IIFE content.js & background.js -> dist/
 npm run preview     # Serve dist/ locally at http://localhost:4173
 ```

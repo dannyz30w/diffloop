@@ -143,4 +143,61 @@ describe('captureAgent passive heuristics & security guards', () => {
     document.body.appendChild(root);
     expect(isSelfManagedDemoPage(document)).toBe(true);
   });
+
+  it('captures edited replies synchronously even when Send immediately clears and removes the composer', async () => {
+    setActiveConfigForTests({ allowlistedDomains: ['localhost'] });
+    await initCaptureAgent();
+
+    const contextNode = document.createElement('article');
+    contextNode.setAttribute('data-ticket-body', 'true');
+    contextNode.textContent =
+      'Hi, I am Sarah Chen (sarah@example.com). Order ORD-99412 needs a refund.';
+    document.body.appendChild(contextNode);
+
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.setAttribute('data-testid', 'send-button');
+    sendBtn.textContent = 'Send';
+    document.body.appendChild(sendBtn);
+
+    // Simulate Gmail/Zendesk synchronously emptying AND removing the composer on Send click
+    sendBtn.addEventListener('click', () => {
+      textarea.value = '';
+      textarea.remove();
+    });
+
+    const capturedEvents: Array<{ humanFinal: string; aiDraft: string; redactionReport: { totalRedacted: number } }> = [];
+    const onCaptured = (evt: Event) => {
+      capturedEvents.push((evt as CustomEvent).detail);
+    };
+    window.addEventListener('diffloop:captured', onCaptured);
+
+    try {
+      const aiDraft =
+        'Hi Sarah, unfortunately order ORD-99412 is past our 14-day window and all sales are final.';
+      textarea.value = aiDraft;
+      textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 10));
+      expect(getArmedStateForTests().lastAiDraft).toBe(aiDraft);
+
+      // Human edits reply and clicks Send (twice rapidly to also verify zero duplicate captures)
+      textarea.value =
+        'Hi Sarah, good news! Order ORD-99412 qualifies for a 30-day full refund to sarah@example.com in 3-5 business days.';
+      sendBtn.click();
+      sendBtn.click();
+      await new Promise((r) => setTimeout(r, 30));
+
+      expect(document.contains(textarea)).toBe(false);
+      expect(capturedEvents).toHaveLength(1);
+      expect(capturedEvents[0].humanFinal).toContain('30-day full refund');
+      expect(capturedEvents[0].humanFinal).not.toContain('sarah@example.com');
+      expect(capturedEvents[0].humanFinal).not.toContain('ORD-99412');
+      expect(capturedEvents[0].redactionReport.totalRedacted).toBeGreaterThanOrEqual(2);
+    } finally {
+      window.removeEventListener('diffloop:captured', onCaptured);
+    }
+  });
 });

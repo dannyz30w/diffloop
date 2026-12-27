@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "DiffLoop: AI Draft Diffs & Prompt Rules",
   "short_name": "DiffLoop",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Turn manual edits to AI replies in Gmail and support desks into prompt rules, with on-device PII masking and local tests.",
   "icons": {
     "16": "icons/icon-16.png",

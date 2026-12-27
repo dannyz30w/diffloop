@@ -114,7 +114,7 @@ export function ReviewQueueTab({
     return captures.filter((c) => {
       if (statusFilter !== 'all' && c.status !== statusFilter) return false;
       if (domainFilter !== 'all' && c.sourceDomain !== domainFilter) return false;
-      if (tagFilter !== 'all' && !c.tags.includes(tagFilter)) return false;
+      if (tagFilter !== 'all' && !(c.tags ?? []).includes(tagFilter)) return false;
       if (q) {
         const hay = `${c.customerContext}\n${c.aiDraft}\n${c.humanFinal}\n${c.qaNote ?? ''}\n${c.sourceDomain}\n${c.capturedBy ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -194,7 +194,8 @@ export function ReviewQueueTab({
   useEffect(() => {
     setCustomRedactOpen(false);
     if (!activeCapture) return;
-    setSelectedTags(activeCapture.tags.length > 0 ? activeCapture.tags : ['wrong_policy']);
+    const existingTags = Array.isArray(activeCapture.tags) ? activeCapture.tags : [];
+    setSelectedTags(existingTags.length > 0 ? existingTags : ['wrong_policy']);
     setCustomTag(activeCapture.customTag ?? '');
     setQaNote(activeCapture.qaNote ?? '');
     setSelectedScope(activeCapture.scope ?? 'customer_replies');

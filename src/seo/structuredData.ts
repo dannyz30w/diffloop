@@ -46,7 +46,7 @@ if (
       browserRequirements: 'Requires a Chromium-based browser or modern web browser with IndexedDB',
       programmingLanguage: 'TypeScript',
       runtimePlatform: 'Chrome Manifest V3',
-      softwareVersion: '1.4.0',
+      softwareVersion: '1.4.1',
       datePublished: '2026-12-20',
       dateModified: '2026-12-27',
       isAccessibleForFree: true,

@@ -51,7 +51,14 @@ async function drainPendingCaptureQueue(): Promise<void> {
       const drainedIds = new Set<string>();
       for (const item of snapshot) {
         if (item && typeof item.id === 'string') {
-          await saveAndOptionalTeamPush(item);
+          const normalized = {
+            ...item,
+            tags: Array.isArray(item.tags) ? item.tags : [],
+            sourceUrlRedacted: typeof item.sourceUrlRedacted === 'string' ? item.sourceUrlRedacted : '',
+          };
+          if (isValidCapturedDiff(normalized)) {
+            await saveAndOptionalTeamPush(sanitizeCaptureForTeamPush(normalized));
+          }
           drainedIds.add(item.id);
         }
       }

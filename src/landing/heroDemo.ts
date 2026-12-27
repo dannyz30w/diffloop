@@ -1,28 +1,6 @@
 // Interactive first-screen loop proof & 3-step install walkthrough on index.html
 // (external module for strict MV3 CSP compliance with zero inline scripts).
-
-// Keep clean canonical web routes (/sandbox, /workbench, /privacy, /) intact for crawlers,
-// while transparently falling back to relative .html files if opened inside chrome-extension:// or file://.
-if (
-  typeof window !== 'undefined' &&
-  window.location.protocol !== 'https:' &&
-  window.location.protocol !== 'http:'
-) {
-  const ROUTE_FALLBACKS: Record<string, string> = {
-    '/': './index.html',
-    '/sandbox': './demo.html',
-    '/workbench': './dashboard.html',
-    '/privacy': './privacy.html',
-  };
-  for (const anchor of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
-    const raw = anchor.getAttribute('href') || '';
-    const [base, hash] = raw.split('#');
-    const mapped = ROUTE_FALLBACKS[base];
-    if (mapped) {
-      anchor.setAttribute('href', hash ? `${mapped}#${hash}` : mapped);
-    }
-  }
-}
+import './extensionRouteFallback';
 
 const btn = document.getElementById('hero-run-rule-btn');
 const statusEl = document.getElementById('hero-ticket2-status');
