@@ -5,6 +5,8 @@
     <strong>Turn human edits to AI drafts into reusable prompt rules and local regression tests.</strong>
   </p>
   <p>
+    <a href="https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj"><strong>Add to Chrome (Free)</strong></a>
+    &nbsp;&middot;&nbsp;
     <a href="https://diffloop.vercel.app/sandbox"><strong>Try Interactive Sandbox</strong></a>
     &nbsp;&middot;&nbsp;
     <a href="https://diffloop.vercel.app/workbench"><strong>Open Workbench</strong></a>
@@ -16,10 +18,10 @@
     <a href="#system-architecture">Architecture</a>
   </p>
   <p>
+    <a href="https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj"><img src="https://img.shields.io/badge/Chrome%20Web%20Store-Available-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Available on Chrome Web Store" /></a>
     <a href="https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml"><img src="https://github.com/dannyz30w/diffloop/actions/workflows/deploy-pages.yml/badge.svg" alt="CI &amp; Deploy GitHub Pages" /></a>
     <img src="https://img.shields.io/badge/TypeScript-5.8-18181b?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.8" />
     <img src="https://img.shields.io/badge/React-19-18181b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
-    <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
     <img src="https://img.shields.io/badge/Tests-64%20passing-18181b?style=flat-square" alt="64 tests passing" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square" alt="MIT License" /></a>
   </p>
@@ -94,7 +96,7 @@ DiffLoop is a Chrome Manifest V3 extension and browser-based evaluation workbenc
     </td>
     <td valign="top">
       <ol>
-        <li>Download the latest <a href="https://github.com/dannyz30w/diffloop/releases/latest"><strong>extension .zip from Releases</strong></a> (or build <code>dist/</code> with <code>npm install &amp;&amp; npm run build</code>), unzip it, and load the folder at <code>chrome://extensions</code> (enable <strong>Developer mode</strong> &rarr; <strong>Load unpacked</strong>).</li>
+        <li>Install in 1 click from the <a href="https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj"><strong>Chrome Web Store</strong></a> (or build from source with <code>npm install &amp;&amp; npm run build</code> and load <code>dist/</code> via <code>chrome://extensions</code>).</li>
         <li>Open Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, or Claude, click the <strong>DiffLoop</strong> toolbar icon, and click <strong>Enable DiffLoop on this site</strong> once.</li>
         <li>Work normally: native AI drafts and pasted ChatGPT/Claude replies are snapshotted automatically and diffed on Send with emails, phones, cards, SSNs, and order IDs redacted locally.</li>
         <li>Triage edits across all helpdesks in one Workbench (or connect free <strong>Settings &rarr; Team Sync</strong> to pull multiple reps into one QA inbox), copy updated rules into your prompts, and verify regressions.</li>

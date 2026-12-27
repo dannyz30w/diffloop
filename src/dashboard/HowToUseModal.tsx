@@ -106,8 +106,16 @@ export function HowToUseModal({ open, onClose, onNavigateTab }: HowToUseModalPro
                 Use on Gmail, Zendesk, Gorgias, Freshdesk &amp; Front
               </div>
               <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Unzip the Chrome extension release (or build <code className="font-mono">dist/</code>), open your
-                email or support tab, click the DiffLoop icon, and click{' '}
+                Install{' '}
+                <a
+                  href="https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-zinc-900 dark:text-zinc-100 underline"
+                >
+                  DiffLoop on the Chrome Web Store
+                </a>
+                , open your email or support tab, click the DiffLoop icon, and click{' '}
                 <strong>Enable DiffLoop on this site</strong> once. Works with both native AI drafts
                 and drafts pasted from ChatGPT or Claude.
               </p>

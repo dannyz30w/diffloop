@@ -42,6 +42,9 @@ describe('Invisible Technical SEO, Schema.org, and MV3 CSP compliance', () => {
     );
     expect(software?.codeRepository).toBe('https://github.com/dannyz30w/diffloop');
     expect(software?.programmingLanguage).toBe('TypeScript');
+    expect(software?.installUrl).toBe(
+      'https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj',
+    );
   });
 
   it('embeds valid Schema.org JSON-LD on privacy.html and uses clean canonical internal links', () => {

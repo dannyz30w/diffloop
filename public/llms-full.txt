@@ -4,6 +4,7 @@
 DiffLoop is a free, MIT-licensed, 100% client-side Chrome Extension (Manifest V3) and browser-local AI QA workbench built for customer support teams, operations leads, and AI engineers. Whenever a human fixes a flawed AI draft in Gmail, Zendesk, Gorgias, Intercom, Freshdesk, Front, ChatGPT, or Claude and sends the reply, DiffLoop captures the word-level before-and-after diff locally, redacts customer PII on-device before persistence, and compiles recurring edits into paste-ready system prompt guardrails, grounded DPO preference pairs, Promptfoo CI test configs, formula-safe CSV spreadsheets, and local prompt regression tests.
 
 - Live website: https://diffloop.vercel.app/
+- Official Chrome Web Store listing: https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj
 - Interactive sandbox (zero install, zero signup): https://diffloop.vercel.app/sandbox
 - Local AI QA workbench: https://diffloop.vercel.app/workbench
 - Privacy policy: https://diffloop.vercel.app/privacy

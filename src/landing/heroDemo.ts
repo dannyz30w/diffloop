@@ -83,7 +83,7 @@ if (btn && statusEl && outputEl && boxEl) {
   });
 }
 
-// Interactive 3-step unpacked Chrome install visual walkthrough (~45s setup)
+// Interactive 3-step Chrome Web Store install visual walkthrough
 const installTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-install-step]'));
 const installPanels = Array.from(document.querySelectorAll<HTMLElement>('[data-install-panel]'));
 const installNextBtn = document.getElementById('install-next-step-btn');
