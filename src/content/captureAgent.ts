@@ -1,5 +1,6 @@
 import { buildCapturedDiff } from '../core/capturePipeline';
 import { DEFAULT_ALLOWLISTED_DOMAINS, DEFAULT_PII_TOGGLES } from '../core/defaults';
+import { computeDiff } from '../core/diffEngine';
 import type { CapturedDiff, WorkspaceSettings } from '../core/types';
 import {
   extractCustomerContextForSite,
@@ -35,10 +36,13 @@ const DEFAULT_CONFIG: CaptureConfigSnapshot = {
 let activeConfig: CaptureConfigSnapshot = DEFAULT_CONFIG;
 let lastAiDraft = '';
 let lastAiDraftMode: 'manual' | 'passive' | 'pasted' | null = null;
+let lastRevertedHumanDraft = '';
 let lastCustomerContext = '';
 let activeField: HTMLElement | null = null;
 let pillEl: HTMLDivElement | null = null;
+let pillDotEl: HTMLSpanElement | null = null;
 let pillLabelEl: HTMLSpanElement | null = null;
+let pillRevertBtnEl: HTMLButtonElement | null = null;
 let toastTimer: number | null = null;
 let lastSingleCharKeyAt = 0;
 let fieldObserver: MutationObserver | null = null;
@@ -123,6 +127,21 @@ function readElementText(el: HTMLElement | null): string {
     return el.innerText || el.textContent || '';
   }
   return '';
+}
+
+function writeElementText(el: HTMLElement | null, text: string): boolean {
+  if (!el || isSensitiveField(el)) return false;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+    el.value = text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  if (el.isContentEditable || el.getAttribute('role') === 'textbox') {
+    el.innerText = text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  return false;
 }
 
 function isVisibleEditable(el: HTMLElement): boolean {
@@ -246,7 +265,37 @@ export function dismissAiDraft(): void {
   }
   lastAiDraft = '';
   lastAiDraftMode = null;
+  lastRevertedHumanDraft = '';
   updateFloatingPill();
+}
+
+export function toggleRevertAiDraft(): boolean {
+  if (!lastAiDraft.trim()) return false;
+  const target = findPrimaryEditable();
+  if (!target) return false;
+  const currentText = readElementText(target);
+
+  if (currentText.trim() !== lastAiDraft.trim()) {
+    lastRevertedHumanDraft = currentText;
+    const ok = writeElementText(target, lastAiDraft);
+    if (ok) {
+      observedTextByField.set(target, lastAiDraft);
+      updateFloatingPill();
+    }
+    return ok;
+  }
+
+  if (lastRevertedHumanDraft.trim()) {
+    const restore = lastRevertedHumanDraft;
+    lastRevertedHumanDraft = '';
+    const ok = writeElementText(target, restore);
+    if (ok) {
+      observedTextByField.set(target, restore);
+      updateFloatingPill();
+    }
+    return ok;
+  }
+  return false;
 }
 
 function updateFloatingPill(): void {
@@ -266,21 +315,50 @@ function updateFloatingPill(): void {
       color: '#e4e4e7',
       border: '1px solid #3f3f46',
       borderRadius: '9999px',
-      padding: '5px 8px 5px 12px',
+      padding: '5px 8px 5px 10px',
       fontSize: '11px',
       fontFamily: 'system-ui, -apple-system, sans-serif',
       display: 'flex',
       alignItems: 'center',
-      gap: '8px',
+      gap: '7px',
       boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
+    });
+
+    pillDotEl = document.createElement('span');
+    Object.assign(pillDotEl.style, {
+      width: '7px',
+      height: '7px',
+      borderRadius: '9999px',
+      background: '#f59e0b',
+      flexShrink: '0',
     });
 
     pillLabelEl = document.createElement('span');
     pillLabelEl.style.cursor = 'pointer';
     pillLabelEl.title =
-      'DiffLoop is tracking this AI draft. Edit & Send as normal, or click to capture now.';
+      'DiffLoop is tracking this AI draft. Edit and Send as normal, or click to capture now.';
     pillLabelEl.addEventListener('click', () => {
       void captureCurrentEdit(true);
+    });
+
+    pillRevertBtnEl = document.createElement('button');
+    pillRevertBtnEl.type = 'button';
+    pillRevertBtnEl.setAttribute('data-diffloop-revert', 'true');
+    pillRevertBtnEl.setAttribute('aria-label', 'Revert to original AI draft');
+    Object.assign(pillRevertBtnEl.style, {
+      background: '#27272a',
+      color: '#e4e4e7',
+      border: '1px solid #3f3f46',
+      borderRadius: '9999px',
+      padding: '1px 7px',
+      fontSize: '10px',
+      lineHeight: '1.5',
+      cursor: 'pointer',
+      display: 'none',
+    });
+    pillRevertBtnEl.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleRevertAiDraft();
     });
 
     const dismissBtn = document.createElement('button');
@@ -309,17 +387,48 @@ function updateFloatingPill(): void {
       dismissAiDraft();
     });
 
+    pillEl.appendChild(pillDotEl);
     pillEl.appendChild(pillLabelEl);
+    pillEl.appendChild(pillRevertBtnEl);
     pillEl.appendChild(dismissBtn);
     document.body.appendChild(pillEl);
   }
+
+  const target = findPrimaryEditable();
+  const currentText = readElementText(target);
+  const isEdited =
+    Boolean(currentText.trim()) && currentText.trim() !== lastAiDraft.trim();
+  const editPct = isEdited
+    ? Math.max(1, Math.round(computeDiff(lastAiDraft, currentText).changeRatio * 100))
+    : 0;
+
+  if (pillDotEl) {
+    pillDotEl.style.background = isEdited ? '#10b981' : '#f59e0b';
+  }
   if (pillLabelEl) {
-    pillLabelEl.textContent =
-      lastAiDraftMode === 'pasted'
-        ? 'DiffLoop: Pasted AI draft tracked (edit & send)'
-        : lastAiDraftMode === 'passive'
-          ? 'DiffLoop: AI draft detected passively (edit & send)'
-          : 'DiffLoop: AI draft armed (Alt+Shift+S to capture)';
+    if (isEdited) {
+      pillLabelEl.textContent = `DiffLoop: Manually edited (${editPct}% changed · ready on Send)`;
+    } else {
+      pillLabelEl.textContent =
+        lastAiDraftMode === 'pasted'
+          ? 'DiffLoop: Pure AI draft (pasted · unedited)'
+          : lastAiDraftMode === 'passive'
+            ? 'DiffLoop: Pure AI draft (unedited)'
+            : 'DiffLoop: Pure AI draft armed (Alt+Shift+S)';
+    }
+  }
+  if (pillRevertBtnEl) {
+    if (isEdited) {
+      pillRevertBtnEl.textContent = 'Revert AI';
+      pillRevertBtnEl.title = 'Restore the original AI draft locally';
+      pillRevertBtnEl.style.display = 'inline-flex';
+    } else if (lastRevertedHumanDraft.trim()) {
+      pillRevertBtnEl.textContent = 'Restore Edit';
+      pillRevertBtnEl.title = 'Bring back your manual edit';
+      pillRevertBtnEl.style.display = 'inline-flex';
+    } else {
+      pillRevertBtnEl.style.display = 'none';
+    }
   }
   pillEl.style.display = 'flex';
 }
@@ -385,6 +494,7 @@ export async function snapshotAiDraft(
     ensureDomListenersAttached();
     lastAiDraft = text;
     lastAiDraftMode = mode;
+    lastRevertedHumanDraft = '';
     lastCustomerContext = contextSnapshot;
     if (target) {
       observedTextByField.set(target, text);
@@ -409,6 +519,7 @@ export async function snapshotAiDraft(
     ensureDomListenersAttached();
     lastAiDraft = text;
     lastAiDraftMode = mode;
+    lastRevertedHumanDraft = '';
     lastCustomerContext = contextSnapshot;
     if (target) {
       observedTextByField.set(target, text);
@@ -441,6 +552,7 @@ export async function captureCurrentEdit(
   // Claim the draft synchronously so double-triggers (e.g. Ctrl+Enter + form submit + click) never double-capture.
   lastAiDraft = '';
   lastAiDraftMode = null;
+  lastRevertedHumanDraft = '';
   updateFloatingPill();
 
   await refreshConfig();
@@ -664,6 +776,12 @@ export function ensureDomListenersAttached(): boolean {
         inputType === 'insertFromDrop' ||
         inputType === 'insertReplacementText';
       checkElementForPassiveAiInsertion(target, isBulkInputType);
+      if (lastAiDraft.trim()) {
+        if (readElementText(target).trim() !== lastAiDraft.trim()) {
+          lastRevertedHumanDraft = '';
+        }
+        updateFloatingPill();
+      }
     },
     true,
   );
@@ -727,10 +845,13 @@ export function resetCaptureAgentForTests(): void {
   };
   lastAiDraft = '';
   lastAiDraftMode = null;
+  lastRevertedHumanDraft = '';
   lastCustomerContext = '';
   activeField = null;
   pillEl = null;
+  pillDotEl = null;
   pillLabelEl = null;
+  pillRevertBtnEl = null;
   lastSingleCharKeyAt = 0;
   observedTextByField = new WeakMap<HTMLElement, string>();
   dismissedFields = new WeakSet<HTMLElement>();

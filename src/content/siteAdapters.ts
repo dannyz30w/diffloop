@@ -316,23 +316,43 @@ export function isAdapterSendTrigger(target: EventTarget | null, hostname: strin
   const btn = target.closest('button, [role="button"], input[type="submit"]');
   if (!btn) return false;
   if (btn.hasAttribute('data-diffloop-send')) return true;
-  if (btn.hasAttribute('data-diffloop-dismiss')) return false;
+  if (btn.hasAttribute('data-diffloop-dismiss') || btn.hasAttribute('data-diffloop-revert')) {
+    return false;
+  }
 
   const adapter = resolveSiteAdapter(hostname);
   // Once a known host matches a dedicated adapter, its button exclusions/rules are authoritative.
   return adapter.isSendButton(btn);
 }
 
+const QUOTED_REPLY_SELECTOR = '.gmail_quote, .gmail_extra, blockquote, [data-quoted-text]';
+
 function readNodeCleanText(el: Element): string {
+  const hasQuotedChildren =
+    typeof el.querySelector === 'function' && Boolean(el.querySelector(QUOTED_REPLY_SELECTOR));
+  if (hasQuotedChildren) {
+    const clone = el.cloneNode(true) as Element;
+    for (const quoted of Array.from(clone.querySelectorAll(QUOTED_REPLY_SELECTOR))) {
+      quoted.remove();
+    }
+    const stripped = (clone.textContent || '').replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (stripped) return stripped;
+  }
   if (el instanceof HTMLElement) {
     return (el.innerText || el.textContent || '').trim();
   }
   return (el.textContent || '').trim();
 }
 
+function truncateMiddleClean(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars - 3).trimEnd()}...`;
+}
+
 /**
- * Extracts the most recent customer message on long threads (preferring the last
- * non-empty message block preceding the reply composer rather than the oldest first match).
+ * Extracts conversation context preceding the reply composer while keeping
+ * multi-turn thread continuity (up to the last 4 deduplicated messages, stripping
+ * nested email quote tails so earlier policy details stay intact without bloat).
  */
 export function extractCustomerContextForSite(
   doc: Document,
@@ -356,9 +376,9 @@ export function extractCustomerContextForSite(
 
     if (nodes.length === 0) continue;
 
-    // Prefer the last message that appears BEFORE the composer in DOM order;
-    // if composer sits at top or isn't provided, pick the last message on the thread.
-    let chosen: Element = nodes[nodes.length - 1];
+    // Prefer messages that appear BEFORE the composer in DOM order;
+    // if composer sits at top or isn't provided, use all visible thread turns.
+    let ordered = nodes;
     if (composer) {
       const beforeComposer = nodes.filter(
         (node) =>
@@ -367,14 +387,33 @@ export function extractCustomerContextForSite(
           ),
       );
       if (beforeComposer.length > 0) {
-        chosen = beforeComposer[beforeComposer.length - 1];
+        ordered = beforeComposer;
       }
     }
 
-    const text = readNodeCleanText(chosen);
-    if (text) {
-      return text.slice(0, 1400);
+    // Deduplicate identical consecutive messages and keep the latest 4 turns.
+    const turns: string[] = [];
+    for (const node of ordered) {
+      const text = readNodeCleanText(node);
+      if (!text) continue;
+      if (turns.length > 0 && turns[turns.length - 1] === text) continue;
+      turns.push(text);
     }
+
+    if (turns.length === 0) continue;
+    const recentTurns = turns.slice(-4);
+
+    if (recentTurns.length === 1) {
+      return recentTurns[0].slice(0, 1400);
+    }
+
+    const earlier = recentTurns.slice(0, -1);
+    const latest = recentTurns[recentTurns.length - 1];
+    const parts = earlier.map(
+      (msg, idx) => `[Earlier #${idx + 1}] ${truncateMiddleClean(msg, 360)}`,
+    );
+    parts.push(`[Latest message] ${truncateMiddleClean(latest, 1000)}`);
+    return parts.join('\n\n').slice(0, 2200);
   }
 
   return `Page: ${doc.title || hostname}`;

@@ -200,4 +200,47 @@ describe('captureAgent passive heuristics & security guards', () => {
       window.removeEventListener('diffloop:captured', onCaptured);
     }
   });
+
+  it('shows Pure AI vs Manually edited status in the pill and supports 1-click Revert AI / Restore Edit', async () => {
+    setActiveConfigForTests({ allowlistedDomains: ['localhost'] });
+    await initCaptureAgent();
+
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+
+    const aiDraft =
+      'Hi Sarah, unfortunately order ORD-88421 is past our 14-day return window and cannot be refunded.';
+    textarea.value = aiDraft;
+    textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 15));
+
+    const pill = document.getElementById('diffloop-draft-pill');
+    expect(pill?.textContent).toContain('Pure AI draft');
+
+    const revertBtn = pill?.querySelector('[data-diffloop-revert="true"]') as HTMLButtonElement;
+    expect(revertBtn).not.toBeNull();
+    expect(revertBtn.style.display).toBe('none');
+
+    // User manually edits the AI reply
+    const editedReply =
+      'Hi Sarah, good news! Order ORD-88421 qualifies for a 30-day full refund processed in 3-5 business days.';
+    textarea.value = editedReply;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(pill?.textContent).toContain('Manually edited');
+    expect(revertBtn.style.display).toBe('inline-flex');
+    expect(revertBtn.textContent).toBe('Revert AI');
+
+    // Click Revert AI -> restores original AI draft and switches button to Restore Edit
+    revertBtn.click();
+    expect(textarea.value).toBe(aiDraft);
+    expect(pill?.textContent).toContain('Pure AI draft');
+    expect(revertBtn.textContent).toBe('Restore Edit');
+
+    // Click Restore Edit -> restores the user's edited reply
+    revertBtn.click();
+    expect(textarea.value).toBe(editedReply);
+    expect(pill?.textContent).toContain('Manually edited');
+    expect(revertBtn.textContent).toBe('Revert AI');
+  });
 });

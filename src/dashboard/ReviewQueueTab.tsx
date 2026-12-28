@@ -875,9 +875,19 @@ export function ReviewQueueTab({
 
               {/* 1. Customer Message */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Customer Message
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Customer Message
+                  </h2>
+                  {activeCapture.customerContext.includes('[Latest message]') && (
+                    <span className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                      {`Thread context (${
+                        (activeCapture.customerContext.match(/\[(?:Earlier #\d+|Latest message)\]/g)
+                          ?.length ?? 2)
+                      } messages)`}
+                    </span>
+                  )}
+                </div>
                 <div className="rounded-xl border border-zinc-200/70 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-white/[0.025] p-4 text-sm leading-relaxed text-zinc-700 dark:text-zinc-200 whitespace-pre-wrap">
                   {activeCapture.customerContext}
                 </div>

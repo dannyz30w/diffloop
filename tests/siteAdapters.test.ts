@@ -40,7 +40,7 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, Freshdesk, Front, Cha
     document.body.appendChild(submitScheduleBtn);
     expect(isAdapterSendTrigger(submitScheduleBtn, 'mail.google.com')).toBe(false);
 
-    // Multi-message Gmail thread: must pick the LAST customer email above the reply composer
+    // Multi-message Gmail thread: keeps chronological thread context up to latest customer message
     document.body.innerHTML = `
       <article>Sidebar navigation noise</article>
       <div class="a3s aiL">Oldest thread email from 3 days ago</div>
@@ -49,7 +49,8 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, Freshdesk, Front, Cha
     `;
     const composer = document.querySelector('[role="textbox"]') as HTMLElement;
     const ctx = extractCustomerContextForSite(document, 'mail.google.com', composer);
-    expect(ctx).toBe('Latest customer email: My order ORD-88421 arrived damaged today!');
+    expect(ctx).toContain('[Earlier #1] Oldest thread email from 3 days ago');
+    expect(ctx).toContain('[Latest message] Latest customer email: My order ORD-88421 arrived damaged today!');
   });
 
   it('matches Zendesk "Submit as Solved/Pending/Open" buttons and Intercom "Send and close"', () => {
@@ -110,7 +111,8 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, Freshdesk, Front, Cha
     `;
     const composer = document.querySelector('[role="textbox"]') as HTMLElement;
     const ctx = extractCustomerContextForSite(document, 'brand.gorgias.com', composer);
-    expect(ctx).toBe('Follow-up: Can I exchange order ORD-99214 for a medium?');
+    expect(ctx).toContain('[Earlier #1] Initial order question from yesterday');
+    expect(ctx).toContain('[Latest message] Follow-up: Can I exchange order ORD-99214 for a medium?');
   });
 
   it('matches Freshdesk and Front send buttons while excluding internal notes and scheduled sends', () => {
@@ -146,20 +148,42 @@ describe('siteAdapters (Gmail, Zendesk, Intercom, Gorgias, Freshdesk, Front, Cha
       <div data-testid="composer"><div contenteditable="true" role="textbox">Reply</div></div>
     `;
     const composer = document.querySelector('[role="textbox"]') as HTMLElement;
-    expect(extractCustomerContextForSite(document, 'app.frontapp.com', composer)).toBe(
-      'Latest Front customer email about billing invoice',
-    );
+    const frontCtx = extractCustomerContextForSite(document, 'app.frontapp.com', composer);
+    expect(frontCtx).toContain('[Earlier #1] Older thread context');
+    expect(frontCtx).toContain('[Latest message] Latest Front customer email about billing invoice');
   });
 
-  it('selects the most recent message preceding the composer on generic multi-article threads', () => {
+  it('preserves up to the last 4 thread messages, strips nested Gmail quote blocks, and keeps single messages clean', () => {
+    // Single-message thread stays unprefixed
     document.body.innerHTML = `
-      <article>First message (oldest)</article>
-      <article>Second message</article>
-      <article>Third message (most recent customer turn)</article>
-      <textarea id="reply"></textarea>
+      <article>Single customer ticket about invoice #442</article>
+      <textarea id="reply-single"></textarea>
     `;
-    const composer = document.getElementById('reply') as HTMLElement;
-    const ctx = extractCustomerContextForSite(document, 'support.customcrm.io', composer);
-    expect(ctx).toBe('Third message (most recent customer turn)');
+    expect(
+      extractCustomerContextForSite(
+        document,
+        'support.customcrm.io',
+        document.getElementById('reply-single') as HTMLElement,
+      ),
+    ).toBe('Single customer ticket about invoice #442');
+
+    // 5-message Gmail thread with nested .gmail_quote block: keeps last 4 turns without quote duplication
+    document.body.innerHTML = `
+      <div class="a3s aiL">Message 1 (dropped because older than 4-turn window)</div>
+      <div class="a3s aiL">Message 2: I am on the v1 legacy workspace plan.</div>
+      <div class="a3s aiL">Message 3: Can you confirm your order ID?<div class="gmail_quote">On Mon wrote: duplicated quote noise</div></div>
+      <div class="a3s aiL">Message 4: Order ORD-55210, shipped Tuesday.</div>
+      <div class="a3s aiL">Message 5: Yes, please switch me to a refund instead.<blockquote class="gmail_quote">Old quoted chain</blockquote></div>
+      <div role="textbox" aria-label="Message Body" contenteditable="true">Draft</div>
+    `;
+    const composer = document.querySelector('[role="textbox"]') as HTMLElement;
+    const ctx = extractCustomerContextForSite(document, 'mail.google.com', composer);
+    expect(ctx).not.toContain('Message 1');
+    expect(ctx).not.toContain('duplicated quote noise');
+    expect(ctx).not.toContain('Old quoted chain');
+    expect(ctx).toContain('[Earlier #1] Message 2: I am on the v1 legacy workspace plan.');
+    expect(ctx).toContain('[Earlier #2] Message 3: Can you confirm your order ID?');
+    expect(ctx).toContain('[Earlier #3] Message 4: Order ORD-55210, shipped Tuesday.');
+    expect(ctx).toContain('[Latest message] Message 5: Yes, please switch me to a refund instead.');
   });
 });
