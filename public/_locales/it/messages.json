@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "DiffLoop: Diff Bozze IA e Regole Prompt"
+  },
+  "extShortName": {
+    "message": "DiffLoop"
+  },
+  "extDesc": {
+    "message": "Trasforma le correzioni alle risposte IA in regole per prompt riutilizzabili con mascheramento locale dei dati privati e test."
+  }
+}

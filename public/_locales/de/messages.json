@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "DiffLoop: KI-Entwurf Diffs & Prompt-Regeln"
+  },
+  "extShortName": {
+    "message": "DiffLoop"
+  },
+  "extDesc": {
+    "message": "Wandle manuelle Korrekturen an KI-Antworten lokal in Prompt-Regeln um, mit Datenschutz-Maskierung und Tests direkt im Browser."
+  }
+}

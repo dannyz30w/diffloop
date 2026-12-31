@@ -7,7 +7,9 @@ import {
   Inbox,
   Moon,
   Settings,
+  Star,
   Sun,
+  X,
 } from 'lucide-react';
 import { appRoute } from '../core/routes';
 import {
@@ -33,6 +35,10 @@ import { SettingsTab, type SettingsSectionKey } from './SettingsTab';
 
 type TabKey = WorkbenchTabKey;
 
+const REVIEW_PROMPT_DISMISSED_KEY = 'diffloop_review_prompt_dismissed';
+const CHROME_STORE_REVIEWS_URL =
+  'https://chromewebstore.google.com/detail/jgegmdfhnbcalfcbdjdkidafjfgmheaj/reviews';
+
 export function DashboardApp() {
   const [activeTab, setActiveTab] = useState<TabKey>('review');
   const [settingsSection, setSettingsSection] = useState<SettingsSectionKey>('capture');
@@ -41,6 +47,13 @@ export function DashboardApp() {
   const [datasets, setDatasets] = useState<EvalDataset[]>([]);
   const [evalRuns, setEvalRuns] = useState<EvalRunResult[]>([]);
   const [settings, setSettings] = useState<WorkspaceSettings | null>(null);
+  const [reviewDismissed, setReviewDismissed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(REVIEW_PROMPT_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const loadAll = useCallback(async () => {
     const [caps, ds, runs, cfg] = await Promise.all([
@@ -72,7 +85,18 @@ export function DashboardApp() {
   }
 
   const pendingCount = captures.filter((c) => c.status === 'pending').length;
+  const totalApprovedRules = datasets.reduce((sum, ds) => sum + ds.cases.length, 0);
+  const showReviewBanner = totalApprovedRules >= 3 && !reviewDismissed;
   const isExtension = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
+
+  function dismissReviewBanner(): void {
+    setReviewDismissed(true);
+    try {
+      window.localStorage.setItem(REVIEW_PROMPT_DISMISSED_KEY, '1');
+    } catch {
+      // Ignore storage errors in restricted contexts.
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f] dark:bg-[#0b0b0c] dark:text-[#f5f5f7]">
@@ -249,6 +273,39 @@ export function DashboardApp() {
           </div>
         ) : (
           <>
+            {showReviewBanner && (
+              <div
+                role="status"
+                className="mb-6 rounded-xl border border-[#e5e5ea] dark:border-zinc-800 bg-white dark:bg-[#161618] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+              >
+                <div className="flex items-center gap-2.5 text-[#1d1d1f] dark:text-zinc-200">
+                  <Star className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>
+                    {`You have turned ${totalApprovedRules} AI fixes into reusable rules. If DiffLoop is saving you time, a short honest Chrome Web Store review helps a solo dev a ton.`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={CHROME_STORE_REVIEWS_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={dismissReviewBanner}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0071e3] hover:bg-[#0066cc] text-white px-3 py-1.5 text-xs font-medium transition"
+                  >
+                    Leave a Review
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={dismissReviewBanner}
+                    aria-label="Dismiss review prompt"
+                    className="rounded-md border border-[#d2d2d7] dark:border-zinc-700 p-1.5 text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-zinc-100 hover:bg-[#f5f5f7] dark:hover:bg-zinc-800 cursor-pointer transition"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
             {activeTab === 'review' && (
               <ReviewQueueTab
                 captures={captures}

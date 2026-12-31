@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "DiffLoop: AI 초안 수정 및 프롬프트 규칙"
+  },
+  "extShortName": {
+    "message": "DiffLoop"
+  },
+  "extDesc": {
+    "message": "이메일과 고객지원 AI 초안 수정 내역을 브라우저에 로컬 저장하고 개인정보를 자동 마스킹해 프롬프트 규칙과 테스트로 만듭니다."
+  }
+}

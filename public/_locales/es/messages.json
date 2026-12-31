@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "DiffLoop: Reglas IA y Diffs de Borradores"
+  },
+  "extShortName": {
+    "message": "DiffLoop"
+  },
+  "extDesc": {
+    "message": "Convierte tus ediciones a borradores de IA en reglas de prompts con ocultado local de datos privados y pruebas sin servidor."
+  }
+}

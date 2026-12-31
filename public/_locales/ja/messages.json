@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "DiffLoop: AI返信の修正をプロンプトルール化"
+  },
+  "extShortName": {
+    "message": "DiffLoop"
+  },
+  "extDesc": {
+    "message": "メールやサポート返信のAI下書き修正をブラウザ内で記録し、個人情報を自動マスクしてプロンプトルールと検証テストを作成します。"
+  }
+}

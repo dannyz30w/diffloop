@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "DiffLoop: AI Draft Diffs & Prompt Rules"
+  },
+  "extShortName": {
+    "message": "DiffLoop"
+  },
+  "extDesc": {
+    "message": "Turn manual edits to AI replies in Gmail and support desks into prompt rules, with on-device PII masking and local tests."
+  }
+}
